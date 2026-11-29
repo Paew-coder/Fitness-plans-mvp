@@ -503,6 +503,10 @@ Przy nagraniu w konsoli: „✏️ Zaznacz na klatce” (rysownik — czerwone �
 
 Trasy: `POST /api/nagrania/:id/odpowiedz` (ciało = plik, typ w `content-type`: PNG/JPG/WebP albo MP4/MOV/WebM), `GET`/`DELETE /api/odpowiedzi/:id`, klient: `GET /api/klient/:token/odpowiedz?id=`. Limity: `ODPOWIEDZ_ZDJECIE_MB` (20), `ODPOWIEDZ_FILM_MB` (200), 10 odpowiedzi przy nagraniu. Tabela `odpowiedz_nagrania` (baza v17); odpowiedzi znikają razem z nagraniem.
 
+### Nagrania przerabiane na H.264 (od 29.11.2026)
+
+Nagrania z Androida bywają w HEVC — Chrome na komputerze pokazuje wtedy czarny obraz. Serwer sprawdza każde nagranie i odpowiedź trenera (`ffprobe`) i w razie potrzeby przerabia je w tle na H.264 + AAC do 1280 px (`ffmpeg`, `konwersja-nagran.ts`). Wymaga `ffmpeg` (jest w obrazie Dockera); `NAGRANIA_BEZ_KONWERSJI=1` wyłącza. Baza v19: kolumna `sprawdzone` (0 — czeka, 1 — gotowe, 2 — nie udało się).
+
 ### Powiadomienia na telefon klienta (od 29.11.2026)
 
 Komentarz, ocena, zdjęcie albo film trenera przy nagraniu → powiadomienie Web Push „Trener odpowiedział na Twoje nagranie” (ćwiczenie i tydzień, bez imienia i treści). Klient włącza je w „Więcej → Powiadomienia” (iPhone: aplikacja dodana do ekranu początkowego). Bez powiadomień — karta „💬 Nowe od trenera” na górze aplikacji. Moduł `powiadomienia.ts`, baza v18 (`klucz_vapid`, `subskrypcja_push`). Trasy klienta: `GET`/`POST`/`DELETE /api/klient/:token/powiadomienia`. `.env`: `POWIADOMIENIA_KONTAKT` (np. `mailto:…`, opcjonalnie), `POWIADOMIENIA_OPOZNIENIE_S` (30). Serwer musi móc łączyć się z usługami powiadomień (fcm.googleapis.com, *.push.apple.com, updates.push.services.mozilla.com, *.notify.windows.com).

@@ -579,6 +579,18 @@ function doWersji18(d: DatabaseSync): void {
   d.exec(`CREATE TABLE IF NOT EXISTS subskrypcja_push ( trener_id INTEGER NOT NULL, klient_id TEXT NOT NULL, endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, utworzona TEXT NOT NULL, PRIMARY KEY (trener_id, endpoint), FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE );`);
 }
 
+/**
+ * Wersja 19 — nagrania sprawdzane i przerabiane na H.264 (29.11.2026).
+ * Trener: nagranie z Androida „widzę czarny obraz” (HEVC). Wszystkie
+ * dotychczasowe zaczynają jako niesprawdzone — serwer przejrzy je po starcie.
+ */
+function doWersji19(d: DatabaseSync): void {
+  if (!maKolumne(d, "nagranie", "sprawdzone")) d.exec("ALTER TABLE nagranie ADD COLUMN sprawdzone INTEGER NOT NULL DEFAULT 0");
+  if (!maKolumne(d, "odpowiedz_nagrania", "sprawdzone")) {
+    d.exec("ALTER TABLE odpowiedz_nagrania ADD COLUMN sprawdzone INTEGER NOT NULL DEFAULT 0");
+  }
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -597,4 +609,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 16, opis: "notatki i nagrania klienta przy ćwiczeniu", wykonaj: doWersji16 },
   { doWersji: 17, opis: "odpowiedzi trenera na nagranie — zdjęcia i filmy", wykonaj: doWersji17 },
   { doWersji: 18, opis: "powiadomienia na telefon klienta", wykonaj: doWersji18 },
+  { doWersji: 19, opis: "nagrania przerabiane na format dla każdej przeglądarki", wykonaj: doWersji19 },
 ];

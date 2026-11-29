@@ -4379,6 +4379,21 @@ function kartaNagraniaTrenera(n, gdzie) {
   wideo.preload = "metadata";
   wideo.playsInline = true;
   wideo.src = `/api/nagrania/${encodeURIComponent(n.id)}`;
+  /*
+   * Czarny obraz (29.11.2026): nagranie z Androida w HEVC — telefon je
+   * odtwarza, Chrome na komputerze nie (słychać dźwięk, obraz czarny). Serwer
+   * przerabia takie na H.264 (`konwersja-nagran.ts`); do tego czasu — wyjaśnienie.
+   */
+  const formatu = el("p", "opis-bloku uwaga-formatu ukryty", "");
+  const bezObrazu = () => {
+    formatu.textContent = n.przygotowywane
+      ? "⏳ Serwer przerabia to nagranie na format, który pokaże każda przeglądarka (z telefonu przyszło w HEVC). Odśwież stronę za minutę."
+      : "Ta przeglądarka nie pokazuje obrazu tego nagrania (format z telefonu, zwykle HEVC). Serwer przerabia takie nagrania sam — "
+        + "jeśli po odświeżeniu dalej jest czarne, otwórz je w Safari albo Edge, albo poproś administratora o ffmpeg na serwerze.";
+    formatu.classList.remove("ukryty");
+  };
+  if (n.przygotowywane) bezObrazu();
+  wideo.addEventListener("loadedmetadata", () => { if (!wideo.videoWidth) bezObrazu(); });
   const ocena = el("select");
   for (const [w, t] of [["", "— bez oceny —"], ...OCENY_NAGRAN.map((o) => [o, o === "technika OK" ? "✓ technika OK" : "△ do poprawy"])]) {
     const o = el("option", "", t);
@@ -4509,7 +4524,7 @@ function kartaNagraniaTrenera(n, gdzie) {
   const akcjeOdp = el("div", "akcje-nagrania");
   akcjeOdp.append(rysuj, dodaj, plik, analiza, stanOdp);
   rysujOdpowiedzi();
-  k.append(wideo, komentarz, akcje, odpowiedzi, akcjeOdp);
+  k.append(wideo, formatu, komentarz, akcje, odpowiedzi, akcjeOdp);
   return k;
 }
 

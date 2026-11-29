@@ -63,6 +63,7 @@ import { NORMY } from "../silnik/src/stres.ts";
 import { cwiczeniaKlienta, dziennikTreningow, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
 import * as odKlienta from "./od-klienta.ts";
 import * as powiadomienia from "./powiadomienia.ts";
+import * as konwersja from "./konwersja-nagran.ts";
 import { planZArkusza, nierozpoznaneCwiczenia, type ZrzutArkusza } from "../silnik/src/import-arkusza.ts";
 import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykli.ts";
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
@@ -599,8 +600,11 @@ function odKlientaPlanu(zapisany: magazyn.ZapisanyPlan) {
   const nazwa = (id: string | null, positionId: string) =>
     katalog.poId(id ?? zapisany.plan.sloty.find((x) => x.positionId === positionId)?.cwiczenieId ?? "")?.nazwa ?? "—";
   const lp = (positionId: string) => (zapisany.plan.sloty.find((x) => x.positionId === positionId)?.lp ?? "").replace(/\.$/, "");
-  const opis = <T extends { positionId: string; tydzien: number; cwiczenieId: string | null }>(x: T) => ({
-    ...x, planId: zapisany.id, wersja: zapisany.wersja, nazwaPlanu: nazwaPlanu(zapisany),
+  const opis = <T extends { id?: string; positionId: string; tydzien: number; cwiczenieId: string | null }>(x: T) => ({
+    ...x, planId: zapisany.id,
+    // Serwer przerabia je właśnie na H.264 (`konwersja-nagran.ts`).
+    ...(x.id && konwersja.przygotowywane(x.id) ? { przygotowywane: true } : {}),
+    wersja: zapisany.wersja, nazwaPlanu: nazwaPlanu(zapisany),
     numer: numerTygodniaNaEkranie(zapisany.plan, x.tydzien), nazwa: nazwa(x.cwiczenieId, x.positionId), lp: lp(x.positionId),
     dzien: zapisany.plan.sloty.find((y) => y.positionId === x.positionId)?.dzien ?? null,
   });
@@ -1781,8 +1785,9 @@ const serwer = createServer(async (req, res) => {
       const n = odKlienta.nagranieTrenera(trenerId, odpowiedzNa[1]!);
       if (!n) return blad(res, "Nie ma takiego nagrania", 404);
       try {
-        await odKlienta.zapiszOdpowiedz(req, trenerId, n.id,
+        const o = await odKlienta.zapiszOdpowiedz(req, trenerId, n.id,
           String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+        if (o.typ.startsWith("video/")) konwersja.sprawdz("odpowiedz_nagrania", trenerId, o.id);
       } catch (e) {
         if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
         throw e;
@@ -2464,10 +2469,12 @@ const serwer = createServer(async (req, res) => {
           const cwiczenieId = tydzienWyliczony(przeliczPlan(plan.plan), tydzien)
             ?.sloty.find((x) => x.positionId === positionId)?.cwiczenie?.id ?? slot.cwiczenieId;
           try {
-            await odKlienta.zapiszNagranie(req, {
+            const zapisane = await odKlienta.zapiszNagranie(req, {
               trenerId: osoba.trenerId, planId: plan.id, positionId, tydzien, cwiczenieId,
               typ: String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase(),
             });
+            // HEVC z Androida i podobne — na H.264, żeby obraz był w każdej przeglądarce.
+            konwersja.sprawdz("nagranie", osoba.trenerId, zapisane.id);
           } catch (e) {
             if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
             throw e;
@@ -3034,6 +3041,13 @@ serwer.listen(PORT, async () => {
   };
   wygasle();
   setInterval(wygasle, 12 * 3_600_000).unref();
+  // Nagrania jeszcze niesprawdzone (także sprzed tej zmiany) — na H.264 w tle.
+  if (konwersja.maFfmpeg()) {
+    const ile = konwersja.sprawdzZalegle();
+    if (ile) console.log(`  Sprawdzam format ${ile} nagrań (przeróbka na H.264 w tle).`);
+  } else {
+    console.log("  Bez ffmpeg — nagrania zostają w formacie z telefonu (HEVC z Androida może mieć w Chrome czarny obraz).");
+  }
   console.log(`\n  Konsola trenera CraftMyPlan`);
   console.log(`  → http://localhost:${PORT}\n`);
   console.log(`  ${katalog.wszystkie.length} ćwiczeń w bazie · ${magazyn.lista(TRENER).length} planów`);

@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS nagranie (
   komentarz   TEXT,
   ocena       TEXT,
   komentarz_data TEXT,
+  -- Format sprawdzony / przerobiony na H.264 (od wersji 19, `konwersja-nagran.ts`).
+  sprawdzone  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (trener_id, id),
   FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE
 );
@@ -108,6 +110,7 @@ CREATE TABLE IF NOT EXISTS odpowiedz_nagrania (
   typ         TEXT    NOT NULL,
   rozmiar     INTEGER NOT NULL,
   data        TEXT    NOT NULL,
+  sprawdzone  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (trener_id, id),
   FOREIGN KEY (trener_id, nagranie_id) REFERENCES nagranie(trener_id, id) ON DELETE CASCADE
 );

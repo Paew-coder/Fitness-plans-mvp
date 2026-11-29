@@ -5,8 +5,11 @@
 # i import arkuszy `.xlsx` (openpyxl czyta ten format, Node nie).
 FROM node:22-slim
 
+# ffmpeg (29.11.2026) — nagrania klientów z Androida przychodzą często w HEVC,
+# którego Chrome na komputerze nie pokazuje (czarny obraz); serwer przerabia je
+# na H.264 (`konwersja-nagran.ts`).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 python3-openpyxl \
+ && apt-get install -y --no-install-recommends python3 python3-openpyxl ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

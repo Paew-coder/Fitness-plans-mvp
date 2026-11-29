@@ -1694,6 +1694,16 @@ Trener: „klient powinien dostawać powiadomienie o tym, że trener dodał kome
 * **Serwer:** baza w wersji 18 — `klucz_vapid` (klucz serwera, tworzony raz) i `subskrypcja_push`. Szyfrowanie RFC 8291 i podpis VAPID na `node:crypto`, bez bibliotek. Adres subskrypcji tylko `https` ze znanych usług (Google, Apple, Mozilla, Microsoft) — link klienta nie może kazać serwerowi wysyłać pod dowolny adres. 404/410 z usługi kasuje subskrypcję. Kontakt w podpisie: `POWIADOMIENIA_KONTAKT` w `.env` (domyślnie adres projektu). Polityka prywatności: rozdział „Powiadomienia”. SW `trening-v110`.
 * Kod: `konsola/powiadomienia.ts`. Test: `powiadomienia.test.ts` (8 — szyfrowanie odszyfrowane „telefonem”, podpis, lista usług, cała droga przez serwer).
 
+**162. Nagrania z Androida (HEVC) — czarny obraz w konsoli; serwer przerabia na H.264 — 29.11.2026.**
+
+Trener: klient wstawił nagranie z galerii (nie iPhone), „ja widzę czarny obraz”. Przyczyna: telefony z Androidem (np. Samsung) zapisują często HEVC (H.265), czasem 10-bit HDR; telefon je odtwarza, Chrome na komputerze nie — słychać dźwięk, obraz czarny (w przeglądarce `videoWidth` = 0).
+
+* Serwer sprawdza każde nagranie (`ffprobe`) i jeśli obraz nie jest H.264 8-bit albo jest większy niż 1280 px — przerabia je w tle (`ffmpeg`: H.264 + AAC, dłuższy bok do 1280 px, `faststart`, niższy priorytet, jedno naraz). Oryginał znika, zostaje mniejsza kopia. To samo z filmami trenera w odpowiedzi (np. VP9 z Chrome — dla iPhone'a).
+* Nagrania sprzed tej zmiany są niesprawdzone (baza v19, kolumna `sprawdzone`) — serwer przejrzy je po starcie, więc to, które już przyszło czarne, naprawi się samo.
+* Konsola: przy nagraniu w trakcie przeróbki „⏳ Serwer przerabia to nagranie…”, a gdy przeglądarka nie pokazuje obrazu — wyjaśnienie.
+* `ffmpeg` w obrazie Dockera (`Dockerfile`); bez niego (instalacja na komputerze) nic się nie przerabia, a konsola mówi, co zrobić. `NAGRANIA_BEZ_KONWERSJI=1` wyłącza przeróbkę.
+* Kod: `konsola/konwersja-nagran.ts`. Test: `konwersja-nagran.test.ts` (3: HEVC 10-bit 1080p → H.264 720p z dźwiękiem; H.264 bez zmian; VP9 trenera → H.264).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
