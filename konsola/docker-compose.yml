@@ -22,6 +22,11 @@ services:
       # przyciski są nieaktywne — dlatego nie ma tu `:?` i braku nie traktujemy
       # jak błędu. Klucz wpisuje się w pliku .env obok.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Polityka prywatności (/prywatnosc, 29.11.2026): kto jest administratorem
+      # danych i jak się z nim kontaktować — wpisz w pliku .env obok. Bez nich
+      # strona pisze ogólnie „Twój trener”.
+      DANE_ADMINISTRATORA: ${DANE_ADMINISTRATORA:-}
+      KONTAKT_ADMINISTRATORA: ${KONTAKT_ADMINISTRATORA:-}
     volumes:
       # Plany klientów. Jedyna rzecz, której nie da się odtworzyć z repozytorium.
       - dane:/app/konsola/dane

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F1117">
+  <meta name="robots" content="noindex">
+  <title>Prywatność — aplikacja treningowa</title>
+  <!--
+    Polityka prywatności aplikacji klienta (29.11.2026). Trener: „możesz dodać
+    to [nagrania] w polityce prywatności?”. Dane administratora nie stoją
+    w repozytorium (jest publiczne) — serwer wstawia je ze zmiennych
+    DANE_ADMINISTRATORA i KONTAKT_ADMINISTRATORA (plik .env na serwerze),
+    a bez nich pisze ogólnie „Twój trener”. Wzór — do przejrzenia z prawnikiem.
+  -->
+  <style>
+    :root { --tlo: #0F1117; --karta: #171A22; --tekst: #E9EBF2; --slaby: #A6ADBF; --linia: #2A2F3B; --akcent: #7B93FF;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    @media (prefers-color-scheme: light) {
+      :root { --tlo: #FAFAFC; --karta: #FFFFFF; --tekst: #15171F; --slaby: #5C6274; --linia: #DEE2EC; --akcent: #1F3FD8; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.55 var(--sans); }
+    main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.5rem; margin: .5rem 0 .2rem; }
+    h2 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+    p, li { color: var(--tekst); }
+    .data { color: var(--slaby); font-size: .85rem; margin: 0 0 1.2rem; }
+    .ramka { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: .8rem 1rem; }
+    ul { padding-left: 1.2rem; }
+    li { margin: .25rem 0; }
+    a { color: var(--akcent); }
+    .wstecz { display: inline-block; margin-bottom: .5rem; text-decoration: none; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="wstecz" href="javascript:history.back()">← Wróć</a>
+  <h1>Prywatność</h1>
+  <p class="data">Obowiązuje od 29.11.2026</p>
+
+  <div class="ramka">
+    <p><strong>W skrócie:</strong> Twój plan, wpisy z treningów, notatki i nagrania widzi tylko Twój trener.
+      Nie sprzedajemy ich, nie publikujemy i nie używamy do reklam. Nagrania możesz w każdej chwili usunąć.</p>
+  </div>
+
+  <h2>Kto odpowiada za Twoje dane</h2>
+  <p>Administratorem danych jest {{ADMINISTRATOR}}. Kontakt w sprawie danych: {{KONTAKT}}.</p>
+
+  <h2>Jakie dane są zapisywane</h2>
+  <ul>
+    <li>imię lub nazwa, pod którą trener prowadzi Twój plan,</li>
+    <li>plan treningowy i to, co wpisujesz przy ćwiczeniach: serie, ciężary, powtórzenia, oceny („za łatwe”, „OK”, „za trudne”), zakończone treningi,</li>
+    <li>waga ciała — jeśli ją wpisujesz,</li>
+    <li>Twoje notatki przy ćwiczeniach,</li>
+    <li>nagrania wideo przy ćwiczeniach — tylko jeśli trener włączył tę opcję i sam je dodasz.</li>
+  </ul>
+
+  <h2>Po co i na jakiej podstawie</h2>
+  <p>Dane służą do prowadzenia Twojego treningu: układania i dopasowywania planu oraz kontaktu z trenerem
+    (art. 6 ust. 1 lit. b RODO — wykonanie umowy o współpracy treningowej). Nagrania pokazują Twój wizerunek,
+    dlatego dodajesz je tylko za swoją zgodą (art. 6 ust. 1 lit. a RODO).</p>
+
+  <h2>Nagrania</h2>
+  <ul>
+    <li>Nagranie widzi tylko Twój trener. Może dodać do niego ocenę techniki i komentarz — zobaczysz je pod ćwiczeniem.</li>
+    <li>Nagrania nie są publikowane ani przekazywane innym osobom czy firmom.</li>
+    <li>Jeśli trener analizuje ruch na nagraniu (kąty, tor sztangi), robi to w swojej przeglądarce — nagranie nie trafia do zewnętrznych usług.</li>
+    <li>Usunięcie nagrania w aplikacji („Usuń nagranie”) kasuje je z serwera i jest wycofaniem zgody na to nagranie.
+      Wycofanie zgody nie zmienia tego, co działo się wcześniej.</li>
+    <li>Nagrania są przechowywane do czasu ich usunięcia przez Ciebie albo trenera, najdłużej do końca współpracy.</li>
+  </ul>
+
+  <h2>Notatki</h2>
+  <p>Notatka służy do uwag o treningu — np. ustawienia sprzętu albo tego, jak szło ćwiczenie. Prosimy, nie wpisuj w niej
+    informacji o chorobach, leczeniu ani innych danych o zdrowiu — o takich sprawach porozmawiaj z trenerem bezpośrednio.</p>
+
+  <h2>Kto jeszcze ma dostęp</h2>
+  <p>Dane leżą na serwerze, który utrzymuje firma hostingowa — przetwarza je wyłącznie na zlecenie administratora.
+    Aplikacja ma asystenta, który pomaga trenerowi układać plany; nie dostaje on Twojego imienia, notatek ani nagrań.</p>
+
+  <h2>Jak długo</h2>
+  <p>Przez czas współpracy z trenerem, a potem tak długo, jak wymagają tego przepisy albo do czasu Twojej prośby o usunięcie.</p>
+
+  <h2>Twoje prawa</h2>
+  <p>Masz prawo dostępu do swoich danych, ich poprawienia, usunięcia, ograniczenia przetwarzania, przeniesienia,
+    sprzeciwu oraz wycofania zgody na nagrania w dowolnym momencie. Możesz też złożyć skargę do Prezesa Urzędu
+    Ochrony Danych Osobowych.</p>
+
+  <h2>Pamięć telefonu i link</h2>
+  <p>Aplikacja zapisuje w pamięci przeglądarki Twój plan i wpisy, których nie udało się jeszcze wysłać — żeby działała
+    bez zasięgu. Nie używa ciasteczek reklamowych ani narzędzi analitycznych. Filmy instruktażowe ćwiczeń
+    odtwarzają się z serwisu YouTube (w trybie bez ciasteczek) — przy nich obowiązują też zasady YouTube. Link do planu działa jak klucz:
+    kto go ma, widzi Twój plan — nie udostępniaj go innym.</p>
+</main>
+</body>
+</html>

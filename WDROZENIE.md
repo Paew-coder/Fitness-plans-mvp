@@ -332,7 +332,15 @@ Gdyby to była nie ta kopia, wracasz z tego pliku tą samą komendą.
 - **Aktualizacje systemu.** Raz na miesiąc: `apt update && apt upgrade`.
 - **Hasło do serwera.** Lepiej klucz SSH niż hasło.
 - **Regulamin i polityka prywatności**, jeśli aplikacja wychodzi poza krąg
-  Twoich klientów. To robota prawnika, nie programisty.
+  Twoich klientów. To robota prawnika, nie programisty. Wzór polityki jest
+  w aplikacji klienta pod `/prywatnosc` (Więcej → Prywatność, także w okienku
+  przed pierwszym nagraniem). Twoje dane jako administratora wpisz w pliku
+  `.env` obok `docker-compose.yml` i uruchom `docker compose up -d`:
+  ```
+  DANE_ADMINISTRATORA="imię i nazwisko albo nazwa działalności, adres"
+  KONTAKT_ADMINISTRATORA="adres e-mail do spraw danych"
+  ```
+  Bez nich strona pisze ogólnie „Twój trener”.
 
 ---
 

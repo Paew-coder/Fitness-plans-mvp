@@ -1557,7 +1557,8 @@ function dlaKlienta(sciezka: string): boolean {
     || sciezka.startsWith("/k/")
     || sciezka.startsWith("/klient/")
     || sciezka === "/instrukcja"
-    || sciezka.startsWith("/instrukcja/");
+    || sciezka.startsWith("/instrukcja/")
+    || sciezka === "/prywatnosc";
 }
 
 /**
@@ -2842,6 +2843,20 @@ const serwer = createServer(async (req, res) => {
     // Instrukcja dla klienta (18.10.2026) — link do wysłania przed pierwszym
     // planem. Poza `/klient/`, żeby nie łapał jej service worker aplikacji:
     // film szedłby wtedy przez jego pamięć, która zakresów bajtów nie zna.
+    // Polityka prywatności dla klienta (29.11.2026). Dane administratora
+    // z .env na serwerze — w repozytorium (publicznym) ich nie ma.
+    if (sciezka === "/prywatnosc" || sciezka === "/prywatnosc/") {
+      const szablon = readFileSync(join(PUBLIC, "prywatnosc", "index.html"), "utf-8");
+      const ucieczka = (t: string) => t.replace(/[&<>"]/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[z]!));
+      const administrator = process.env.DANE_ADMINISTRATORA?.trim();
+      const kontakt = process.env.KONTAKT_ADMINISTRATORA?.trim();
+      const html = szablon
+        .replace("{{ADMINISTRATOR}}", administrator ? ucieczka(administrator) : "Twój trener — osoba, od której masz link do planu")
+        .replace("{{KONTAKT}}", kontakt ? ucieczka(kontakt) : "napisz do trenera tak, jak kontaktujesz się z nim na co dzień");
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
+      return void res.end(html);
+    }
+
     if (sciezka === "/instrukcja" || sciezka === "/instrukcja/") {
       if (plikStatyczny("/instrukcja/index.html", res, req)) return;
     }

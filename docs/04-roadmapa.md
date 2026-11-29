@@ -1654,6 +1654,15 @@ Trener: „opcja przy każdym ćwiczeniu, żeby klient mógł dopisać uwagi —
 * **Dane:** baza w wersji 16 — `klient.nagrania`, tabele `notatka_klienta` i `nagranie`. Kod: `konsola/od-klienta.ts`. Testy: `od-klienta.test.ts` (6), migracja (+1).
 * Dalej (do zrobienia później): odesłanie klientowi analizy ruchu z naniesionymi kątami i komentarzem głosowym.
 
+**158. Polityka prywatności w aplikacji klienta, z rozdziałem o nagraniach — 29.11.2026.**
+
+Trener: „możesz dodać to [nagrania] w polityce prywatności?”. Polityki dotąd nie było.
+
+* Strona `/prywatnosc` (bez logowania): kto jest administratorem, jakie dane, po co i na jakiej podstawie (umowa — plan i wpisy; zgoda — nagrania, wizerunek), nagrania (widzi tylko trener, nie są publikowane, analiza ruchu w przeglądarce trenera, „Usuń nagranie” = wycofanie zgody, przechowywane najdłużej do końca współpracy), notatki (prośba, by nie wpisywać danych o zdrowiu), hosting i asystent AI (bez imienia, notatek i nagrań), prawa (w tym skarga do PUODO), pamięć telefonu, YouTube przy filmach, link jak klucz.
+* Dane administratora z `.env` na serwerze (`DANE_ADMINISTRATORA`, `KONTAKT_ADMINISTRATORA`, z ucieczką HTML) — w publicznym repozytorium ich nie ma; bez nich „Twój trener”. Instrukcja w `WDROZENIE.md`.
+* Telefon: „Więcej → Prywatność”; w okienku przed pierwszym nagraniem „Szczegóły: Więcej → Prywatność.” SW `trening-v107`. Strona tylko po polsku.
+* To wzór do przejrzenia z prawnikiem. Test: `od-klienta.test.ts` (+1).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

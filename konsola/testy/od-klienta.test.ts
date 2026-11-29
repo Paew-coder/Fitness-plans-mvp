@@ -48,7 +48,8 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
     konsola = spawn(process.execPath, ["--no-warnings", "serwer.ts"], {
       cwd: KONSOLA,
       env: { ...env, PORT: String(port), BAZA_CRAFTMYPLAN: join(KATALOG, "craftmyplan.db"), KOPIE_CRAFTMYPLAN: join(KATALOG, "kopie"),
-        NAGRANIA_CRAFTMYPLAN: NAGRANIA, NAGRANIE_MAKS_MB: "1" },
+        NAGRANIA_CRAFTMYPLAN: NAGRANIA, NAGRANIE_MAKS_MB: "1",
+        DANE_ADMINISTRATORA: "Trener Przykładowy", KONTAKT_ADMINISTRATORA: "<b>kontakt@example.com</b>" },
       stdio: "ignore",
     });
     for (let i = 0; i < 80; i++) {
@@ -69,6 +70,16 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
   after(() => {
     konsola?.kill("SIGKILL");
     rmSync(KATALOG, { recursive: true, force: true });
+  });
+
+  test("polityka prywatności: bez logowania, dane administratora z .env (z ucieczką), rozdział o nagraniach", async () => {
+    const r = await fetch(`${adres}/prywatnosc`);
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.match(html, /Administratorem danych jest Trener Przykładowy\./);
+    assert.match(html, /&lt;b&gt;kontakt@example\.com&lt;\/b&gt;/);
+    assert.match(html, /<h2>Nagrania<\/h2>/);
+    assert.ok(!html.includes("{{"));
   });
 
   test("notatka: zapis w T1, w T2 przypomnienie; konsola widzi ćwiczenie i tydzień; pusta usuwa", async () => {

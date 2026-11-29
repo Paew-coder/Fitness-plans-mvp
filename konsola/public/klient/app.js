@@ -863,7 +863,7 @@ function notatkaINagrania(c) {
           akapity: [
             "Nagranie zobaczy tylko Twój trener — doda komentarz albo ocenę techniki.",
             `Najwyżej ${widok.nagrania.maksS} s. Najlepiej z boku, cała sylwetka w kadrze.`,
-            "Możesz je w każdej chwili usunąć.",
+            "Możesz je w każdej chwili usunąć. Szczegóły: Więcej → Prywatność.",
           ],
           tak: "Rozumiem, dodaj nagranie",
           nie: "Nie teraz",
