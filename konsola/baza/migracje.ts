@@ -570,6 +570,15 @@ function doWersji17(d: DatabaseSync): void {
   d.exec(`CREATE TABLE IF NOT EXISTS odpowiedz_nagrania (   trener_id   INTEGER NOT NULL,   id          TEXT    NOT NULL,   nagranie_id TEXT    NOT NULL,   plik        TEXT    NOT NULL,   typ         TEXT    NOT NULL,   rozmiar     INTEGER NOT NULL,   data        TEXT    NOT NULL,   PRIMARY KEY (trener_id, id),   FOREIGN KEY (trener_id, nagranie_id) REFERENCES nagranie(trener_id, id) ON DELETE CASCADE );`);
 }
 
+/**
+ * Wersja 18 — powiadomienia na telefon klienta (29.11.2026). Trener: „klient
+ * powinien dostawać powiadomienie o tym, że trener dodał komentarz do filmu”.
+ */
+function doWersji18(d: DatabaseSync): void {
+  d.exec(`CREATE TABLE IF NOT EXISTS klucz_vapid ( id INTEGER PRIMARY KEY CHECK (id = 1), prywatny_jwk TEXT NOT NULL, utworzony TEXT NOT NULL );`);
+  d.exec(`CREATE TABLE IF NOT EXISTS subskrypcja_push ( trener_id INTEGER NOT NULL, klient_id TEXT NOT NULL, endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, utworzona TEXT NOT NULL, PRIMARY KEY (trener_id, endpoint), FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE );`);
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -587,4 +596,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 15, opis: "klient sam kończy cykl — kiedy to zrobił", wykonaj: doWersji15 },
   { doWersji: 16, opis: "notatki i nagrania klienta przy ćwiczeniu", wykonaj: doWersji16 },
   { doWersji: 17, opis: "odpowiedzi trenera na nagranie — zdjęcia i filmy", wykonaj: doWersji17 },
+  { doWersji: 18, opis: "powiadomienia na telefon klienta", wykonaj: doWersji18 },
 ];

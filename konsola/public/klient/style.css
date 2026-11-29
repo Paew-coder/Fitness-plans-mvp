@@ -212,6 +212,20 @@ details.baner:not([open]) > .baner-naglowek::after { color: var(--tekst-blady); 
 }
 .cta-sklad:empty { display: none; }
 
+/* Nowe od trenera (29.11.2026) — odpowiedź na nagranie, jeszcze nieobejrzana. */
+.nowe-od-trenera {
+  display: flex; align-items: center; gap: .8rem; margin: 0 0 .9rem; padding: .85rem 1rem;
+  background: var(--akcent-tlo); border: 1px solid var(--akcent); border-radius: 14px;
+}
+.nowe-opis { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.nowe-opis strong { color: var(--akcent); }
+.nowe-gdzie { font-weight: 600; overflow-wrap: anywhere; }
+.nowe-gdzie > span:last-child { white-space: nowrap; }
+.nowe-od-trenera button { flex: none; padding: .6rem 1.1rem; }
+.propozycja-powiadomien button { padding: .5rem .9rem; }
+.propozycja-powiadomien { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .6rem;
+  padding-top: .6rem; border-top: 1px solid var(--linia); }
+
 .sekcja-tytul {
   margin: 1.3rem 0 .6rem; font-size: .72rem; font-weight: 700; letter-spacing: .08em;
   text-transform: uppercase; color: var(--tekst-blady);

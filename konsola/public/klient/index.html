@@ -35,6 +35,9 @@
     </div>
   </header>
 
+  <!-- Nowe od trenera (29.11.2026): komentarz, ocena, zdjęcie albo film przy
+       Twoim nagraniu, których jeszcze nie oglądałeś. Patrz app.js. -->
+  <div id="nowe-od-trenera" class="nowe-od-trenera ukryty" role="status"></div>
   <!-- Jednym dotknięciem do treningu, który jest następny — bez szukania go
        na liście (prośba trenera z 25.09.2026). Chowa się po całym cyklu. -->
   <button id="nastepny-trening" class="nastepny-trening ukryty"></button>
@@ -139,6 +142,11 @@
     <span class="akcja-tytul">Jak korzystać z aplikacji</span>
     <span class="akcja-opis">Krótki film i instrukcja krok po kroku</span>
   </a>
+  <!-- Powiadomienia (29.11.2026) — gdy trener odpowie na nagranie. -->
+  <button id="pokaz-powiadomienia" class="akcja ukryty" type="button">
+    <span class="akcja-tytul">Powiadomienia</span>
+    <span class="akcja-opis" id="opis-powiadomien">Gdy trener odpowie na Twoje nagranie</span>
+  </button>
   <!-- Polityka prywatności (29.11.2026) — dane, notatki, nagrania, prawa. -->
   <a id="pokaz-prywatnosc" class="akcja" href="/prywatnosc">
     <span class="akcja-tytul">Prywatność</span>

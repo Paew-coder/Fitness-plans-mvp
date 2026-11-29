@@ -112,6 +112,24 @@ CREATE TABLE IF NOT EXISTS odpowiedz_nagrania (
   FOREIGN KEY (trener_id, nagranie_id) REFERENCES nagranie(trener_id, id) ON DELETE CASCADE
 );
 
+-- Powiadomienia na telefon klienta (od wersji 18): klucz serwera (VAPID)
+-- i adresy telefonów w usługach powiadomień.
+CREATE TABLE IF NOT EXISTS klucz_vapid (
+  id           INTEGER PRIMARY KEY CHECK (id = 1),
+  prywatny_jwk TEXT    NOT NULL,
+  utworzony    TEXT    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS subskrypcja_push (
+  trener_id  INTEGER NOT NULL,
+  klient_id  TEXT    NOT NULL,
+  endpoint   TEXT    NOT NULL,
+  p256dh     TEXT    NOT NULL,
+  auth       TEXT    NOT NULL,
+  utworzona  TEXT    NOT NULL,
+  PRIMARY KEY (trener_id, endpoint),
+  FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS plan (
   trener_id    INTEGER NOT NULL REFERENCES trener(id) ON DELETE CASCADE,
   id           TEXT    NOT NULL,

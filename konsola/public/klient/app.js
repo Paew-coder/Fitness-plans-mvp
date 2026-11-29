@@ -375,6 +375,8 @@ function rysuj({ pomiary = true } = {}) {
   }
 
   rysujTygodnie();
+  rysujNoweOdTrenera();
+  rysujPowiadomienia();
   rysujInstrukcje();
   rysujInstalacje();
   if (biezacy) rysujTrening();
@@ -805,11 +807,18 @@ function notatkaINagrania(c) {
   const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length);
   const blok = el("details", "notatka-klienta");
   const klucz = `${c.positionId}/${tydzien}`;
+  blok.dataset.klucz = klucz;
   blok.open = otwarteNotatki.has(klucz);
-  blok.ontoggle = () => (blok.open ? otwarteNotatki.add(klucz) : otwarteNotatki.delete(klucz));
+  blok.ontoggle = () => {
+    if (blok.open) {
+      otwarteNotatki.add(klucz);
+      // Otwarte — odpowiedź trenera obejrzana, „Nowe od trenera” znika.
+      if (nagrania.some(nowaOdpowiedz)) { for (const n of nagrania) oznaczObejrzane(n); rysujNoweOdTrenera(); }
+    } else otwarteNotatki.delete(klucz);
+  };
   const naglowek = widok.nagrania ? "Twoja notatka i nagrania" : "Twoja notatka";
   const znaczki = [c.notatka ? "✓" : null, nagrania.length ? `🎥 ${nagrania.length}` : null,
-    nowyKomentarz ? "💬 trener" : null].filter(Boolean).join(" · ");
+    nowyKomentarz ? (nagrania.some(nowaOdpowiedz) ? "💬 nowe od trenera" : "💬 trener") : null].filter(Boolean).join(" · ");
   const podsumowanie = el("summary", "");
   podsumowanie.append(el("span", "", naglowek));
   if (znaczki) podsumowanie.append(el("span", "znaczki-notatki", znaczki));
@@ -878,9 +887,184 @@ function notatkaINagrania(c) {
       if (f) wyslijNagranieKlienta(c, tydzien, f, postep);
     };
     blok.append(dodaj, plik, postep);
+    // Po pierwszym nagraniu — propozycja powiadomień (raz; potem w „Więcej”).
+    if (nagrania.length && stanPowiadomien === "wylaczone" && !propozycjaPowiadomienOdrzucona()) {
+      const rzadP = el("div", "propozycja-powiadomien");
+      rzadP.append(el("span", "drobne", "🔔 Chcesz wiedzieć, kiedy trener odpowie?"));
+      const tak = el("button", "poboczny maly", "Włącz powiadomienia");
+      tak.onclick = () => przelaczPowiadomienia();
+      const nie = el("button", "link maly", "Nie, dziękuję");
+      nie.onclick = () => { odrzucPropozycjePowiadomien(); rzadP.remove(); };
+      rzadP.append(tak, nie);
+      blok.append(rzadP);
+    }
   }
   return blok;
 }
+
+/*
+ * Nowe od trenera (29.11.2026). Trener: „klient powinien dostawać
+ * powiadomienie o tym, że trener dodał komentarz do filmu”. Na górze
+ * aplikacji karta z odpowiedzią, której klient jeszcze nie oglądał
+ * (`odpowiedzData` nowsza niż zapamiętana na tym telefonie); „Zobacz”
+ * otwiera trening z tym ćwiczeniem i rozwija notatkę z nagraniem.
+ */
+const KLUCZ_OBEJRZANYCH = `obejrzane-${TOKEN}`;
+let obejrzane = (() => {
+  try { return JSON.parse(localStorage.getItem(KLUCZ_OBEJRZANYCH) ?? "{}") ?? {}; } catch { return {}; }
+})();
+const nowaOdpowiedz = (n) => Boolean(n.odpowiedzData && n.odpowiedzData > (obejrzane[n.id] ?? ""));
+function oznaczObejrzane(n) {
+  if (!n.odpowiedzData) return;
+  obejrzane[n.id] = n.odpowiedzData;
+  try { localStorage.setItem(KLUCZ_OBEJRZANYCH, JSON.stringify(obejrzane)); } catch { /* do zamknięcia aplikacji */ }
+}
+function noweOdTrenera() {
+  const lista = [];
+  for (const t of widok?.tygodnie ?? []) {
+    for (const d of t.dni) {
+      for (const c of d.cwiczenia) {
+        for (const n of c.nagrania ?? []) {
+          if (n.id === otwieraneNagranie || nowaOdpowiedz(n)) lista.push({ t, d, c, n });
+        }
+      }
+    }
+  }
+  return lista.sort((a, b) => (b.n.odpowiedzData ?? "").localeCompare(a.n.odpowiedzData ?? ""));
+}
+function pokazNagranie({ t, d, c, n }) {
+  oznaczObejrzane(n);
+  biezacy = { tydzien: t.tydzien, dzien: d.dzien };
+  otwarteNotatki.add(`${c.positionId}/${t.tydzien}`);
+  otworz("#ekran-trening");
+  requestAnimationFrame(() => {
+    document.querySelector(`details.notatka-klienta[data-klucz="${CSS.escape(`${c.positionId}/${t.tydzien}`)}"]`)
+      ?.scrollIntoView({ block: "center" });
+  });
+  rysujNoweOdTrenera();
+}
+function rysujNoweOdTrenera() {
+  const karta = $("#nowe-od-trenera");
+  const lista = widok ? noweOdTrenera().filter(({ n }) => nowaOdpowiedz(n)) : [];
+  karta.classList.toggle("ukryty", !lista.length);
+  if (!lista.length) return karta.replaceChildren();
+  const { t, c } = lista[0];
+  const opis = el("span", "nowe-opis");
+  opis.append(el("strong", "", "💬 Nowe od trenera"), el("span", "", "Odpowiedź na Twoje nagranie:"));
+  // Nazwa ćwiczenia bez tłumaczenia, „tydzień N” — po angielsku też.
+  const gdzie = el("span", "nowe-gdzie");
+  const nazwa = el("span", "", c.nazwa);
+  nazwa.setAttribute("translate", "no");
+  gdzie.append(nazwa, el("span", "", ` · tydzień ${numerTygodnia(t)}`));
+  opis.append(gdzie);
+  if (lista.length > 1) opis.append(el("span", "drobne", `i jeszcze ${lista.length - 1}`));
+  const zobacz = el("button", "glowny maly", "Zobacz");
+  zobacz.onclick = () => pokazNagranie(lista[0]);
+  karta.replaceChildren(opis, zobacz);
+}
+
+/**
+ * Wejście z powiadomienia: `/k/<token>?nagranie=<id>` — od razu to ćwiczenie.
+ * Raz; potem adres bez parametru, żeby odświeżenie nie skakało.
+ */
+let otwieraneNagranie = new URLSearchParams(location.search).get("nagranie");
+function otworzNagranieZAdresu() {
+  if (!otwieraneNagranie || !widok) return;
+  const cel = noweOdTrenera().find(({ n }) => n.id === otwieraneNagranie);
+  otwieraneNagranie = null;
+  history.replaceState(null, "", location.pathname);
+  if (cel) pokazNagranie(cel);
+}
+
+/*
+ * Powiadomienia na telefon (29.11.2026): Web Push. Android — w przeglądarce;
+ * iPhone/iPad — dopiero z aplikacji dodanej do ekranu początkowego (iOS 16.4+).
+ * Stan: „nieobslugiwane”, „ios-dodaj”, „zablokowane”, „wylaczone”, „wlaczone”.
+ */
+const KLUCZ_PROPOZYCJI_POWIADOMIEN = `powiadomienia-nie-${TOKEN}`;
+let stanPowiadomien = "nieobslugiwane";
+const propozycjaPowiadomienOdrzucona = () => {
+  try { return localStorage.getItem(KLUCZ_PROPOZYCJI_POWIADOMIEN) === "1"; } catch { return false; }
+};
+const odrzucPropozycjePowiadomien = () => {
+  try { localStorage.setItem(KLUCZ_PROPOZYCJI_POWIADOMIEN, "1"); } catch { /* trudno */ }
+};
+const wspieraPowiadomienia = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const zB64u = (s) => {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
+  return Uint8Array.from(b, (z) => z.charCodeAt(0));
+};
+async function subskrypcjaTelefonu() {
+  if (!wspieraPowiadomienia()) return null;
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function sprawdzPowiadomienia() {
+  const ua = navigator.userAgent;
+  const apple = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  if (!wspieraPowiadomienia()) stanPowiadomien = apple && !jestDodana() ? "ios-dodaj" : "nieobslugiwane";
+  else if (Notification.permission === "denied") stanPowiadomien = "zablokowane";
+  else {
+    let sub = null;
+    try { sub = await subskrypcjaTelefonu(); } catch { /* jak bez subskrypcji */ }
+    stanPowiadomien = sub && Notification.permission === "granted" ? "wlaczone" : "wylaczone";
+    // Serwer mógł zgubić subskrypcję (np. przeniesienie) — odnawiamy po cichu.
+    if (sub && stanPowiadomien === "wlaczone") {
+      fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subskrypcja: sub.toJSON() }) }).catch(() => {});
+    }
+  }
+  rysujPowiadomienia();
+}
+const OPIS_POWIADOMIEN = {
+  nieobslugiwane: "Ta przeglądarka nie pokazuje powiadomień",
+  "ios-dodaj": "Na iPhonie najpierw dodaj aplikację do ekranu początkowego i otwórz ją stamtąd",
+  zablokowane: "Zablokowane w ustawieniach telefonu — odblokuj je dla tej strony",
+  wylaczone: "Wyłączone — dotknij, żeby wiedzieć, kiedy trener odpowie",
+  wlaczone: "Włączone na tym telefonie — dotknij, żeby wyłączyć",
+};
+function rysujPowiadomienia() {
+  // Tylko gdy trener włączył nagrania — o nich są powiadomienia.
+  $("#pokaz-powiadomienia").classList.toggle("ukryty", !widok?.nagrania);
+  $("#opis-powiadomien").textContent = OPIS_POWIADOMIEN[stanPowiadomien];
+}
+async function przelaczPowiadomienia() {
+  if (stanPowiadomien === "ios-dodaj") {
+    await okienko({ tytul: "Powiadomienia na iPhonie", akapity: [
+      "iPhone pokazuje powiadomienia tylko z aplikacji dodanej do ekranu początkowego.",
+      "Dotknij ikony udostępniania (kwadrat ze strzałką), potem „Do ekranu początkowego”. Otwórz aplikację z ikony i włącz powiadomienia w „Więcej”.",
+    ], tak: "Rozumiem" });
+    return;
+  }
+  if (stanPowiadomien === "nieobslugiwane" || stanPowiadomien === "zablokowane") {
+    await okienko({ tytul: "Powiadomienia", akapity: [OPIS_POWIADOMIEN[stanPowiadomien] + "."], tak: "Rozumiem" });
+    return;
+  }
+  try {
+    if (stanPowiadomien === "wlaczone") {
+      const sub = await subskrypcjaTelefonu();
+      if (sub) {
+        await fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "DELETE", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }) });
+        await sub.unsubscribe();
+      }
+    } else {
+      if (await Notification.requestPermission() !== "granted") { await sprawdzPowiadomienia(); return; }
+      const { klucz } = await (await fetch(`/api/klient/${TOKEN}/powiadomienia`)).json();
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: zB64u(klucz) });
+      const odp = await fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ subskrypcja: sub.toJSON() }) });
+      if (!odp.ok) { await sub.unsubscribe(); throw new Error(); }
+      odrzucPropozycjePowiadomien();
+    }
+  } catch {
+    alert("Nie udało się zmienić powiadomień — sprawdź zasięg i spróbuj jeszcze raz.");
+  }
+  await sprawdzPowiadomienia();
+  rysuj();
+}
+$("#pokaz-powiadomienia").onclick = () => przelaczPowiadomienia();
 
 function komunikatNagrania(p, tekst) {
   p.textContent = tekst;
@@ -2163,10 +2347,11 @@ function okienko({ tytul, akapity, tak, nie }) {
     bTak.onclick = () => zamknij(true);
     bNie.onclick = () => zamknij(false);
     tlo.onclick = (e) => { if (e.target === tlo) zamknij(false); };
-    karta.append(bTak, bNie);
+    // Bez „nie” — samo „Rozumiem” (informacja, nie pytanie).
+    karta.append(bTak, ...(nie ? [bNie] : []));
     tlo.append(karta);
     document.body.append(tlo);
-    bNie.focus();
+    (nie ? bNie : bTak).focus();
   });
 }
 
@@ -3957,6 +4142,8 @@ function komunikat(tytul, tresc) {
 
   await synchronizuj();
   zarejestrujWorkera();
+  otworzNagranieZAdresu();
+  sprawdzPowiadomienia();
 })();
 
 function zarejestrujWorkera() {

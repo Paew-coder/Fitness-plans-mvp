@@ -4,7 +4,7 @@
  * Trzymamy tylko szkielet (HTML, CSS, JS). Dane planu idą przez localStorage
  * w app.js, bo muszą przetrwać także wtedy, gdy przeglądarka wyczyści cache.
  */
-const CACHE = "trening-v109";
+const CACHE = "trening-v110";
 // `index.html` musi być w tej liście: bez niego pierwsza wizyta zapisuje tylko
 // arkusz stylów i skrypt, a sama strona trafia do cache dopiero przy drugim
 // wejściu — czyli offline działał od trzeciej wizyty, nie od pierwszej.
@@ -85,3 +85,36 @@ async function odpowiedz(e, zapytanie) {
   return (await zSieci) ?? (await magazyn.match("/klient/index.html"))
     ?? Response.error();
 }
+
+/*
+ * Powiadomienia (29.11.2026): trener odpowiedział na nagranie. Serwer wysyła
+ * zaszyfrowane { tytul, tresc, url, tag } (`konsola/powiadomienia.ts`);
+ * dotknięcie otwiera aplikację na tym ćwiczeniu — w oknie, które już jest
+ * otwarte, albo w nowym.
+ */
+self.addEventListener("push", (e) => {
+  let w = {};
+  try { w = e.data ? e.data.json() : {}; } catch { /* pusta — ogólny tekst */ }
+  e.waitUntil(self.registration.showNotification(w.tytul || "Trener odpowiedział na Twoje nagranie", {
+    body: w.tresc || "",
+    tag: w.tag || "od-trenera",
+    icon: "/klient/ikona-192.png",
+    badge: "/klient/ikona-192.png",
+    data: { url: typeof w.url === "string" && w.url.startsWith("/k/") ? w.url : "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/", location.origin).href;
+  e.waitUntil((async () => {
+    const okna = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const sciezka = new URL(url).pathname;
+    const okno = okna.find((o) => new URL(o.url).pathname === sciezka);
+    if (okno) {
+      await okno.focus();
+      return okno.navigate(url).catch(() => {});
+    }
+    return self.clients.openWindow(url);
+  })());
+});

@@ -4348,6 +4348,10 @@ function rysujOdKlienta(od) {
     kontener.append(el("p", "etykieta-sekcji", `Nagrania (${nagrania.length})`));
     kontener.append(el("p", "opis-bloku",
       "Usuwają się same po 90 dniach bez wysłanego planu i bez aktywności klienta (koniec współpracy) — tak mówi polityka prywatności."));
+    // Powiadomienia na telefon klienta (29.11.2026).
+    kontener.append(el("p", "opis-bloku", kartoteka?.klient?.powiadomienia
+      ? "🔔 Klient ma włączone powiadomienia — o Twoim komentarzu, ocenie, zdjęciu albo filmie dowie się na telefonie (po ok. 30 s, kilka zmian naraz = jedno powiadomienie)."
+      : "🔕 Klient nie ma włączonych powiadomień — Twoją odpowiedź zobaczy po otwarciu aplikacji (na górze „Nowe od trenera”). Powiadomienia włącza u siebie: Więcej → Powiadomienia."));
     for (const n of nagrania) kontener.append(kartaNagraniaTrenera(n, gdzie(n)));
   }
   if (notatki.length) {

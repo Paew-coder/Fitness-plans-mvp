@@ -165,7 +165,8 @@ describe("migracja v1 → v2", () => {
     // 15: klient sam kończy cykl — kiedy to zrobił (23.11.2026).
     // 16: notatki i nagrania klienta przy ćwiczeniu (29.11.2026).
     // 17: odpowiedzi trenera na nagranie — zdjęcia i filmy (29.11.2026).
-    assert.equal(w, 17);
+    // 18: powiadomienia na telefon klienta (29.11.2026).
+    assert.equal(w, 18);
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

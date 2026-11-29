@@ -1683,6 +1683,17 @@ Trener: „możliwość w konsoli odsyłania zdjęć w odpowiedzi na nagranie kl
 * **Serwer:** baza w wersji 17 — tabela `odpowiedz_nagrania`. Zdjęcie do 20 MB (`ODPOWIEDZ_ZDJECIE_MB`), film do 200 MB (`ODPOWIEDZ_FILM_MB`), najwyżej 10 przy nagraniu; liczą się do wspólnego limitu nagrań i wolnego miejsca. Znikają razem z nagraniem (także przy automatycznym usuwaniu po końcu współpracy i przy usunięciu klienta). Polityka prywatności o tym mówi.
 * Kod: `public/rysownik.js`, `public/ruch/dla-klienta.js`, `od-klienta.ts`. Testy: `od-klienta.test.ts` (+1), `wygasle-nagrania.test.ts`, migracja; przegląd analizy ruchu (+11).
 
+**161. Powiadomienia na telefon klienta i „Nowe od trenera” — 29.11.2026.**
+
+Trener: „klient powinien dostawać powiadomienie o tym, że trener dodał komentarz do filmu itp.”.
+
+* **Powiadomienie na telefon (Web Push):** komentarz, ocena, zdjęcie albo film trenera przy nagraniu → „Trener odpowiedział na Twoje nagranie” + ćwiczenie i tydzień (bez imienia, bez treści komentarza). Kilka zmian w ciągu 30 s (`POWIADOMIENIA_OPOZNIENIE_S`) = jedno powiadomienie; ten sam komentarz zapisany drugi raz — bez. Dotknięcie otwiera aplikację od razu na tym ćwiczeniu z rozwiniętą notatką (`/k/<token>?nagranie=<id>`). Po angielsku dla planów po angielsku.
+* **Włączanie u klienta:** Więcej → „Powiadomienia” (stan: włączone / wyłączone / zablokowane / „na iPhonie najpierw dodaj aplikację do ekranu początkowego”) i jednorazowa propozycja pod nagraniem („🔔 Chcesz wiedzieć, kiedy trener odpowie?”). Android — w przeglądarce; iPhone/iPad — tylko z aplikacji dodanej do ekranu początkowego (iOS 16.4+).
+* **„💬 Nowe od trenera”** na górze aplikacji — działa zawsze, także bez powiadomień: odpowiedź, której klient jeszcze nie oglądał, „Zobacz” prowadzi do ćwiczenia. Znika po obejrzeniu.
+* **Konsola:** przy nagraniach „🔔 Klient ma włączone powiadomienia” albo „🔕 … zobaczy po otwarciu aplikacji”.
+* **Serwer:** baza w wersji 18 — `klucz_vapid` (klucz serwera, tworzony raz) i `subskrypcja_push`. Szyfrowanie RFC 8291 i podpis VAPID na `node:crypto`, bez bibliotek. Adres subskrypcji tylko `https` ze znanych usług (Google, Apple, Mozilla, Microsoft) — link klienta nie może kazać serwerowi wysyłać pod dowolny adres. 404/410 z usługi kasuje subskrypcję. Kontakt w podpisie: `POWIADOMIENIA_KONTAKT` w `.env` (domyślnie adres projektu). Polityka prywatności: rozdział „Powiadomienia”. SW `trening-v110`.
+* Kod: `konsola/powiadomienia.ts`. Test: `powiadomienia.test.ts` (8 — szyfrowanie odszyfrowane „telefonem”, podpis, lista usług, cała droga przez serwer).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -62,6 +62,7 @@ import { planBiegowy, strefyTetna, tempaTreningowe, hrMax, tempoTestowe, tempoTe
 import { NORMY } from "../silnik/src/stres.ts";
 import { cwiczeniaKlienta, dziennikTreningow, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
 import * as odKlienta from "./od-klienta.ts";
+import * as powiadomienia from "./powiadomienia.ts";
 import { planZArkusza, nierozpoznaneCwiczenia, type ZrzutArkusza } from "../silnik/src/import-arkusza.ts";
 import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykli.ts";
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
@@ -572,6 +573,27 @@ function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: stri
   createReadStream(sciezka).pipe(res);
 }
 
+/**
+ * Powiadomienie na telefon klienta o odpowiedzi trenera na nagranie
+ * (29.11.2026): komentarz, ocena, zdjęcie albo film. Bez imienia i bez treści
+ * komentarza — tylko ćwiczenie i tydzień; dotknięcie otwiera to ćwiczenie.
+ */
+function powiadomONagraniu(trenerId: number, nagranieId: string): void {
+  const n = odKlienta.nagranieTrenera(trenerId, nagranieId);
+  const zapisany = n ? magazyn.wczytaj(trenerId, n.planId) : null;
+  const klient = zapisany ? magazyn.wczytajKlienta(trenerId, zapisany.klientId) : null;
+  if (!n || !zapisany || !klient?.token) return;
+  const nazwa = katalog.poId(n.cwiczenieId ?? "")?.nazwa ?? "";
+  const numer = numerTygodniaNaEkranie(zapisany.plan, n.tydzien);
+  const en = zapisany.jezyk === "en";
+  powiadomienia.zaplanuj(trenerId, klient.id, {
+    tytul: en ? "Your coach replied to your video" : "Trener odpowiedział na Twoje nagranie",
+    tresc: `${nazwa}${nazwa ? " · " : ""}${en ? "week" : "tydzień"} ${numer}`,
+    url: `/k/${klient.token}?nagranie=${encodeURIComponent(n.id)}`,
+    tag: `nagranie-${n.id}`,
+  });
+}
+
 /** Notatki i nagrania klienta z nazwami ćwiczeń i numerami tygodni — do konsoli. */
 function odKlientaPlanu(zapisany: magazyn.ZapisanyPlan) {
   const nazwa = (id: string | null, positionId: string) =>
@@ -931,7 +953,8 @@ function kartotekaKlienta(trenerId: number, klientId: string) {
   // (szkic po cyklu), najnowszy z wpisami klienta; „Dziennik” — wszystkie cykle.
   const biezacy = aktywny ?? [...plany].reverse().find((p) => (p.wykonania ?? []).length > 0) ?? null;
   return {
-    klient,
+    // Czy klient ma włączone powiadomienia na telefonie (29.11.2026).
+    klient: { ...klient, powiadomienia: powiadomienia.maPowiadomienia(trenerId, klientId) },
     historia,
     podsumowanie: podsumujHistorie(historia),
     teraz: biezacy ? {
@@ -1284,7 +1307,9 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
             })(),
             nagrania: nagraniaKlienta.filter((x) => x.positionId === s.positionId && x.tydzien === t.tydzien)
               .map((x) => ({ id: x.id, data: x.data, komentarz: x.komentarz, ocena: x.ocena,
-                odpowiedzi: x.odpowiedzi.map((o) => ({ id: o.id, typ: o.typ, data: o.data })) })),
+                odpowiedzi: x.odpowiedzi.map((o) => ({ id: o.id, typ: o.typ, data: o.data })),
+                // Kiedy trener ostatnio odpowiedział — telefon pokazuje „nowe od trenera”.
+                odpowiedzData: [x.komentarzData, ...x.odpowiedzi.map((o) => o.data)].filter(Boolean).sort().at(-1) ?? null })),
             film: s.cwiczenie!.film ?? null,
             // Karta ćwiczenia z filmem w aplikacji (09.10.2026, test OPEX):
             // opis i odtwarzacz zamiast linku do YouTube. Od 16.10.2026 także
@@ -1762,6 +1787,7 @@ const serwer = createServer(async (req, res) => {
         if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
         throw e;
       }
+      powiadomONagraniu(trenerId, n.id);
       return json(res, odKlienta.nagranieTrenera(trenerId, n.id));
     }
     const odpowiedzTrenera = sciezka.match(/^\/api\/odpowiedzi\/([A-Za-z0-9_-]{8,})$/);
@@ -1789,7 +1815,12 @@ const serwer = createServer(async (req, res) => {
           return blad(res, `Ocena musi być jedną z: ${odKlienta.OCENY_NAGRAN.join(", ")}.`);
         }
         odKlienta.skomentujNagranie(trenerId, n.id, komentarz ?? null, ocena ?? null);
-        return json(res, odKlienta.nagranieTrenera(trenerId, n.id));
+        // Nowy albo zmieniony komentarz / ocena — powiadomienie; wyczyszczenie — nie.
+        const nowy = odKlienta.nagranieTrenera(trenerId, n.id)!;
+        if ((nowy.komentarz || nowy.ocena) && (nowy.komentarz !== n.komentarz || nowy.ocena !== n.ocena)) {
+          powiadomONagraniu(trenerId, n.id);
+        }
+        return json(res, nowy);
       }
       if (req.method === "DELETE") {
         odKlienta.usunNagranie(trenerId, n.id);
@@ -2382,6 +2413,24 @@ const serwer = createServer(async (req, res) => {
        * `?id=` (odtworzenie, usunięcie). Tylko jego plany; wysłanie — tylko
        * przy włączonym włączniku i w limitach miejsca (`od-klienta.ts`).
        */
+      /*
+       * Powiadomienia na ten telefon (29.11.2026): klucz serwera, zapis
+       * subskrypcji z przeglądarki, wyłączenie. Adres tylko ze znanych usług
+       * powiadomień (`powiadomienia.ts`).
+       */
+      if (akcja === "/powiadomienia") {
+        if (req.method === "GET") return json(res, { klucz: powiadomienia.kluczeVapid().publiczny });
+        const { subskrypcja, endpoint } = await cialo(req);
+        if (req.method === "POST") {
+          if (!powiadomienia.poprawnaSubskrypcja(subskrypcja)) return blad(res, "Ta przeglądarka podała nieznany adres powiadomień.");
+          powiadomienia.zapiszSubskrypcje(osoba.trenerId, osoba.id, subskrypcja);
+          return json(res, { wlaczone: true });
+        }
+        if (req.method === "DELETE" && typeof endpoint === "string") {
+          powiadomienia.usunSubskrypcje(osoba.trenerId, osoba.id, endpoint);
+          return json(res, { wlaczone: false });
+        }
+      }
       // Odpowiedź trenera na nagranie — zdjęcie albo film (29.11.2026).
       if (akcja === "/odpowiedz" && req.method === "GET") {
         const o = odKlienta.odpowiedzTrenera(osoba.trenerId, url.searchParams.get("id") ?? "");
