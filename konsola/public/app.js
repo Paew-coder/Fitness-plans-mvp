@@ -2662,8 +2662,11 @@ function wyborNumeru(slot) {
 
 function rysujSlot(slot, pusty) {
   const wyliczony = slotWyliczony(slot.positionId);
-  const litera = (slot.lp || "").charAt(0);
-  const wiersz = el("tr", `${"BDbd".includes(litera) ? "grupa-b" : ""} ${pusty ? "pusty" : ""}`);
+  // Co druga grupa ciemniejsza: B, D, F, H… (29.11.2026 — wcześniej tylko B i D,
+  // więc od E w dół odcień się nie zmieniał).
+  const numerLitery = (slot.lp || "").toUpperCase().charCodeAt(0) - 65;
+  const parzysta = numerLitery >= 0 && numerLitery < 26 && numerLitery % 2 === 1;
+  const wiersz = el("tr", `${parzysta ? "grupa-b" : ""} ${pusty ? "pusty" : ""}`);
   wiersz.dataset.position = slot.positionId;
 
   const komorkaLp = el("td", "lp");
