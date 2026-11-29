@@ -423,6 +423,72 @@ await zSerwerem(4231, async ({ adres }) => {
     await s.setInputFiles("#plik-analizy", plikSztuczny);
     await s.waitForSelector("#widok-analizy:not(.ukryty)", { timeout: 10_000 });
     await s.waitForTimeout(300);
+
+    // ── film i zrzut z analizą (29.11.2026) ─────────────────────────
+    // Trener: „odsyłanie zdjęć … czerwonymi liniami, co źle, zielonymi, co
+    // dobrze”, „podłożenie głosu pod analizę”, „pobranie całego filmu
+    // z zaznaczonymi kątami”. Tu analiza bez filmu — sam szkielet.
+    console.log("\n  Film i zrzut z analizą");
+    sprawdz("bez nagrania klienta w adresie — bez banera „Nagranie klienta”",
+      await s.locator("#baner-klienta.ukryty").count() === 1 && (await stanEkranu(s)).nagranieKlienta === null);
+    await s.click("#zrzut-klatki");
+    await s.waitForSelector(".rysownik-plotno");
+    const pikseleRysownika = () => s.evaluate(() => {
+      const c = document.querySelector(".rysownik-plotno") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let jasne = 0, czerwone = 0, zielone = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i]! + d[i + 1]! + d[i + 2]! > 150) jasne++;
+        if (d[i]! > 200 && d[i + 1]! < 90 && d[i + 2]! < 90) czerwone++;
+        if (d[i]! < 90 && d[i + 1]! > 150 && d[i + 2]! < 110) zielone++;
+      }
+      return { jasne, czerwone, zielone };
+    });
+    const zrzutPrzed = await pikseleRysownika();
+    sprawdz("„📷 Zrzut klatki” — rysownik z klatką i szkieletem z analizy", zrzutPrzed.jasne > 200, `${zrzutPrzed.jasne} px`);
+    const pole = (await s.locator(".rysownik-plotno").boundingBox())!;
+    const kreska = async (x1: number, y1: number, x2: number, y2: number) => {
+      await s.mouse.move(pole.x + pole.width * x1, pole.y + pole.height * y1);
+      await s.mouse.down();
+      await s.mouse.move(pole.x + pole.width * x2, pole.y + pole.height * y2, { steps: 6 });
+      await s.mouse.up();
+    };
+    await kreska(0.1, 0.1, 0.4, 0.3);
+    await s.locator(".rysownik-kolor.kolor-dobrze").click();
+    await kreska(0.6, 0.8, 0.9, 0.6);
+    const zrzutPo = await pikseleRysownika();
+    sprawdz("czerwona linia (źle) i zielona (dobrze) na klatce",
+      zrzutPo.czerwone > zrzutPrzed.czerwone + 100 && zrzutPo.zielone > zrzutPrzed.zielone + 100,
+      `czerwone +${zrzutPo.czerwone - zrzutPrzed.czerwone}, zielone +${zrzutPo.zielone - zrzutPrzed.zielone} px`);
+    await zrzut(s, "ruch-rysownik", ".rysownik");
+    await s.click(".rysownik-grupa button:has-text('cofnij')");
+    sprawdz("„cofnij” zdejmuje ostatnią kreskę", (await pikseleRysownika()).zielone < zrzutPo.zielone - 100);
+    sprawdz("bez nagrania klienta — „Pobierz”, bez „Wyślij klientowi”",
+      await s.locator(".rysownik button:has-text('Wyślij klientowi')").count() === 0);
+    const pobranieZrzutu = s.waitForEvent("download");
+    await s.click(".rysownik button:has-text('Pobierz')");
+    const plikZrzutu = (await pobranieZrzutu).suggestedFilename();
+    sprawdz("…zrzut pobiera się jako JPG", plikZrzutu.endsWith("-klatka.jpg"), plikZrzutu);
+    await s.keyboard.press("Escape");
+    sprawdz("Esc zamyka rysownik", await s.locator(".rysownik").count() === 0);
+    await s.click("#nagraj-caly-film");
+    sprawdz("„Nagraj cały film” bez filmu — wyjaśnienie zamiast nagrywania",
+      (await s.textContent("#komunikat-filmu"))!.includes("potrzebuje filmu") && await s.locator("#stan-filmu.ukryty").count() === 1);
+    await s.click("#nagraj-sterujac");
+    sprawdz("„sam steruję” — licznik i „Zakończ nagrywanie”, przyciski zablokowane",
+      await s.locator("#stan-filmu:not(.ukryty)").count() === 1 && await s.locator("#zrzut-klatki").isDisabled());
+    await s.click("#odtworz");
+    await s.waitForTimeout(1200);
+    await s.click("#zakoncz-film");
+    await s.waitForSelector("#wynik-filmu:not(.ukryty)", { timeout: 15_000 });
+    const opisFilmu = (await s.textContent("#opis-filmu"))!;
+    sprawdz("…po „Zakończ” podgląd filmu z rozmiarem; bez nagrania klienta — bez „Wyślij”",
+      /(KB|MB) · (MP4|WEBM)/.test(opisFilmu) && await s.locator("#wyslij-film.ukryty").count() === 1, opisFilmu);
+    const pobranieFilmu = s.waitForEvent("download");
+    await s.click("#pobierz-film");
+    const plikFilmu0 = (await pobranieFilmu).suggestedFilename();
+    sprawdz("…film pobiera się z nazwą analizy", /-film\.(mp4|webm)$/.test(plikFilmu0), plikFilmu0);
+    await s.click("#odrzuc-film");
     sprawdz("wybór zostaje po ponownym otwarciu strony", await s.textContent("#opis-punktow") === "6 z 13"
       && (await koloryNakladki(s)).lewa === 0);
     for (const [nazwa, w, h] of [["telefon", 390, 844], ["ipad-pion", 820, 1180]] as const) {

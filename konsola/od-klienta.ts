@@ -44,6 +44,20 @@ export const TYPY_NAGRAN: Record<string, string> = {
 };
 export const OCENY_NAGRAN = ["technika OK", "do poprawy"] as const;
 
+/**
+ * Odpowiedź trenera na nagranie (29.11.2026): zdjęcie z zaznaczeniami
+ * (czerwone — źle, zielone — dobrze) albo film, np. z analizy ruchu z głosem.
+ * Zdjęcie do `ODPOWIEDZ_ZDJECIE_MB` (20 MB), film do `ODPOWIEDZ_FILM_MB`
+ * (200 MB — z komentarzem głosowym bywa dłuższy niż 60 s klienta).
+ */
+export const TYPY_ZDJEC: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+export const LIMITY_ODPOWIEDZI = {
+  zdjecieMB: liczbaZEnv("ODPOWIEDZ_ZDJECIE_MB", 20),
+  filmMB: liczbaZEnv("ODPOWIEDZ_FILM_MB", 200),
+};
+/** Ile odpowiedzi przy jednym nagraniu. */
+export const ODPOWIEDZI_MAKS = 10;
+
 export function katalogNagran(): string {
   return process.env.NAGRANIA_CRAFTMYPLAN ?? join(dirname(SCIEZKA_BAZY), "nagrania");
 }
@@ -86,33 +100,58 @@ export function zapiszNotatke(
 
 // ── nagrania ─────────────────────────────────────────────────────────
 
+export type OdpowiedzNagrania = { id: string; nagranieId: string; typ: string; rozmiar: number; data: string };
+type WierszOdpowiedzi = { id: string; nagranie_id: string; plik: string; typ: string; rozmiar: number; data: string };
+const odpowiedz = (w: WierszOdpowiedzi): OdpowiedzNagrania => ({
+  id: w.id, nagranieId: w.nagranie_id, typ: w.typ, rozmiar: w.rozmiar, data: w.data,
+});
+
 export type Nagranie = {
   id: string; planId: string; positionId: string; tydzien: number; cwiczenieId: string | null;
   typ: string; rozmiar: number; data: string;
   komentarz: string | null; ocena: string | null; komentarzData: string | null;
+  /** Zdjęcia i filmy od trenera w odpowiedzi, od najstarszych. */
+  odpowiedzi: OdpowiedzNagrania[];
 };
 type WierszNagrania = {
   id: string; plan_id: string; position_id: string; tydzien: number; cwiczenie_id: string | null; plik: string;
   typ: string; rozmiar: number; data: string; komentarz: string | null; ocena: string | null; komentarz_data: string | null;
 };
-const nagranie = (w: WierszNagrania): Nagranie => ({
+const nagranie = (w: WierszNagrania, odpowiedzi: OdpowiedzNagrania[] = []): Nagranie => ({
   id: w.id, planId: w.plan_id, positionId: w.position_id, tydzien: w.tydzien, cwiczenieId: w.cwiczenie_id,
   typ: w.typ, rozmiar: w.rozmiar, data: w.data, komentarz: w.komentarz, ocena: w.ocena, komentarzData: w.komentarz_data,
+  odpowiedzi,
 });
 
 export function nagraniaPlanu(trenerId: number, planId: string): Nagranie[] {
+  const odp = baza().prepare(`
+    SELECT o.* FROM odpowiedz_nagrania o JOIN nagranie n ON n.trener_id = o.trener_id AND n.id = o.nagranie_id
+     WHERE o.trener_id = ? AND n.plan_id = ? ORDER BY o.data
+  `).all(trenerId, planId) as WierszOdpowiedzi[];
   return (baza().prepare("SELECT * FROM nagranie WHERE trener_id = ? AND plan_id = ? ORDER BY data")
-    .all(trenerId, planId) as WierszNagrania[]).map(nagranie);
+    .all(trenerId, planId) as WierszNagrania[])
+    .map((w) => nagranie(w, odp.filter((o) => o.nagranie_id === w.id).map(odpowiedz)));
+}
+
+export function odpowiedziNagrania(trenerId: number, nagranieId: string): OdpowiedzNagrania[] {
+  return (baza().prepare("SELECT * FROM odpowiedz_nagrania WHERE trener_id = ? AND nagranie_id = ? ORDER BY data")
+    .all(trenerId, nagranieId) as WierszOdpowiedzi[]).map(odpowiedz);
 }
 
 export function nagranieTrenera(trenerId: number, id: string): (Nagranie & { sciezka: string }) | null {
   const w = baza().prepare("SELECT * FROM nagranie WHERE trener_id = ? AND id = ?").get(trenerId, id) as WierszNagrania | undefined;
-  return w ? { ...nagranie(w), sciezka: join(katalogNagran(), String(trenerId), w.plik) } : null;
+  return w ? { ...nagranie(w, odpowiedziNagrania(trenerId, id)), sciezka: join(katalogNagran(), String(trenerId), w.plik) } : null;
+}
+
+export function odpowiedzTrenera(trenerId: number, id: string): (OdpowiedzNagrania & { sciezka: string }) | null {
+  const w = baza().prepare("SELECT * FROM odpowiedz_nagrania WHERE trener_id = ? AND id = ?").get(trenerId, id) as WierszOdpowiedzi | undefined;
+  return w ? { ...odpowiedz(w), sciezka: join(katalogNagran(), String(trenerId), w.plik) } : null;
 }
 
 /** Ile miejsca zajmują nagrania (MB) i ile jest wolnego na dysku (MB). */
 export function miejsceNagran(): { zajeteMB: number; wolneMB: number | null } {
-  const { suma } = baza().prepare("SELECT COALESCE(SUM(rozmiar), 0) AS suma FROM nagranie").get() as { suma: number };
+  const { suma } = baza().prepare(`SELECT (SELECT COALESCE(SUM(rozmiar), 0) FROM nagranie)
+    + (SELECT COALESCE(SUM(rozmiar), 0) FROM odpowiedz_nagrania) AS suma`).get() as { suma: number };
   let wolneMB: number | null = null;
   try {
     const kat = katalogNagran();
@@ -125,10 +164,15 @@ export function miejsceNagran(): { zajeteMB: number; wolneMB: number | null } {
 
 /** Powód odmowy po polsku albo `null`, gdy nagranie tej wielkości się zmieści. */
 export function bladMiejsca(rozmiar: number | null): string | null {
-  const { zajeteMB, wolneMB } = miejsceNagran();
   if (rozmiar !== null && rozmiar > LIMITY_NAGRAN.plikMB * MB) {
     return `Nagranie jest za duże (najwięcej ${LIMITY_NAGRAN.plikMB} MB). Nagraj krótszy fragment — do ${NAGRANIE_MAKS_S} s.`;
   }
+  return bladMiejscaRazem(rozmiar);
+}
+
+/** Limit wszystkich plików razem i wolne miejsce na dysku — bez limitu jednego pliku. */
+export function bladMiejscaRazem(rozmiar: number | null): string | null {
+  const { zajeteMB, wolneMB } = miejsceNagran();
   if (zajeteMB + (rozmiar ?? 0) / MB > LIMITY_NAGRAN.razemMB) {
     return "Miejsce na nagrania się skończyło. Daj znać trenerowi.";
   }
@@ -144,6 +188,33 @@ export class BladNagrania extends Error {}
  * Zapis nagrania strumieniem prosto na dysk — plik nie ląduje w pamięci.
  * Przekroczenie limitu w trakcie przerywa zapis i kasuje niepełny plik.
  */
+/** Plik z żądania strumieniem na dysk (`nagrania/<trener>/<plik>`); za duży — przerwany, bez śladu. */
+async function zapiszStrumien(req: IncomingMessage, trenerId: number, plik: string, maksMB: number, zaDuzy: string): Promise<number> {
+  const kat = join(katalogNagran(), String(trenerId));
+  mkdirSync(kat, { recursive: true });
+  const tymczasowy = join(kat, `.${plik}.czesc`);
+  const maks = maksMB * MB;
+  let rozmiar = 0;
+  await new Promise<void>((gotowe, porazka) => {
+    const zapis = createWriteStream(tymczasowy);
+    const przerwij = (b: Error) => { req.unpipe(zapis); zapis.destroy(); rmSync(tymczasowy, { force: true }); porazka(b); };
+    req.on("data", (k: Buffer) => {
+      rozmiar += k.length;
+      if (rozmiar > maks) {
+        req.pause();
+        przerwij(new BladNagrania(`${zaDuzy} (najwięcej ${maksMB} MB).`));
+      }
+    });
+    req.on("error", (b) => przerwij(b));
+    zapis.on("error", (b) => przerwij(b));
+    zapis.on("finish", () => gotowe());
+    req.pipe(zapis);
+  });
+  if (rozmiar === 0) { rmSync(tymczasowy, { force: true }); throw new BladNagrania("Plik jest pusty."); }
+  renameSync(tymczasowy, join(kat, plik));
+  return rozmiar;
+}
+
 export async function zapiszNagranie(req: IncomingMessage, opis: {
   trenerId: number; planId: string; positionId: string; tydzien: number; cwiczenieId: string | null; typ: string;
 }): Promise<Nagranie> {
@@ -155,35 +226,45 @@ export async function zapiszNagranie(req: IncomingMessage, opis: {
 
   const id = randomBytes(12).toString("base64url");
   const plik = `${id}.${rozszerzenie}`;
-  const kat = join(katalogNagran(), String(opis.trenerId));
-  mkdirSync(kat, { recursive: true });
-  const tymczasowy = join(kat, `.${plik}.czesc`);
-  const maks = LIMITY_NAGRAN.plikMB * MB;
-  let rozmiar = 0;
-  await new Promise<void>((gotowe, porazka) => {
-    const zapis = createWriteStream(tymczasowy);
-    const przerwij = (b: Error) => { req.unpipe(zapis); zapis.destroy(); rmSync(tymczasowy, { force: true }); porazka(b); };
-    req.on("data", (k: Buffer) => {
-      rozmiar += k.length;
-      if (rozmiar > maks) {
-        req.pause();
-        przerwij(new BladNagrania(`Nagranie jest za duże (najwięcej ${LIMITY_NAGRAN.plikMB} MB).`));
-      }
-    });
-    req.on("error", (b) => przerwij(b));
-    zapis.on("error", (b) => przerwij(b));
-    zapis.on("finish", () => gotowe());
-    req.pipe(zapis);
-  });
-  if (rozmiar === 0) { rmSync(tymczasowy, { force: true }); throw new BladNagrania("Plik jest pusty."); }
-  renameSync(tymczasowy, join(kat, plik));
+  const rozmiar = await zapiszStrumien(req, opis.trenerId, plik, LIMITY_NAGRAN.plikMB, "Nagranie jest za duże");
   const data = new Date().toISOString();
   baza().prepare(`
     INSERT INTO nagranie (trener_id, id, plan_id, position_id, tydzien, cwiczenie_id, plik, typ, rozmiar, data)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(opis.trenerId, id, opis.planId, opis.positionId, opis.tydzien, opis.cwiczenieId, plik, opis.typ, rozmiar, data);
   return { id, planId: opis.planId, positionId: opis.positionId, tydzien: opis.tydzien, cwiczenieId: opis.cwiczenieId,
-    typ: opis.typ, rozmiar, data, komentarz: null, ocena: null, komentarzData: null };
+    typ: opis.typ, rozmiar, data, komentarz: null, ocena: null, komentarzData: null, odpowiedzi: [] };
+}
+
+/** Zdjęcie albo film trenera w odpowiedzi na nagranie — strumieniem, w limitach miejsca. */
+export async function zapiszOdpowiedz(req: IncomingMessage, trenerId: number, nagranieId: string, typ: string): Promise<OdpowiedzNagrania> {
+  const zdjecie = TYPY_ZDJEC[typ];
+  const rozszerzenie = zdjecie ?? TYPY_NAGRAN[typ];
+  if (!rozszerzenie) throw new BladNagrania("Wyślij zdjęcie (PNG, JPG, WebP) albo film (MP4, MOV, WebM).");
+  if (odpowiedziNagrania(trenerId, nagranieId).length >= ODPOWIEDZI_MAKS) {
+    throw new BladNagrania(`Przy jednym nagraniu może być najwyżej ${ODPOWIEDZI_MAKS} odpowiedzi — usuń którąś.`);
+  }
+  const maksMB = zdjecie ? LIMITY_ODPOWIEDZI.zdjecieMB : LIMITY_ODPOWIEDZI.filmMB;
+  const deklarowany = Number(req.headers["content-length"]);
+  if (Number.isFinite(deklarowany) && deklarowany > maksMB * MB) {
+    throw new BladNagrania(`${zdjecie ? "Zdjęcie" : "Film"} jest za duży (najwięcej ${maksMB} MB).`);
+  }
+  const odmowa = bladMiejscaRazem(Number.isFinite(deklarowany) ? deklarowany : null);
+  if (odmowa) throw new BladNagrania(odmowa.replace(" Daj znać trenerowi.", "").replace(" — nagrania są chwilowo wstrzymane.", "."));
+  const id = randomBytes(12).toString("base64url");
+  const plik = `o-${id}.${rozszerzenie}`;
+  const rozmiar = await zapiszStrumien(req, trenerId, plik, maksMB, `${zdjecie ? "Zdjęcie" : "Film"} jest za duży`);
+  const data = new Date().toISOString();
+  baza().prepare("INSERT INTO odpowiedz_nagrania (trener_id, id, nagranie_id, plik, typ, rozmiar, data) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(trenerId, id, nagranieId, plik, typ, rozmiar, data);
+  return { id, nagranieId, typ, rozmiar, data };
+}
+
+export function usunOdpowiedz(trenerId: number, id: string): void {
+  const o = odpowiedzTrenera(trenerId, id);
+  if (!o) return;
+  baza().prepare("DELETE FROM odpowiedz_nagrania WHERE trener_id = ? AND id = ?").run(trenerId, id);
+  rmSync(o.sciezka, { force: true });
 }
 
 export function skomentujNagranie(trenerId: number, id: string, komentarz: string | null, ocena: string | null): void {
@@ -195,6 +276,8 @@ export function skomentujNagranie(trenerId: number, id: string, komentarz: strin
 export function usunNagranie(trenerId: number, id: string): void {
   const n = nagranieTrenera(trenerId, id);
   if (!n) return;
+  // Odpowiedzi trenera znikają razem z nagraniem — plik i wpis.
+  for (const o of n.odpowiedzi) usunOdpowiedz(trenerId, o.id);
   baza().prepare("DELETE FROM nagranie WHERE trener_id = ? AND id = ?").run(trenerId, id);
   rmSync(n.sciezka, { force: true });
 }
@@ -204,7 +287,8 @@ export function sprzatnijNagrania(): number {
   const kat = katalogNagran();
   if (!existsSync(kat)) return 0;
   let usuniete = 0;
-  const znane = new Set((baza().prepare("SELECT trener_id, plik FROM nagranie").all() as { trener_id: number; plik: string }[])
+  const znane = new Set((baza().prepare("SELECT trener_id, plik FROM nagranie UNION ALL SELECT trener_id, plik FROM odpowiedz_nagrania")
+    .all() as { trener_id: number; plik: string }[])
     .map((w) => `${w.trener_id}/${w.plik}`));
   for (const trener of readdirSync(kat)) {
     if (!statSync(join(kat, trener)).isDirectory()) continue;

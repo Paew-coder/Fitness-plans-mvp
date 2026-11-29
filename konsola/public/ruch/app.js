@@ -25,6 +25,7 @@ import {
   TRYBY_SLEDZENIA, utworzSledzenie, ZRODLA_PUNKTU,
 } from "./sztanga.js";
 import { wykresKatow } from "./wykres.js";
+import { ustawDlaKlienta } from "./dla-klienta.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, klasa, tekst) => {
@@ -2163,6 +2164,15 @@ $("#anuluj-nagrywanie").addEventListener("click", () => {
   $("#panel-nagrywania").classList.add("ukryty");
 });
 
+/* Film i zrzut z analizą, nagranie klienta z konsoli (29.11.2026) — `dla-klienta.js`. */
+const dlaKlienta = ustawDlaKlienta({
+  wideo, plotno,
+  maWideo: () => stan.maWideo,
+  maSesje: () => !!stan.sesja && !stan.sledzenie,
+  zatrzymaj, odtworz, pokazKlatke, komunikat, otworzPlik,
+  nazwa: (rodzaj, rozszerzenie) => nazwaPliku(rodzaj, rozszerzenie),
+});
+
 /* Dla przeglądu ruchu (Playwright): stan ekranu bez sięgania do środka modułu. */
 window.__analizaRuchu = {
   sesja: () => stan.sesja,
@@ -2190,5 +2200,6 @@ window.__analizaRuchu = {
       podsumowanie: maSztange(stan.sesja) ? podsumowanieSledzenia(stan.sesja) : null,
     } : { zaznaczanie: stan.zaznaczanie ? { x: stan.zaznaczanie.x, y: stan.zaznaczanie.y, blad: stan.zaznaczanie.blad } : null },
     wersja: stan.wersja,
+    nagranieKlienta: dlaKlienta.nagranieKlienta,
   }),
 };

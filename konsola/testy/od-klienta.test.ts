@@ -132,6 +132,30 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
     assert.ok(!uwaga?.powody.some((p: any) => p.rodzaj === "nagrania"), "skomentowane nie woła");
   });
 
+  test("odpowiedź trenera zdjęciem i filmem: klient widzi i odtwarza; zły typ — odmowa; usunięcie", async () => {
+    const id = (await cwiczenie(1)).nagrania[0].id;
+    const wyslij = (bajty: Uint8Array, typ: string) => zapytaj(`/api/nagrania/${id}/odpowiedz`, "POST", bajty, { "content-type": typ });
+    const zdj = await wyslij(new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), "image/jpeg");
+    assert.equal(zdj.kod, 200, JSON.stringify(zdj.tresc));
+    assert.equal(zdj.tresc.odpowiedzi.length, 1);
+    const film = await wyslij(new Uint8Array(1500), "video/webm");
+    assert.equal(film.tresc.odpowiedzi.length, 2);
+    assert.equal((await wyslij(new Uint8Array([1]), "text/html")).kod, 413);
+    const [o1, o2] = (await cwiczenie(1)).nagrania[0].odpowiedzi;
+    assert.deepEqual([o1.typ, o2.typ], ["image/jpeg", "video/webm"]);
+    const r = await zapytaj(`/api/klient/${token}/odpowiedz?id=${o1.id}`);
+    assert.equal(r.kod, 200);
+    assert.equal(r.naglowki.get("content-type"), "image/jpeg");
+    assert.deepEqual([...r.tresc as Buffer], [0xff, 0xd8, 0xff, 1, 2]);
+    assert.equal((await zapytaj(`/api/klient/${token}/odpowiedz?id=${o2.id}`, "GET", undefined, { range: "bytes=0-9" })).kod, 206);
+    assert.equal((await zapytaj(`/api/klient/${token}/odpowiedz?id=nie-ma-takiej-odpowiedzi`)).kod, 404);
+    assert.equal((await zapytaj(`/api/odpowiedzi/${o1.id}`)).kod, 200, "konsola też ją widzi");
+    const po = await zapytaj(`/api/odpowiedzi/${o2.id}`, "DELETE");
+    assert.equal(po.tresc.odpowiedzi.length, 1);
+    assert.equal((await zapytaj(`/api/klient/${token}/odpowiedz?id=${o2.id}`)).kod, 404);
+    assert.equal((await zapytaj(`/api/plany/${planId}`)).tresc.odKlienta.nagrania[0].odpowiedzi.length, 1);
+  });
+
   test("limity: za duże (> 1 MB) i nie wideo — odmowa, bez śladu na dysku", async () => {
     const przed = readdirSync(NAGRANIA, { recursive: true }).length;
     const duze = await wyslijWideo(new Uint8Array(1_200_000));
@@ -147,9 +171,9 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
     const id = (await cwiczenie(1)).nagrania[0].id;
     assert.equal((await zapytaj(`/api/klient/${token}/nagranie?id=${id}`)).kod, 200);
     const pliki = () => readdirSync(join(NAGRANIA, "1")).filter((p) => !p.startsWith("."));
-    assert.equal(pliki().length, 1);
+    assert.equal(pliki().length, 2, "nagranie i zdjęcie od trenera");
     assert.equal((await zapytaj(`/api/klient/${token}/nagranie?id=${id}`, "DELETE")).kod, 200);
-    assert.equal(pliki().length, 0);
+    assert.equal(pliki().length, 0, "odpowiedź trenera znika razem z nagraniem");
     assert.equal((await cwiczenie(1)).nagrania.length, 0);
     assert.ok(existsSync(NAGRANIA));
   });

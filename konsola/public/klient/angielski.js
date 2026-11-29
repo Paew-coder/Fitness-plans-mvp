@@ -50,6 +50,8 @@ const SLOWNIK = new Map([
   ["Trener jeszcze nie skomentował.", "Your coach hasn't commented yet."],
   ["Usuń nagranie", "Delete video"],
   ["Usunąć nagranie?", "Delete the video?"],
+  ["Od trenera:", "From your coach:"],
+  ["Zaznaczenia trenera", "Coach's markup"],
   ["Trener też przestanie je widzieć.", "Your coach won't see it either."],
   ["Nie udało się wysłać nagrania. Spróbuj jeszcze raz.", "Couldn't send the video. Try again."],
   ["Nie udało się wysłać — sprawdź zasięg i spróbuj jeszcze raz.", "Couldn't send — check your connection and try again."],

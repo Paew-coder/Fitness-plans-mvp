@@ -164,7 +164,8 @@ describe("migracja v1 → v2", () => {
     // 14: plan po angielsku — język i tłumaczenia przy planie (27.10.2026).
     // 15: klient sam kończy cykl — kiedy to zrobił (23.11.2026).
     // 16: notatki i nagrania klienta przy ćwiczeniu (29.11.2026).
-    assert.equal(w, 16);
+    // 17: odpowiedzi trenera na nagranie — zdjęcia i filmy (29.11.2026).
+    assert.equal(w, 17);
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

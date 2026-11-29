@@ -1673,6 +1673,16 @@ Trener: „dodaj automatyczne usuwanie nagrań po zakończeniu współpracy. usu
 * Telefon: pole notatki bez szarej podpowiedzi „np. siedzisko na 4…”. SW `trening-v108`.
 * Kod: `usunWygasleNagrania`, `usunNagraniaKlienta` w `konsola/od-klienta.ts`. Test: `wygasle-nagrania.test.ts` (2).
 
+**160. Odpowiedź trenera na nagranie: zdjęcie z zaznaczeniami albo film z analizą i głosem — 29.11.2026.**
+
+Trener: „możliwość w konsoli odsyłania zdjęć w odpowiedzi na nagranie klienta — zaznaczę, co robili źle czerwonymi liniami, a co dobrze zielonymi”, „opcja dodania filmu w odpowiedzi”, „możliwość podłożenia głosu pod analizę”, „pobranie całego filmu z zaznaczonymi kątami”.
+
+* **Konsola, karta nagrania:** „✏️ Zaznacz na klatce” — zatrzymana klatka w rysowniku: kolory „źle” (czerwony) i „dobrze” (zielony), linia, strzałka, okrąg, odręcznie, cofnij (też Ctrl+Z), „Wyślij klientowi” albo „Pobierz”. „📎 Dodaj zdjęcie lub film” — dowolny plik (np. film pobrany z analizy). „🔬 Otwórz w analizie ruchu” — analiza od razu z tym nagraniem. Pod kartą „Twoja odpowiedź (N)” z podglądem i „usuń”. Odpowiedź liczy się jak komentarz („Wymaga uwagi” przestaje wołać).
+* **Analiza ruchu, panel „Film i zrzut z analizą”:** „📷 Zrzut klatki z zaznaczeniami” (film + kąty, linie, środek ciężkości → rysownik), „🎬 Nagraj cały film z kątami” (od początku do końca, w tempie spod ▶︎), „● Nagrywam, sam steruję” (trener odtwarza, zatrzymuje, przewija, a nagranie leci do „Zakończ”), „🎙 z moim głosem” (mikrofon pod obraz). Wynik: podgląd, „⬇ Pobierz film”, a przy nagraniu klienta (`/ruch/?nagranie=<id>`) — „Wyślij klientowi”. Nagrywa przeglądarka (`captureStream` + `MediaRecorder`, MP4 albo WebM, do 1280 px, 4 Mb/s).
+* **Telefon:** pod nagraniem „Od trenera:” ze zdjęciami (dotknięcie otwiera w pełnym rozmiarze) i filmami. Po angielsku też. SW `trening-v109`.
+* **Serwer:** baza w wersji 17 — tabela `odpowiedz_nagrania`. Zdjęcie do 20 MB (`ODPOWIEDZ_ZDJECIE_MB`), film do 200 MB (`ODPOWIEDZ_FILM_MB`), najwyżej 10 przy nagraniu; liczą się do wspólnego limitu nagrań i wolnego miejsca. Znikają razem z nagraniem (także przy automatycznym usuwaniu po końcu współpracy i przy usunięciu klienta). Polityka prywatności o tym mówi.
+* Kod: `public/rysownik.js`, `public/ruch/dla-klienta.js`, `od-klienta.ts`. Testy: `od-klienta.test.ts` (+1), `wygasle-nagrania.test.ts`, migracja; przegląd analizy ruchu (+11).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

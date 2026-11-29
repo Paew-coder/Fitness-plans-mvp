@@ -7,6 +7,7 @@
  */
 import { opisFilmow, otworzWyszukiwarke, podgladFilmow, szukajCwiczen } from "./wybor-cwiczenia.js";
 import { opisProgresji, otworzFormularzCwiczenia } from "./wlasne-cwiczenie.js";
+import { otworzRysownik, wyslijOdpowiedz } from "./rysownik.js";
 
 /**
  * Kategorie siłowe z BAZY, plyometria (30.10.2026) i mobilność stawów
@@ -3027,7 +3028,7 @@ function rysujSlot(slot, pusty) {
   if (odKl && (odKl.notatki.length || odKl.nagrania.length)) {
     const tu = odKl.notatki.find((n) => n.tydzien === tydzien);
     const nagraniaTu = odKl.nagrania.filter((n) => n.tydzien === tydzien).length;
-    const bezKom = odKl.nagrania.filter((n) => !n.komentarz && !n.ocena).length;
+    const bezKom = odKl.nagrania.filter((n) => !n.komentarz && !n.ocena && !n.odpowiedzi?.length).length;
     const linia = el("div", "od-klienta-w-planie",
       [tu ? `📝 klient (${tNr(tydzien)}): ${tu.tekst.replace(/\s*\n\s*/g, " · ")}`
         : odKl.notatki.length ? `📝 ${odKl.notatki.length} ${odmiana(odKl.notatki.length, ["notatka", "notatki", "notatek"])} klienta` : null,
@@ -4360,10 +4361,12 @@ function rysujOdKlienta(od) {
   }
 }
 
+const maOdpowiedz = (n) => !!(n.komentarz || n.ocena || n.odpowiedzi?.length);
+
 function kartaNagraniaTrenera(n, gdzie) {
-  const k = el("div", `nagranie-trenera ${n.komentarz || n.ocena ? "" : "bez-komentarza"}`);
+  const k = el("div", `nagranie-trenera ${maOdpowiedz(n) ? "" : "bez-komentarza"}`);
   k.append(el("span", "nazwa-1rm", n.nazwa), el("span", "zrodlo-1rm", `${gdzie} · ${dataKrotko(n.data)}`
-    + ` · ${liczba(n.rozmiar / 1048576, 1)} MB${n.komentarz || n.ocena ? "" : " · czeka na komentarz"}`));
+    + ` · ${liczba(n.rozmiar / 1048576, 1)} MB${maOdpowiedz(n) ? "" : " · czeka na komentarz"}`));
   const wideo = el("video");
   wideo.controls = true;
   wideo.preload = "metadata";
@@ -4388,7 +4391,9 @@ function kartaNagraniaTrenera(n, gdzie) {
       await api(`/api/nagrania/${encodeURIComponent(n.id)}`, { method: "PUT",
         body: { komentarz: komentarz.value.trim() || null, ocena: ocena.value || null } });
       stan.textContent = "zapisano";
-      k.classList.toggle("bez-komentarza", !komentarz.value.trim() && !ocena.value);
+      n.komentarz = komentarz.value.trim() || null;
+      n.ocena = ocena.value || null;
+      k.classList.toggle("bez-komentarza", !maOdpowiedz(n));
     } catch (err) { alert(err.message); }
   };
   const usun = el("button", "link", "usuń nagranie");
@@ -4401,7 +4406,103 @@ function kartaNagraniaTrenera(n, gdzie) {
   };
   const akcje = el("div", "akcje-nagrania");
   akcje.append(ocena, zapisz, stan, usun);
-  k.append(wideo, komentarz, akcje);
+
+  /*
+   * Odpowiedź zdjęciem albo filmem (29.11.2026). Trener: „odsyłanie zdjęć
+   * w odpowiedzi na nagranie — zaznaczę, co robili źle czerwonymi liniami,
+   * a co dobrze zielonymi”, i „opcja dodania filmu w odpowiedzi”. Klient
+   * widzi je pod ćwiczeniem, pod komentarzem.
+   */
+  const odpowiedzi = el("div", "odpowiedzi-nagrania");
+  const stanOdp = el("span", "zapis", "");
+  const poOdpowiedzi = (nowe) => {
+    n.odpowiedzi = nowe.odpowiedzi ?? [];
+    rysujOdpowiedzi();
+    k.classList.toggle("bez-komentarza", !maOdpowiedz(n));
+  };
+  const rysujOdpowiedzi = () => {
+    odpowiedzi.replaceChildren();
+    if (!n.odpowiedzi?.length) return;
+    odpowiedzi.append(el("span", "etykieta-odpowiedzi", `Twoja odpowiedź (${n.odpowiedzi.length}) — klient widzi ją pod ćwiczeniem:`));
+    const lista = el("div", "lista-odpowiedzi");
+    for (const o of n.odpowiedzi) {
+      const pozycja = el("div", "odpowiedz-nagrania");
+      const adres = `/api/odpowiedzi/${encodeURIComponent(o.id)}`;
+      if (o.typ.startsWith("image/")) {
+        const a = el("a");
+        a.href = adres;
+        a.target = "_blank";
+        a.rel = "noopener";
+        const img = el("img");
+        img.src = adres;
+        img.alt = "Zdjęcie z zaznaczeniami";
+        img.loading = "lazy";
+        a.append(img);
+        pozycja.append(a);
+      } else {
+        const v = el("video");
+        v.controls = true;
+        v.preload = "metadata";
+        v.playsInline = true;
+        v.src = adres;
+        pozycja.append(v);
+      }
+      const usunOdp = el("button", "link", "usuń");
+      usunOdp.onclick = async () => {
+        if (!confirm("Usunąć tę odpowiedź? Klient przestanie ją widzieć.")) return;
+        try { poOdpowiedzi(await api(adres, { method: "DELETE" })); } catch (err) { alert(err.message); }
+      };
+      pozycja.append(el("span", "zrodlo-1rm", `${o.typ.startsWith("image/") ? "zdjęcie" : "film"} · ${dataKrotko(o.data)}`), usunOdp);
+      lista.append(pozycja);
+    }
+    odpowiedzi.append(lista);
+  };
+  const wyslij = async (blob) => {
+    stanOdp.textContent = "wysyłam…";
+    try {
+      poOdpowiedzi(await wyslijOdpowiedz(n.id, blob));
+      stanOdp.textContent = "wysłano";
+    } catch (err) {
+      stanOdp.textContent = "";
+      throw err;
+    }
+  };
+  const rysuj = el("button", "", "✏️ Zaznacz na klatce");
+  rysuj.title = "Zatrzymaj nagranie na klatce i narysuj czerwone (źle) i zielone (dobrze) linie";
+  rysuj.onclick = () => {
+    if (wideo.readyState < 2 || !wideo.videoWidth) {
+      alert("Puść nagranie i zatrzymaj je na klatce, którą chcesz zaznaczyć.");
+      return;
+    }
+    wideo.pause();
+    otworzRysownik(wideo, {
+      tytul: `${n.nazwa} — zaznacz, co źle (czerwony), a co dobrze (zielony)`,
+      wyslij,
+      nazwaPliku: `klatka-${n.id.slice(0, 6)}.jpg`,
+    });
+  };
+  const plik = el("input");
+  plik.type = "file";
+  plik.accept = "image/*,video/*";
+  plik.className = "ukryty-plik";
+  plik.onchange = async () => {
+    const f = plik.files?.[0];
+    plik.value = "";
+    if (!f) return;
+    try { await wyslij(f); } catch (err) { alert(err.message); }
+  };
+  const dodaj = el("button", "", "📎 Dodaj zdjęcie lub film");
+  dodaj.title = "Np. film z analizy ruchu z kątami i Twoim głosem albo zrzut ekranu z zaznaczeniami";
+  dodaj.onclick = () => plik.click();
+  const analiza = el("a", "przycisk", "🔬 Otwórz w analizie ruchu");
+  analiza.href = `/ruch/?nagranie=${encodeURIComponent(n.id)}`;
+  analiza.target = "_blank";
+  analiza.rel = "noopener";
+  analiza.title = "Analiza z kątami; film z zaznaczeniami (i głosem) wyślesz stamtąd od razu klientowi";
+  const akcjeOdp = el("div", "akcje-nagrania");
+  akcjeOdp.append(rysuj, dodaj, plik, analiza, stanOdp);
+  rysujOdpowiedzi();
+  k.append(wideo, komentarz, akcje, odpowiedzi, akcjeOdp);
   return k;
 }
 

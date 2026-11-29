@@ -561,6 +561,15 @@ function doWersji16(d: DatabaseSync): void {
     FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE)`);
 }
 
+/**
+ * Wersja 17 — odpowiedzi trenera na nagranie: zdjęcia i filmy (29.11.2026).
+ * Trener: „odsyłanie zdjęć w odpowiedzi na nagranie klienta … musiałaby być
+ * też opcja dodania filmu w odpowiedzi”.
+ */
+function doWersji17(d: DatabaseSync): void {
+  d.exec(`CREATE TABLE IF NOT EXISTS odpowiedz_nagrania (   trener_id   INTEGER NOT NULL,   id          TEXT    NOT NULL,   nagranie_id TEXT    NOT NULL,   plik        TEXT    NOT NULL,   typ         TEXT    NOT NULL,   rozmiar     INTEGER NOT NULL,   data        TEXT    NOT NULL,   PRIMARY KEY (trener_id, id),   FOREIGN KEY (trener_id, nagranie_id) REFERENCES nagranie(trener_id, id) ON DELETE CASCADE );`);
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -577,4 +586,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 14, opis: "plan po angielsku — język i tłumaczenia tekstów trenera", wykonaj: doWersji14 },
   { doWersji: 15, opis: "klient sam kończy cykl — kiedy to zrobił", wykonaj: doWersji15 },
   { doWersji: 16, opis: "notatki i nagrania klienta przy ćwiczeniu", wykonaj: doWersji16 },
+  { doWersji: 17, opis: "odpowiedzi trenera na nagranie — zdjęcia i filmy", wykonaj: doWersji17 },
 ];

@@ -98,6 +98,20 @@ CREATE TABLE IF NOT EXISTS nagranie (
   FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE
 );
 
+-- Odpowiedź trenera na nagranie (od wersji 17): zdjęcie z zaznaczeniami albo
+-- film (np. z analizy ruchu, z głosem). Plik obok nagrań, tu opis.
+CREATE TABLE IF NOT EXISTS odpowiedz_nagrania (
+  trener_id   INTEGER NOT NULL,
+  id          TEXT    NOT NULL,
+  nagranie_id TEXT    NOT NULL,
+  plik        TEXT    NOT NULL,
+  typ         TEXT    NOT NULL,
+  rozmiar     INTEGER NOT NULL,
+  data        TEXT    NOT NULL,
+  PRIMARY KEY (trener_id, id),
+  FOREIGN KEY (trener_id, nagranie_id) REFERENCES nagranie(trener_id, id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS plan (
   trener_id    INTEGER NOT NULL REFERENCES trener(id) ON DELETE CASCADE,
   id           TEXT    NOT NULL,

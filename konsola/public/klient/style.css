@@ -692,6 +692,9 @@ textarea.pole-notatki { display: block; width: 100%; box-sizing: border-box; mar
 .komentarz-trenera.ok strong { color: var(--ok); }
 .komentarz-trenera.popraw strong { color: var(--uwaga, #b7791f); }
 .komentarz-trenera p { margin: .2rem 0 0; }
+.odpowiedzi-trenera { display: flex; flex-direction: column; gap: .4rem; }
+.odpowiedzi-trenera img, .odpowiedzi-trenera video { display: block; width: 100%; max-height: 60vh; object-fit: contain;
+  border-radius: 6px; background: #000; }
 .postep-nagrania { margin: .4rem 0 0; }
 details.uwaga-trenera summary {
   cursor: pointer; color: var(--akcent); font-weight: 600; list-style: none;

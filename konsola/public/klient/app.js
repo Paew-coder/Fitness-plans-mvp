@@ -802,7 +802,7 @@ function notatkaINagrania(c) {
   if (!c || !biezacy) return null;
   const tydzien = biezacy.tydzien;
   const nagrania = c.nagrania ?? [];
-  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena);
+  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length);
   const blok = el("details", "notatka-klienta");
   const klucz = `${c.positionId}/${tydzien}`;
   blok.open = otwarteNotatki.has(klucz);
@@ -905,7 +905,36 @@ function kartaNagrania(n) {
       kom.append(t);
     }
     k.append(kom);
-  } else {
+  }
+  // Zdjęcia z zaznaczeniami i filmy od trenera w odpowiedzi (29.11.2026).
+  if (n.odpowiedzi?.length) {
+    const odp = el("div", "komentarz-trenera odpowiedzi-trenera");
+    odp.append(el("strong", "", "Od trenera:"));
+    for (const o of n.odpowiedzi) {
+      const adres = `/api/klient/${TOKEN}/odpowiedz?id=${encodeURIComponent(o.id)}`;
+      if (o.typ.startsWith("image/")) {
+        const a = el("a");
+        a.href = adres;
+        a.target = "_blank";
+        a.rel = "noopener";
+        const img = el("img");
+        img.src = adres;
+        img.alt = "Zaznaczenia trenera";
+        img.loading = "lazy";
+        a.append(img);
+        odp.append(a);
+      } else {
+        const v = el("video");
+        v.controls = true;
+        v.preload = "metadata";
+        v.playsInline = true;
+        v.src = adres;
+        odp.append(v);
+      }
+    }
+    k.append(odp);
+  }
+  if (!n.ocena && !n.komentarz && !n.odpowiedzi?.length) {
     k.append(el("p", "drobne", "Trener jeszcze nie skomentował."));
   }
   const usun = el("button", "poboczny maly", "Usuń nagranie");

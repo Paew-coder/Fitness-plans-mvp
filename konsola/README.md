@@ -497,6 +497,12 @@ tak jak rozgrzewka, a nagłówek to „Coach's note”.
   2 GB (zmienne `NAGRANIE_MAKS_MB`, `NAGRANIA_LIMIT_MB`, `NAGRANIA_WOLNE_MB`).
   Pliki leżą w `dane/nagrania/` — kopia zapasowa bazy ich nie obejmuje.
 
+### Odpowiedź trenera na nagranie — zdjęcia i filmy (od 29.11.2026)
+
+Przy nagraniu w konsoli: „✏️ Zaznacz na klatce” (rysownik — czerwone „źle”, zielone „dobrze”: linia, strzałka, okrąg, odręcznie), „📎 Dodaj zdjęcie lub film”, „🔬 Otwórz w analizie ruchu”. W analizie ruchu panel „Film i zrzut z analizą”: zrzut klatki z kątami do rysownika, film z kątami (cały albo „sam steruję”), opcjonalnie z głosem z mikrofonu; pobranie albo — gdy analiza otwarta z nagrania klienta — „Wyślij klientowi”. Klient widzi to pod nagraniem jako „Od trenera:”.
+
+Trasy: `POST /api/nagrania/:id/odpowiedz` (ciało = plik, typ w `content-type`: PNG/JPG/WebP albo MP4/MOV/WebM), `GET`/`DELETE /api/odpowiedzi/:id`, klient: `GET /api/klient/:token/odpowiedz?id=`. Limity: `ODPOWIEDZ_ZDJECIE_MB` (20), `ODPOWIEDZ_FILM_MB` (200), 10 odpowiedzi przy nagraniu. Tabela `odpowiedz_nagrania` (baza v17); odpowiedzi znikają razem z nagraniem.
+
 ### Automatyczne usuwanie nagrań (od 29.11.2026)
 
 Gdy klient nie ma wysłanego planu i przez 90 dni (`NAGRANIA_PO_DNIACH`) nie ma u niego żadnej aktywności (trening, ukończony dzień, notatka, nagranie, zmiana planu), serwer usuwa wszystkie jego nagrania — przy starcie i co 12 godzin. Usunięcie klienta kasuje pliki jego nagrań od razu. Tak też mówi `/prywatnosc`.

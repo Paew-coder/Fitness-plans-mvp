@@ -20,6 +20,12 @@
   </header>
 
   <section class="panel" id="panel-zrodla">
+    <div class="nagranie-klienta-baner ukryty" id="baner-klienta">
+      <strong id="opis-nagrania-klienta">Nagranie klienta</strong>
+      <span>Wybierz ćwiczenie i kliknij „Analizuj nagranie klienta”. Film z kątami (także z Twoim głosem) i zrzuty
+        z zaznaczeniami wyślesz mu potem od razu — zobaczy je w aplikacji pod ćwiczeniem.</span>
+      <button id="analizuj-klienta" type="button" class="glowny" disabled>Wczytuję nagranie…</button>
+    </div>
     <div class="rzad-zrodla">
       <label>Ćwiczenie
         <select id="cwiczenie"></select>
@@ -137,6 +143,36 @@
             </select>
           </label>
         </div>
+
+        <section class="panel" id="panel-dla-klienta">
+          <h2>Film i zrzut z analizą</h2>
+          <p class="wskazowka">
+            Obraz razem z tym, co widać na nim teraz: kąty, linie, trajektorie, środek ciężkości.
+            Film nagrywa się na żywo, w tempie wybranym obok ▶︎ (0,5× — zwolnione). Z głosem: mów, gdy film leci;
+            w trybie „sam steruję” możesz zatrzymywać, przewijać i omawiać klatki — wszystko trafi do filmu.
+          </p>
+          <div class="rzad-zrodla">
+            <button id="zrzut-klatki" type="button">📷 Zrzut klatki z zaznaczeniami</button>
+            <button id="nagraj-caly-film" type="button">🎬 Nagraj cały film z kątami</button>
+            <button id="nagraj-sterujac" type="button">● Nagrywam, sam steruję</button>
+            <label class="przelacznik-glosu"><input type="checkbox" id="z-glosem"> 🎙 z moim głosem</label>
+          </div>
+          <p class="komunikat ukryty" id="komunikat-filmu" role="alert"></p>
+          <div class="stan-nagrywania-analizy ukryty" id="stan-filmu">
+            <span class="czas-nagrania" id="czas-filmu">● 0,0 s</span>
+            <button id="zakoncz-film" type="button" class="glowny">■ Zakończ nagrywanie</button>
+            <button id="anuluj-film" type="button" class="link">Anuluj</button>
+          </div>
+          <div class="wynik-filmu ukryty" id="wynik-filmu">
+            <video id="podglad-filmu" controls playsinline></video>
+            <div class="rzad-zrodla">
+              <button id="pobierz-film" type="button">⬇ Pobierz film</button>
+              <button id="wyslij-film" type="button" class="glowny ukryty">Wyślij klientowi</button>
+              <button id="odrzuc-film" type="button" class="link">odrzuć</button>
+              <span class="wskazowka" id="opis-filmu"></span>
+            </div>
+          </div>
+        </section>
 
         <details class="punkty-obrazu" id="punkty-obrazu" open>
           <summary>Punkty na obrazie: <span id="opis-punktow">wszystkie</span></summary>

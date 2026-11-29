@@ -296,3 +296,14 @@ table.tabela tr.wybrany td { background: var(--akcent-tlo); }
   .naglowek-ruchu { flex-direction: column; gap: .4rem; }
   .panel { padding: .9rem; }
 }
+
+/* Nagranie klienta z konsoli i film / zrzut z analizą (29.11.2026). */
+.nagranie-klienta-baner { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; padding: .7rem .8rem;
+  margin-bottom: .9rem; border: 1px solid var(--akcent); border-radius: 8px; background: var(--akcent-tlo); }
+.nagranie-klienta-baner span { flex: 1 1 18rem; font-size: .88rem; color: var(--tekst-slaby); }
+.rzad-zrodla label.przelacznik-glosu { flex-direction: row; align-items: center; gap: .45rem; align-self: center; white-space: nowrap;
+  font-family: var(--sans); text-transform: none; letter-spacing: normal; font-size: .9rem; color: var(--tekst); }
+.przelacznik-glosu input { width: 1.15rem; height: 1.15rem; accent-color: var(--akcent); }
+.stan-nagrywania-analizy { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
+.wynik-filmu { margin-top: .7rem; }
+.wynik-filmu video { display: block; width: 100%; max-height: 50vh; background: #000; border-radius: 6px; margin-bottom: .5rem; }

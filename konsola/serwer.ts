@@ -712,7 +712,7 @@ function wymagajaUwagi(trenerId: number) {
     }
 
     // Nagrania klienta bez Twojego komentarza ani oceny (29.11.2026).
-    const bezKomentarza = odKlienta.nagraniaPlanu(trenerId, zapisany.id).filter((n) => !n.komentarz && !n.ocena).length;
+    const bezKomentarza = odKlienta.nagraniaPlanu(trenerId, zapisany.id).filter((n) => !n.komentarz && !n.ocena && !n.odpowiedzi.length).length;
     if (bezKomentarza > 0) powody.push({ rodzaj: "nagrania", ile: bezKomentarza });
 
     if (powody.length > 0) {
@@ -1283,7 +1283,8 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
               return n ? { tydzien: numerTygodniaNaEkranie(zapisany.plan, n.tydzien), tekst: n.tekst } : null;
             })(),
             nagrania: nagraniaKlienta.filter((x) => x.positionId === s.positionId && x.tydzien === t.tydzien)
-              .map((x) => ({ id: x.id, data: x.data, komentarz: x.komentarz, ocena: x.ocena })),
+              .map((x) => ({ id: x.id, data: x.data, komentarz: x.komentarz, ocena: x.ocena,
+                odpowiedzi: x.odpowiedzi.map((o) => ({ id: o.id, typ: o.typ, data: o.data })) })),
             film: s.cwiczenie!.film ?? null,
             // Karta ćwiczenia z filmem w aplikacji (09.10.2026, test OPEX):
             // opis i odtwarzacz zamiast linku do YouTube. Od 16.10.2026 także
@@ -1748,6 +1749,32 @@ const serwer = createServer(async (req, res) => {
     }
 
     // Nagrania klientów (29.11.2026): odtwarzanie, komentarz z oceną, usunięcie.
+    // Odpowiedź trenera (29.11.2026): zdjęcie z zaznaczeniami albo film —
+    // ciało to sam plik, typ w content-type.
+    const odpowiedzNa = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})\/odpowiedz$/);
+    if (odpowiedzNa && req.method === "POST") {
+      const n = odKlienta.nagranieTrenera(trenerId, odpowiedzNa[1]!);
+      if (!n) return blad(res, "Nie ma takiego nagrania", 404);
+      try {
+        await odKlienta.zapiszOdpowiedz(req, trenerId, n.id,
+          String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+      } catch (e) {
+        if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
+        throw e;
+      }
+      return json(res, odKlienta.nagranieTrenera(trenerId, n.id));
+    }
+    const odpowiedzTrenera = sciezka.match(/^\/api\/odpowiedzi\/([A-Za-z0-9_-]{8,})$/);
+    if (odpowiedzTrenera) {
+      const o = odKlienta.odpowiedzTrenera(trenerId, odpowiedzTrenera[1]!);
+      if (!o) return blad(res, "Nie ma takiej odpowiedzi", 404);
+      if (req.method === "GET") return wyslijNagranie(req, res, o.sciezka, o.typ);
+      if (req.method === "DELETE") {
+        odKlienta.usunOdpowiedz(trenerId, o.id);
+        return json(res, odKlienta.nagranieTrenera(trenerId, o.nagranieId));
+      }
+    }
+
     const nagranieTrenera = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})$/);
     if (nagranieTrenera) {
       const n = odKlienta.nagranieTrenera(trenerId, nagranieTrenera[1]!);
@@ -2355,6 +2382,14 @@ const serwer = createServer(async (req, res) => {
        * `?id=` (odtworzenie, usunięcie). Tylko jego plany; wysłanie — tylko
        * przy włączonym włączniku i w limitach miejsca (`od-klienta.ts`).
        */
+      // Odpowiedź trenera na nagranie — zdjęcie albo film (29.11.2026).
+      if (akcja === "/odpowiedz" && req.method === "GET") {
+        const o = odKlienta.odpowiedzTrenera(osoba.trenerId, url.searchParams.get("id") ?? "");
+        const n = o ? odKlienta.nagranieTrenera(osoba.trenerId, o.nagranieId) : null;
+        const plan = n ? magazyn.wczytaj(osoba.trenerId, n.planId) : null;
+        if (!o || !plan || plan.klientId !== osoba.id) return blad(res, "Nie ma takiej odpowiedzi", 404);
+        return wyslijNagranie(req, res, o.sciezka, o.typ);
+      }
       if (akcja === "/nagranie") {
         const id = url.searchParams.get("id");
         if (req.method === "GET" || req.method === "DELETE") {
