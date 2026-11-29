@@ -497,6 +497,10 @@ tak jak rozgrzewka, a nagłówek to „Coach's note”.
   2 GB (zmienne `NAGRANIE_MAKS_MB`, `NAGRANIA_LIMIT_MB`, `NAGRANIA_WOLNE_MB`).
   Pliki leżą w `dane/nagrania/` — kopia zapasowa bazy ich nie obejmuje.
 
+### Automatyczne usuwanie nagrań (od 29.11.2026)
+
+Gdy klient nie ma wysłanego planu i przez 90 dni (`NAGRANIA_PO_DNIACH`) nie ma u niego żadnej aktywności (trening, ukończony dzień, notatka, nagranie, zmiana planu), serwer usuwa wszystkie jego nagrania — przy starcie i co 12 godzin. Usunięcie klienta kasuje pliki jego nagrań od razu. Tak też mówi `/prywatnosc`.
+
 ## Zakończenie cyklu przed ostatnim treningiem (od 23.11.2026)
 
 Gdy treningu nie da się już zrobić, a cykl ma się skończyć:

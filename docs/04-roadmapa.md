@@ -1663,6 +1663,16 @@ Trener: „możesz dodać to [nagrania] w polityce prywatności?”. Polityki do
 * Telefon: „Więcej → Prywatność”; w okienku przed pierwszym nagraniem „Szczegóły: Więcej → Prywatność.” SW `trening-v107`. Strona tylko po polsku.
 * To wzór do przejrzenia z prawnikiem. Test: `od-klienta.test.ts` (+1).
 
+**159. Nagrania usuwają się same po zakończeniu współpracy — 29.11.2026.**
+
+Trener: „dodaj automatyczne usuwanie nagrań po zakończeniu współpracy. usuń ten napis na szaro”.
+
+* Koniec współpracy = klient nie ma wysłanego planu i od 90 dni (`NAGRANIA_PO_DNIACH`) nic się u niego nie dzieje: ostatni trening, ukończony dzień, notatka, nagranie albo zmiana planu są starsze. Wtedy wszystkie jego nagrania znikają z dysku i z bazy. Serwer sprawdza to przy starcie i co 12 godzin. Wysłany plan chroni nagrania zawsze.
+* Usunięcie klienta w konsoli kasuje pliki jego nagrań od razu (wcześniej dopiero przy następnym starcie).
+* Polityka prywatności mówi to wprost; w konsoli pod „Nagrania (N)” podpowiedź o regule.
+* Telefon: pole notatki bez szarej podpowiedzi „np. siedzisko na 4…”. SW `trening-v108`.
+* Kod: `usunWygasleNagrania`, `usunNagraniaKlienta` w `konsola/od-klienta.ts`. Test: `wygasle-nagrania.test.ts` (2).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

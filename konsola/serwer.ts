@@ -1823,6 +1823,7 @@ const serwer = createServer(async (req, res) => {
       }
 
       if (!akcja && req.method === "DELETE") {
+        odKlienta.usunNagraniaKlienta(trenerId, klientId!);   // pliki od razu (29.11.2026)
         magazyn.usunKlienta(trenerId, klientId!);
         return json(res, { usuniety: klientId });
       }
@@ -2940,6 +2941,15 @@ serwer.listen(PORT, async () => {
   const tryb = auth.trybDostepu(TRENER);
   // Pliki nagrań po usuniętych planach albo klientach (29.11.2026).
   try { odKlienta.sprzatnijNagrania(); } catch (e) { console.error("  Sprzątanie nagrań:", (e as Error).message); }
+  // Nagrania po zakończeniu współpracy — przy starcie i co 12 godzin.
+  const wygasle = () => {
+    try {
+      const ile = odKlienta.usunWygasleNagrania();
+      if (ile > 0) console.log(`  Usunięto ${ile} nagrań klientów bez współpracy od ${odKlienta.NAGRANIA_PO_DNIACH} dni.`);
+    } catch (e) { console.error("  Wygasłe nagrania:", (e as Error).message); }
+  };
+  wygasle();
+  setInterval(wygasle, 12 * 3_600_000).unref();
   console.log(`\n  Konsola trenera CraftMyPlan`);
   console.log(`  → http://localhost:${PORT}\n`);
   console.log(`  ${katalog.wszystkie.length} ćwiczeń w bazie · ${magazyn.lista(TRENER).length} planów`);

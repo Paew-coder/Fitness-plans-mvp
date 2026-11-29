@@ -34,7 +34,6 @@ const SLOWNIK = new Map([
   ["Zapisz notatkę", "Save note"],
   ["Zapisane ✓", "Saved ✓"],
   ["Usunięte", "Deleted"],
-  ["np. siedzisko na 4, lewe kolano ciągnęło…", "e.g. seat at 4, left knee felt tight…"],
   ["🎥 Dodaj nagranie", "🎥 Add video"],
   ["Nagranie wyślesz, gdy będzie zasięg.", "You can send the video once you're online."],
   ["Nagranie dla trenera", "Video for your coach"],

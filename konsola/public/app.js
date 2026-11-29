@@ -4345,6 +4345,8 @@ function rysujOdKlienta(od) {
     + `${x.lp ? ` · ${x.lp}` : ""}`;
   if (nagrania.length) {
     kontener.append(el("p", "etykieta-sekcji", `Nagrania (${nagrania.length})`));
+    kontener.append(el("p", "opis-bloku",
+      "Usuwają się same po 90 dniach bez wysłanego planu i bez aktywności klienta (koniec współpracy) — tak mówi polityka prywatności."));
     for (const n of nagrania) kontener.append(kartaNagraniaTrenera(n, gdzie(n)));
   }
   if (notatki.length) {

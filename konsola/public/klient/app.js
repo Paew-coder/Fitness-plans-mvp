@@ -826,7 +826,6 @@ function notatkaINagrania(c) {
   const pole = el("textarea", "pole-notatki");
   pole.rows = 2;
   pole.maxLength = 500;
-  pole.placeholder = "np. siedzisko na 4, lewe kolano ciągnęło…";
   // Bez translate="no": treść pola to wartość (słownik jej nie rusza), a podpowiedź ma iść po angielsku.
   pole.value = c.notatka ?? "";
   const stan = el("span", "stan-notatki drobne", "");

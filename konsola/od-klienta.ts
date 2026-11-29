@@ -214,3 +214,53 @@ export function sprzatnijNagrania(): number {
   }
   return usuniete;
 }
+
+/**
+ * Automatyczne usuwanie nagrań po zakończeniu współpracy (29.11.2026).
+ * Trener: „dodaj automatyczne usuwanie nagrań po zakończeniu współpracy”.
+ *
+ * Koniec współpracy = klient nie ma wysłanego planu i od `NAGRANIA_PO_DNIACH`
+ * (domyślnie 90) dni nic nie robi w aplikacji: ostatni trening, ocena,
+ * notatka, nagranie albo zmiana jego planu są starsze. Wtedy wszystkie jego
+ * nagrania znikają z dysku i z bazy. Zwraca, ile usunięto.
+ */
+export const NAGRANIA_PO_DNIACH = liczbaZEnv("NAGRANIA_PO_DNIACH", 90);
+
+export function usunWygasleNagrania(teraz: Date = new Date(), dni = NAGRANIA_PO_DNIACH): number {
+  const d = baza();
+  const granica = new Date(teraz.getTime() - dni * 86_400_000).toISOString();
+  const klienci = d.prepare(`
+    SELECT DISTINCT n.trener_id AS t, p.klient_id AS k FROM nagranie n
+      JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id
+  `).all() as { t: number; k: string }[];
+  let usuniete = 0;
+  for (const { t, k } of klienci) {
+    const aktywny = d.prepare("SELECT 1 FROM plan WHERE trener_id = ? AND klient_id = ? AND status = 'wysłany' LIMIT 1").get(t, k);
+    if (aktywny) continue;
+    const { ostatnio } = d.prepare(`
+      SELECT MAX(x) AS ostatnio FROM (
+        SELECT w.data AS x FROM wykonanie w JOIN plan p ON p.trener_id = w.trener_id AND p.id = w.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT u.data FROM ukonczony_dzien u JOIN plan p ON p.trener_id = u.trener_id AND p.id = u.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT n.data FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT o.data FROM notatka_klienta o JOIN plan p ON p.trener_id = o.trener_id AND p.id = o.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT p.zmieniony FROM plan p WHERE p.trener_id = ? AND p.klient_id = ?
+      )
+    `).get(t, k, t, k, t, k, t, k, t, k) as { ostatnio: string | null };
+    if (ostatnio && ostatnio > granica) continue;
+    const ids = d.prepare(`
+      SELECT n.id FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id
+       WHERE n.trener_id = ? AND p.klient_id = ?
+    `).all(t, k) as { id: string }[];
+    for (const { id } of ids) { usunNagranie(t, id); usuniete++; }
+  }
+  return usuniete;
+}
+
+/** Wszystkie nagrania klienta — przy usuwaniu klienta (pliki od razu, nie przy następnym starcie). */
+export function usunNagraniaKlienta(trenerId: number, klientId: string): void {
+  const ids = baza().prepare(`
+    SELECT n.id FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id
+     WHERE n.trener_id = ? AND p.klient_id = ?
+  `).all(trenerId, klientId) as { id: string }[];
+  for (const { id } of ids) usunNagranie(trenerId, id);
+}
