@@ -84,6 +84,8 @@ export type Klient = {
    * Token da się unieważnić, gdy link wycieknie.
    */
   token?: string;
+  /** Może dodawać nagrania przy ćwiczeniach (29.11.2026, włącznik w profilu). */
+  nagrania?: boolean;
 };
 
 /** Plan razem z tym, czego silnik nie potrzebuje, a trener tak. */
@@ -160,6 +162,7 @@ export function nowyId(klient: string, wersja: number): string {
 
 type WierszKlienta = {
   trener_id: number; id: string; nazwa: string; utworzony: string; token: string | null;
+  nagrania?: number | null;
 };
 
 function klientZWiersza(w: WierszKlienta): Klient {
@@ -169,7 +172,13 @@ function klientZWiersza(w: WierszKlienta): Klient {
     nazwa: w.nazwa,
     utworzony: w.utworzony,
     token: w.token ?? undefined,
+    ...(w.nagrania ? { nagrania: true } : {}),
   };
+}
+
+/** Włącznik nagrań od klienta (29.11.2026) — osobno od zapisu klienta. */
+export function ustawNagrania(trenerId: number, id: string, wlaczone: boolean): void {
+  baza().prepare("UPDATE klient SET nagrania = ? WHERE trener_id = ? AND id = ?").run(wlaczone ? 1 : 0, trenerId, id);
 }
 
 export function listaKlientow(trenerId: number): Klient[] {

@@ -675,6 +675,24 @@ details.rampa:not([open]) { padding-top: .45rem; padding-bottom: .45rem; }
 
 /* Uwaga trenera do ćwiczenia (30.10.2026) — zwinięta pod nazwą, jak „Co to jest RPE?”. */
 details.uwaga-trenera { margin: .35rem 0 .1rem; font-size: .85rem; }
+/* Notatka i nagrania klienta (29.11.2026). */
+details.notatka-klienta { margin: .35rem 0 .1rem; font-size: .85rem; }
+details.notatka-klienta > summary { list-style: none; cursor: pointer; color: var(--tekst-slaby); display: flex; gap: .5rem; align-items: center; min-height: 28px; }
+details.notatka-klienta > summary::-webkit-details-marker { display: none; }
+details.notatka-klienta > summary::before { content: "▸ 📝"; }
+details.notatka-klienta[open] > summary::before { content: "▾ 📝"; }
+.znaczki-notatki { font-size: .78rem; color: var(--akcent); }
+.notatka-wczesniej { margin: .4rem 0; padding: .4rem .6rem; border-left: 3px solid var(--linia); color: var(--tekst-slaby); font-size: .82rem; }
+textarea.pole-notatki { display: block; width: 100%; box-sizing: border-box; margin-top: .4rem; font: inherit; font-size: .9rem;
+  padding: .5rem .6rem; border-radius: 8px; border: 1px solid var(--linia); background: var(--karta-2); color: inherit; resize: vertical; }
+.rzad-notatki { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 .6rem; }
+.nagranie-klienta { margin: .5rem 0; padding: .5rem; border: 1px solid var(--linia); border-radius: 10px; }
+.nagranie-klienta video { display: block; width: 100%; max-height: 50vh; border-radius: 6px; background: #000; }
+.komentarz-trenera { margin-top: .4rem; padding: .4rem .6rem; border-radius: 6px; background: var(--karta-2); }
+.komentarz-trenera.ok strong { color: var(--ok); }
+.komentarz-trenera.popraw strong { color: var(--uwaga, #b7791f); }
+.komentarz-trenera p { margin: .2rem 0 0; }
+.postep-nagrania { margin: .4rem 0 0; }
 details.uwaga-trenera summary {
   cursor: pointer; color: var(--akcent); font-weight: 600; list-style: none;
 }

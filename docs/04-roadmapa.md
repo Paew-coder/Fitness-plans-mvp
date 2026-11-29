@@ -1644,6 +1644,16 @@ Trener: „żeby w profilu klienta zapamiętywały się ćwiczenia, które już 
 * **Profil → Analiza:** panel „Ćwiczenia, które robił” — wszystkie ćwiczenia z jego treningów, od ostatnio robionych: ostatni ciężar, 1RM z treningów, 1RM w planie, cykle.
 * Liczone z wpisów klienta (to ćwiczenie, które faktycznie robił), 1RM jak w „Progress 1RM” (bez RPE); rozpisywany plan pominięty. `cwiczeniaKlienta` w `konsola/profil-klienta.ts`. Test: `profil-klienta.test.ts` (+1).
 
+**157. Notatki i nagrania klienta przy ćwiczeniu, z komentarzem trenera — 29.11.2026.**
+
+Trener: „opcja przy każdym ćwiczeniu, żeby klient mógł dopisać uwagi — w konsoli muszę widzieć, jakie notatki, przy jakim ćwiczeniu i w którym tygodniu”, potem „klienci mogliby dodawać nagrania siebie przy ćwiczeniu, a ja w konsoli mógłbym dodać komentarz / ocenić” — „wprowadźmy to z tymi zabezpieczeniami: włącznik przy kliencie — jak nie będzie działało, odznaczę i wszystko jak po staremu”.
+
+* **Telefon:** pod ćwiczeniem zwinięte „📝 Twoja notatka (i nagrania)”. Notatka należy do tygodnia; w kolejnych telefon pokazuje ostatnią jako przypomnienie („Twoja notatka z tygodnia 1: …”), bez przełączników. Idzie kolejką, działa bez zasięgu; nie „zaczyna” treningu. Przy włączonych nagraniach: „🎥 Dodaj nagranie” (za pierwszym razem okienko: kto zobaczy, do 60 s, z boku, można usunąć), sprawdzenie długości i rozmiaru przed wysłaniem, pasek postępu; pod nagraniem ocena i komentarz trenera („Trener: △ do poprawy — …”), „Usuń nagranie”. Po angielsku też. SW `trening-v106`.
+* **Konsola:** w profilu klienta „🎥 Nagrania: wł./wył.” (domyślnie wył.; wyłączenie chowa przycisk w telefonie, nagrania zostają). Analiza → „Notatki i nagrania klienta”: od najnowszych, przy każdym cykl · tydzień · dzień · Lp.; nagranie z odtwarzaczem, oceną („✓ technika OK” / „△ do poprawy”), komentarzem i „usuń”. W tabeli planu pod ćwiczeniem „📝 klient (T1): … · 🎥 2 · 1 bez komentarza”. „Wymaga uwagi”: „N nagrań czeka na Twój komentarz”.
+* **Zabezpieczenia:** plik do 100 MB (`NAGRANIE_MAKS_MB`), wszystkie razem do 5000 MB (`NAGRANIA_LIMIT_MB`), na dysku musi zostać 2000 MB (`NAGRANIA_WOLNE_MB`) — inaczej odmowa z komunikatem, a reszta aplikacji działa dalej. Zapis strumieniem prosto na dysk, przerwany przy przekroczeniu (bez śladu). Odtwarzanie z `Range` (Safari). Pliki w `dane/nagrania/` (wolumen `dane`), bez kopii zapasowych bazy; sprzątanie plików po usuniętych planach przy starcie.
+* **Dane:** baza w wersji 16 — `klient.nagrania`, tabele `notatka_klienta` i `nagranie`. Kod: `konsola/od-klienta.ts`. Testy: `od-klienta.test.ts` (6), migracja (+1).
+* Dalej (do zrobienia później): odesłanie klientowi analizy ruchu z naniesionymi kątami i komentarzem głosowym.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

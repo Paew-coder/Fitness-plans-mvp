@@ -85,6 +85,9 @@
       <button id="zmien-nazwe" class="link">zmień nazwę</button>
       <button id="polacz-klienta" class="link">połącz</button>
       <button id="usun-klienta" class="link">usuń</button>
+      <!-- Nagrania od klienta (29.11.2026) — włącznik przy kliencie. -->
+      <button id="nagrania-klienta" type="button" aria-pressed="false"
+        title="Czy klient może dodawać nagrania przy ćwiczeniach. Wyłączenie chowa przycisk w jego aplikacji; nagrania, które już są, zostają.">🎥 Nagrania: wył.</button>
       <button id="link-klienta-karta">Link dla klienta</button>
       <button id="nowy-cykl" class="glowny">Nowy cykl</button>
     </div>
@@ -133,6 +136,11 @@
         <section class="panel">
           <h2>Dziennik treningów</h2>
           <div id="dziennik-treningow"></div>
+        </section>
+
+        <section class="panel" id="panel-od-klienta">
+          <h2>Notatki i nagrania klienta</h2>
+          <div id="od-klienta"></div>
         </section>
 
         <section class="panel" id="panel-cwiczenia-klienta">

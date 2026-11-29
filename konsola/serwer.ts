@@ -9,7 +9,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { execFileSync } from "node:child_process";
-import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync, createReadStream } from "node:fs";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
 import { basename, dirname, extname, join, normalize } from "node:path";
@@ -61,6 +61,7 @@ import { PRZECIWWSKAZANIA, dawkaOddechowa, OBJASNIENIA_ODDECHU } from "../silnik
 import { planBiegowy, strefyTetna, tempaTreningowe, hrMax, tempoTestowe, tempoTekst } from "../silnik/src/bieg.ts";
 import { NORMY } from "../silnik/src/stres.ts";
 import { cwiczeniaKlienta, dziennikTreningow, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
+import * as odKlienta from "./od-klienta.ts";
 import { planZArkusza, nierozpoznaneCwiczenia, type ZrzutArkusza } from "../silnik/src/import-arkusza.ts";
 import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykli.ts";
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
@@ -547,6 +548,47 @@ function propozycjeZPoprzedniegoCyklu(zapisany: magazyn.ZapisanyPlan) {
 }
 
 /**
+ * Nagranie klienta do odtworzenia (29.11.2026) — z obsługą `Range`, bez której
+ * Safari na iPhonie i iPadzie w ogóle nie odtwarza wideo.
+ */
+function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: string, typ: string) {
+  if (!existsSync(sciezka)) return blad(res, "Tego nagrania już nie ma.", 404);
+  const rozmiar = statSync(sciezka).size;
+  const zakres = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  if (zakres && (zakres[1] || zakres[2])) {
+    let od = zakres[1] ? Number(zakres[1]) : rozmiar - Number(zakres[2]);
+    let doBajtu = zakres[1] && zakres[2] ? Number(zakres[2]) : rozmiar - 1;
+    od = Math.max(0, od); doBajtu = Math.min(doBajtu, rozmiar - 1);
+    if (od > doBajtu) {
+      res.writeHead(416, { "content-range": `bytes */${rozmiar}` });
+      return void res.end();
+    }
+    res.writeHead(206, { "content-type": typ, "content-length": doBajtu - od + 1, "accept-ranges": "bytes",
+      "content-range": `bytes ${od}-${doBajtu}/${rozmiar}`, "cache-control": "private, no-store" });
+    return void createReadStream(sciezka, { start: od, end: doBajtu }).pipe(res);
+  }
+  res.writeHead(200, { "content-type": typ, "content-length": rozmiar, "accept-ranges": "bytes",
+    "cache-control": "private, no-store" });
+  createReadStream(sciezka).pipe(res);
+}
+
+/** Notatki i nagrania klienta z nazwami ćwiczeń i numerami tygodni — do konsoli. */
+function odKlientaPlanu(zapisany: magazyn.ZapisanyPlan) {
+  const nazwa = (id: string | null, positionId: string) =>
+    katalog.poId(id ?? zapisany.plan.sloty.find((x) => x.positionId === positionId)?.cwiczenieId ?? "")?.nazwa ?? "—";
+  const lp = (positionId: string) => (zapisany.plan.sloty.find((x) => x.positionId === positionId)?.lp ?? "").replace(/\.$/, "");
+  const opis = <T extends { positionId: string; tydzien: number; cwiczenieId: string | null }>(x: T) => ({
+    ...x, planId: zapisany.id, wersja: zapisany.wersja, nazwaPlanu: nazwaPlanu(zapisany),
+    numer: numerTygodniaNaEkranie(zapisany.plan, x.tydzien), nazwa: nazwa(x.cwiczenieId, x.positionId), lp: lp(x.positionId),
+    dzien: zapisany.plan.sloty.find((y) => y.positionId === x.positionId)?.dzien ?? null,
+  });
+  return {
+    notatki: odKlienta.notatkiPlanu(zapisany.trenerId, zapisany.id).map(opis),
+    nagrania: odKlienta.nagraniaPlanu(zapisany.trenerId, zapisany.id).map(opis),
+  };
+}
+
+/**
  * Dlaczego plan innej długości niż 6 tygodni nie ma arkusza (22.11.2026).
  * Konsola pokazuje to samo zdanie zamiast przycisku pobierania.
  */
@@ -590,7 +632,8 @@ export type Powod =
   | { rodzaj: "po cyklu"; dni: number }
   | { rodzaj: "bez linku" }
   | { rodzaj: "nie zaczal"; dni: number }
-  | { rodzaj: "zakonczyl klient"; ukonczonych: number; zaplanowanych: number; dni: number };
+  | { rodzaj: "zakonczyl klient"; ukonczonych: number; zaplanowanych: number; dni: number }
+  | { rodzaj: "nagrania"; ile: number };
 
 /**
  * Kto dziś wymaga uwagi trenera.
@@ -668,6 +711,10 @@ function wymagajaUwagi(trenerId: number) {
       powody.push({ rodzaj: "koniec cyklu", doKonca: c.doKonca });
     }
 
+    // Nagrania klienta bez Twojego komentarza ani oceny (29.11.2026).
+    const bezKomentarza = odKlienta.nagraniaPlanu(trenerId, zapisany.id).filter((n) => !n.komentarz && !n.ocena).length;
+    if (bezKomentarza > 0) powody.push({ rodzaj: "nagrania", ile: bezKomentarza });
+
     if (powody.length > 0) {
       wynik.push({
         id: zapisany.id, klientId: klient.id,
@@ -679,7 +726,7 @@ function wymagajaUwagi(trenerId: number) {
   // Najpierw ci, którzy skończyli — bo nie mają już czego robić. Potem ci,
   // którzy zniknęli. Reszta poczeka.
   const waga = (p: Powod) =>
-    p.rodzaj === "zrobiony" || p.rodzaj === "zakonczyl klient" ? 0 : p.rodzaj === "stanal" ? 1
+    p.rodzaj === "zrobiony" || p.rodzaj === "zakonczyl klient" ? 0 : p.rodzaj === "nagrania" ? 0.5 : p.rodzaj === "stanal" ? 1
       : p.rodzaj === "nie zaczal" ? 2 : p.rodzaj === "bez linku" ? 3
         : p.rodzaj === "po cyklu" ? 4 : 5;
   return wynik.sort((a, b) => Math.min(...a.powody.map(waga)) - Math.min(...b.powody.map(waga)));
@@ -894,6 +941,14 @@ function kartotekaKlienta(trenerId: number, klientId: string) {
       realizacja: realizacja(biezacy, klient),
     } : null,
     dziennik: dziennikTreningow(plany),
+    // Notatki i nagrania klienta ze wszystkich cykli, od najnowszych (29.11.2026).
+    odKlienta: (() => {
+      const wszystko = plany.map(odKlientaPlanu);
+      return {
+        notatki: wszystko.flatMap((x) => x.notatki).sort((a, b) => b.data.localeCompare(a.data)),
+        nagrania: wszystko.flatMap((x) => x.nagrania).sort((a, b) => b.data.localeCompare(a.data)),
+      };
+    })(),
     // Ćwiczenia, które klient robił — z ostatnim ciężarem i 1RM (24.11.2026).
     cwiczeniaKlienta: cwiczeniaKlienta(plany),
     // 1RM przez cykle z treningów, bez RPE — jak „Progress 1RM” (23.11.2026).
@@ -972,6 +1027,8 @@ function obrazPlanu(zapisany: magazyn.ZapisanyPlan) {
     porownanie: porownanieZPoprzednim(zapisany, wynik),
     moduly: moduly(zapisany),
     normy: NORMY,
+    // Notatki i nagrania klienta w tym planie (29.11.2026).
+    odKlienta: odKlientaPlanu(zapisany),
     // Ćwiczenia, które klient robił w innych cyklach (24.11.2026) — konsola
     // pokazuje przy ćwiczeniu „↺ robił…”, ostatni ciężar i 1RM.
     historiaCwiczen: Object.fromEntries(
@@ -1008,6 +1065,10 @@ function widokKlienta(zapisany: magazyn.ZapisanyPlan) {
 
 function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
   const wynik = przeliczPlan(zapisany.plan);
+  // Notatki od klienta — po kolei w czasie, żeby „ostatnia wcześniejsza” była ostatnia.
+  const notatkiKlienta = odKlienta.notatkiPlanu(zapisany.trenerId, zapisany.id)
+    .sort((a, b) => kolejnosc(a.tydzien) - kolejnosc(b.tydzien));
+  const nagraniaKlienta = odKlienta.nagraniaPlanu(zapisany.trenerId, zapisany.id);
   const ukonczone = zapisany.ukonczoneDni ?? [];
   const wykonanie = (positionId: string, tydzien: number) =>
     (zapisany.wykonania ?? []).find((w) => w.positionId === positionId && w.tydzien === tydzien);
@@ -1213,6 +1274,16 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
             nazwa: s.cwiczenie!.nazwa,
             // Uwaga trenera — telefon pokazuje ją zwiniętą na liście i w panelu.
             uwaga: uwagaSlotu(s.positionId),
+            // Notatka klienta z tego tygodnia i ostatnia wcześniejsza jako
+            // przypomnienie; nagrania z Twoim komentarzem (29.11.2026).
+            notatka: notatkiKlienta.find((n) => n.positionId === s.positionId && n.tydzien === t.tydzien)?.tekst ?? null,
+            notatkaWczesniej: (() => {
+              const n = notatkiKlienta.filter((x) => x.positionId === s.positionId
+                && x.cwiczenieId === s.cwiczenie!.id && kolejnosc(x.tydzien) < kolejnosc(t.tydzien)).at(-1);
+              return n ? { tydzien: numerTygodniaNaEkranie(zapisany.plan, n.tydzien), tekst: n.tekst } : null;
+            })(),
+            nagrania: nagraniaKlienta.filter((x) => x.positionId === s.positionId && x.tydzien === t.tydzien)
+              .map((x) => ({ id: x.id, data: x.data, komentarz: x.komentarz, ocena: x.ocena })),
             film: s.cwiczenie!.film ?? null,
             // Karta ćwiczenia z filmem w aplikacji (09.10.2026, test OPEX):
             // opis i odtwarzacz zamiast linku do YouTube. Od 16.10.2026 także
@@ -1345,6 +1416,9 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
     planId: zapisany.id,
     // Znacznik „↺ Resetuj plan”: telefon porzuca postęp treningu sprzed niego.
     resetOd: zapisany.resetOd ?? null,
+    // Nagrania od klienta — włącznik w profilu klienta (29.11.2026) i limity.
+    nagrania: magazyn.wczytajKlienta(zapisany.trenerId, zapisany.klientId)?.nagrania
+      ? { maksS: odKlienta.NAGRANIE_MAKS_S, maksMB: odKlienta.LIMITY_NAGRAN.plikMB } : null,
     // „Zakończ cykl” w konsoli (23.11.2026): telefon pokazuje cykl jako
     // zakończony, a niezrobione treningi jako pominięte — bez „Następnego treningu”.
     zakonczony: zapisany.status === "zakończony",
@@ -1672,6 +1746,29 @@ const serwer = createServer(async (req, res) => {
         .map((k) => pozycjaListyKlientow(trenerId, k)));
     }
 
+    // Nagrania klientów (29.11.2026): odtwarzanie, komentarz z oceną, usunięcie.
+    const nagranieTrenera = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})$/);
+    if (nagranieTrenera) {
+      const n = odKlienta.nagranieTrenera(trenerId, nagranieTrenera[1]!);
+      if (!n) return blad(res, "Nie ma takiego nagrania", 404);
+      if (req.method === "GET") return wyslijNagranie(req, res, n.sciezka, n.typ);
+      if (req.method === "PUT") {
+        const { komentarz, ocena } = await cialo(req);
+        if (komentarz != null && (typeof komentarz !== "string" || komentarz.length > 1000)) {
+          return blad(res, "Komentarz musi być tekstem do 1000 znaków.");
+        }
+        if (ocena != null && !odKlienta.OCENY_NAGRAN.includes(ocena)) {
+          return blad(res, `Ocena musi być jedną z: ${odKlienta.OCENY_NAGRAN.join(", ")}.`);
+        }
+        odKlienta.skomentujNagranie(trenerId, n.id, komentarz ?? null, ocena ?? null);
+        return json(res, odKlienta.nagranieTrenera(trenerId, n.id));
+      }
+      if (req.method === "DELETE") {
+        odKlienta.usunNagranie(trenerId, n.id);
+        return json(res, { usuniete: n.id });
+      }
+    }
+
     const klientTrenera = sciezka.match(/^\/api\/klienci\/([a-z0-9-]+)(\/[a-z-]+)?$/i);
     if (klientTrenera) {
       const [, klientId, akcja] = klientTrenera;
@@ -1679,6 +1776,15 @@ const serwer = createServer(async (req, res) => {
       if (!klient) return blad(res, "Nie ma takiego klienta", 404);
 
       if (!akcja && req.method === "GET") {
+        return json(res, kartotekaKlienta(trenerId, klientId!));
+      }
+
+      // Włącznik nagrań od klienta (29.11.2026). Wyłączenie chowa przycisk
+      // w telefonie; nagrania, które już są, zostają w konsoli.
+      if (akcja === "/nagrania" && req.method === "PUT") {
+        const { wlaczone } = await cialo(req);
+        if (typeof wlaczone !== "boolean") return blad(res, "Podaj „wlaczone”: prawda albo fałsz.");
+        magazyn.ustawNagrania(trenerId, klientId!, wlaczone);
         return json(res, kartotekaKlienta(trenerId, klientId!));
       }
 
@@ -2241,6 +2347,50 @@ const serwer = createServer(async (req, res) => {
       const osoba = magazyn.klientPoTokenie(token!);
       if (!osoba) return blad(res, "Link nieaktualny. Poproś trenera o nowy.", 404);
 
+      /**
+       * Nagrania klienta (29.11.2026) — przed resztą, bo ciało to plik, nie
+       * JSON. Opis w adresie: `?planId=&positionId=&tydzien=` (wysłanie),
+       * `?id=` (odtworzenie, usunięcie). Tylko jego plany; wysłanie — tylko
+       * przy włączonym włączniku i w limitach miejsca (`od-klienta.ts`).
+       */
+      if (akcja === "/nagranie") {
+        const id = url.searchParams.get("id");
+        if (req.method === "GET" || req.method === "DELETE") {
+          const n = id ? odKlienta.nagranieTrenera(osoba.trenerId, id) : null;
+          const plan = n ? magazyn.wczytaj(osoba.trenerId, n.planId) : null;
+          if (!n || !plan || plan.klientId !== osoba.id) return blad(res, "Nie ma takiego nagrania", 404);
+          if (req.method === "GET") return wyslijNagranie(req, res, n.sciezka, n.typ);
+          odKlienta.usunNagranie(osoba.trenerId, n.id);
+          const aktywnyPo = magazyn.aktywnyPlan(osoba.trenerId, osoba.id, "klient");
+          return json(res, aktywnyPo ? widokKlienta(aktywnyPo) : { usuniete: n.id });
+        }
+        if (req.method === "POST") {
+          if (!osoba.nagrania) return blad(res, "Trener nie włączył nagrań przy Twoim planie.", 403);
+          const planId = url.searchParams.get("planId") ?? "";
+          const positionId = url.searchParams.get("positionId") ?? "";
+          const tydzien = wZakresie(url.searchParams.get("tydzien"), GRANICE.tydzien);
+          const plan = magazyn.wczytaj(osoba.trenerId, planId, "klient");
+          if (!plan || plan.klientId !== osoba.id) return blad(res, "Ten plan już nie istnieje.", 404);
+          const slot = plan.plan.sloty.find((x) => x.positionId === positionId);
+          if (!slot?.cwiczenieId || tydzien === null || !tygodniePlanu(plan.plan).includes(tydzien as 1)) {
+            return blad(res, "Nie ma takiego ćwiczenia w tym tygodniu.");
+          }
+          const cwiczenieId = tydzienWyliczony(przeliczPlan(plan.plan), tydzien)
+            ?.sloty.find((x) => x.positionId === positionId)?.cwiczenie?.id ?? slot.cwiczenieId;
+          try {
+            await odKlienta.zapiszNagranie(req, {
+              trenerId: osoba.trenerId, planId: plan.id, positionId, tydzien, cwiczenieId,
+              typ: String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase(),
+            });
+          } catch (e) {
+            if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
+            throw e;
+          }
+          const aktywnyPo = magazyn.aktywnyPlan(osoba.trenerId, osoba.id, "klient");
+          return json(res, widokKlienta(aktywnyPo && aktywnyPo.id === plan.id ? aktywnyPo : plan));
+        }
+      }
+
       // Widok klienta: przy czekających zmianach trenera — wersja, którą klient
       // ma zatwierdzoną (`wersja-robocza.ts`), a zapis idzie do obu wersji.
       const aktywny = magazyn.aktywnyPlan(osoba.trenerId, osoba.id, "klient");
@@ -2527,6 +2677,29 @@ const serwer = createServer(async (req, res) => {
       }
 
       /**
+       * Notatka klienta przy ćwiczeniu (29.11.2026) — jedna na ćwiczenie
+       * w tygodniu, pusta usuwa. Idzie kolejką jak oceny, więc działa też
+       * bez zasięgu.
+       */
+      if (akcja === "/notatka" && req.method === "POST") {
+        const c = await cialo(req);
+        const cel = doZapisu(c);
+        if (!cel) return blad(res, "Ten plan już nie istnieje.", 404);
+        const tydzien = wZakresie(c.tydzien, GRANICE.tydzien);
+        const slot = cel.plan.sloty.find((x) => x.positionId === c.positionId);
+        if (!slot?.cwiczenieId || tydzien === null || !tygodniePlanu(cel.plan).includes(tydzien as 1)) {
+          return blad(res, "Nie ma takiego ćwiczenia w tym tygodniu.");
+        }
+        if (typeof c.tekst !== "string" || c.tekst.length > odKlienta.NOTATKA_MAKS) {
+          return blad(res, `Notatka może mieć najwyżej ${odKlienta.NOTATKA_MAKS} znaków.`);
+        }
+        const cwiczenieId = tydzienWyliczony(przeliczPlan(cel.plan), tydzien)
+          ?.sloty.find((x) => x.positionId === c.positionId)?.cwiczenie?.id ?? slot.cwiczenieId;
+        odKlienta.zapiszNotatke(cel.trenerId, cel.id, slot.positionId, tydzien, cwiczenieId, c.tekst);
+        return json(res, naEkran(cel));
+      }
+
+      /**
        * Klient sam kończy cykl (23.11.2026). Trener: „dodajmy, żeby klient mógł
        * sam zakończyć cykl bez wypełnionych wszystkich treningów — przy
        * kończeniu musi wyskakiwać pytanie o potwierdzenie”. Pytanie zadaje
@@ -2750,6 +2923,8 @@ serwer.on("error", (blad) => {
 
 serwer.listen(PORT, async () => {
   const tryb = auth.trybDostepu(TRENER);
+  // Pliki nagrań po usuniętych planach albo klientach (29.11.2026).
+  try { odKlienta.sprzatnijNagrania(); } catch (e) { console.error("  Sprzątanie nagrań:", (e as Error).message); }
   console.log(`\n  Konsola trenera CraftMyPlan`);
   console.log(`  → http://localhost:${PORT}\n`);
   console.log(`  ${katalog.wszystkie.length} ćwiczeń w bazie · ${magazyn.lista(TRENER).length} planów`);

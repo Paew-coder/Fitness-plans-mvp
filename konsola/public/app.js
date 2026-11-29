@@ -270,6 +270,8 @@ function rysujUwage(pozycje) {
   const opisPowodu = (p) => ({
     // Najpilniejszy powód na tej liście: klient nie ma już czego trenować.
     "zrobiony": `przerobił cały cykl (${p.ukonczonych} treningów) — czas na nowy`,
+    // Nagrania klienta bez komentarza (29.11.2026).
+    "nagrania": `${p.ile} ${odmiana(p.ile, ["nagranie czeka", "nagrania czekają", "nagrań czeka"])} na Twój komentarz`,
     // Klient sam zakończył cykl w aplikacji (23.11.2026).
     "zakonczyl klient": `sam zakończył cykl ${p.dni === 0 ? "dziś" : p.dni === 1 ? "wczoraj" : `${p.dni} dni temu`} `
       + `(${p.ukonczonych} z ${p.zaplanowanych} treningów) — czas na nowy plan`,
@@ -351,6 +353,12 @@ function rysujKartoteke() {
   rysujDziennik(kartoteka.dziennik ?? []);
   rysujSciezki1RM(kartoteka.sciezki1RM ?? historia.cwiczenia);
   rysujCwiczeniaKlienta(kartoteka.cwiczeniaKlienta);
+  rysujOdKlienta(kartoteka.odKlienta);
+  // Włącznik nagrań od klienta (29.11.2026).
+  const nagraniaWl = !!kartoteka.klient.nagrania;
+  $("#nagrania-klienta").textContent = `🎥 Nagrania: ${nagraniaWl ? "wł." : "wył."}`;
+  $("#nagrania-klienta").classList.toggle("aktywny", nagraniaWl);
+  $("#nagrania-klienta").setAttribute("aria-pressed", String(nagraniaWl));
   rysujHistorieObciazenia(historia.cykle);
   rysujHistorieWzorcow(historia.wzorce);
   rysujHistorieFrekwencji(historia.cykle);
@@ -3010,6 +3018,25 @@ function rysujSlot(slot, pusty) {
     podglad.onclick = () => edytujUwage(slot);
     komorkaCwiczenia.append(podglad);
   }
+  // Notatki i nagrania klienta przy tym ćwiczeniu (29.11.2026): z tego
+  // tygodnia wprost, z innych tygodni — w dymku.
+  const odKl = wybrane ? {
+    notatki: (obraz.odKlienta?.notatki ?? []).filter((n) => n.positionId === slot.positionId),
+    nagrania: (obraz.odKlienta?.nagrania ?? []).filter((n) => n.positionId === slot.positionId),
+  } : null;
+  if (odKl && (odKl.notatki.length || odKl.nagrania.length)) {
+    const tu = odKl.notatki.find((n) => n.tydzien === tydzien);
+    const nagraniaTu = odKl.nagrania.filter((n) => n.tydzien === tydzien).length;
+    const bezKom = odKl.nagrania.filter((n) => !n.komentarz && !n.ocena).length;
+    const linia = el("div", "od-klienta-w-planie",
+      [tu ? `📝 klient (${tNr(tydzien)}): ${tu.tekst.replace(/\s*\n\s*/g, " · ")}`
+        : odKl.notatki.length ? `📝 ${odKl.notatki.length} ${odmiana(odKl.notatki.length, ["notatka", "notatki", "notatek"])} klienta` : null,
+      odKl.nagrania.length ? `🎥 ${odKl.nagrania.length}${nagraniaTu ? ` (w ${tNr(tydzien)}: ${nagraniaTu})` : ""}`
+        + (bezKom ? ` · ${bezKom} bez komentarza` : "") : null].filter(Boolean).join(" · "));
+    linia.title = [...odKl.notatki.map((n) => `T${n.numer}: ${n.tekst}`),
+      ...(odKl.nagrania.length ? ["Nagrania — w profilu klienta, Analiza → „Notatki i nagrania klienta”."] : [])].join("\n");
+    komorkaCwiczenia.append(linia);
+  }
   // Klient robił to ćwiczenie w innym cyklu (24.11.2026): kiedy, ostatni
   // ciężar i 1RM — pod nazwą, szczegóły w dymku.
   const historiaCw = wybrane ? obraz.historiaCwiczen?.[slot.cwiczenieId] : null;
@@ -4295,6 +4322,94 @@ function szczegolyHistoriiCwiczenia(h) {
   if (h.oneRMPlanu) linie.push(`1RM w planie ${cyklNazwa(h.oneRMPlanu.wersja)}: ${liczba(h.oneRMPlanu.oneRM, 1)} kg`);
   return linie.join("\n");
 }
+
+/**
+ * Notatki i nagrania klienta (29.11.2026). Trener: „w konsoli muszę widzieć,
+ * jakie notatki, przy jakim ćwiczeniu i w którym tygodniu klient dodał”,
+ * a przy nagraniu „dodać komentarz / ocenić”. Od najnowszych; nagranie
+ * z odtwarzaczem, oceną i komentarzem, który klient zobaczy pod ćwiczeniem.
+ */
+const OCENY_NAGRAN = ["technika OK", "do poprawy"];
+function rysujOdKlienta(od) {
+  const kontener = $("#od-klienta");
+  kontener.replaceChildren();
+  const notatki = od?.notatki ?? [];
+  const nagrania = od?.nagrania ?? [];
+  if (!notatki.length && !nagrania.length) {
+    kontener.append(el("p", "wskazowka", kartoteka?.klient?.nagrania
+      ? "Klient nie dodał jeszcze notatek ani nagrań."
+      : "Klient nie dodał jeszcze notatek. Nagrania włączysz przyciskiem „🎥 Nagrania” u góry."));
+    return;
+  }
+  const gdzie = (x) => `${x.nazwaPlanu ?? `${x.wersja}.0`} · T${x.numer}${x.dzien ? ` · dzień ${RZYMSKIE[x.dzien - 1] ?? x.dzien}` : ""}`
+    + `${x.lp ? ` · ${x.lp}` : ""}`;
+  if (nagrania.length) {
+    kontener.append(el("p", "etykieta-sekcji", `Nagrania (${nagrania.length})`));
+    for (const n of nagrania) kontener.append(kartaNagraniaTrenera(n, gdzie(n)));
+  }
+  if (notatki.length) {
+    kontener.append(el("p", "etykieta-sekcji", `Notatki (${notatki.length})`));
+    for (const n of notatki) {
+      const w = el("div", "wiersz-notatki-klienta");
+      w.append(el("span", "nazwa-1rm", n.nazwa), el("span", "zrodlo-1rm", `${gdzie(n)} · ${dataKrotko(n.data)}`),
+        el("p", "tresc-notatki", n.tekst));
+      kontener.append(w);
+    }
+  }
+}
+
+function kartaNagraniaTrenera(n, gdzie) {
+  const k = el("div", `nagranie-trenera ${n.komentarz || n.ocena ? "" : "bez-komentarza"}`);
+  k.append(el("span", "nazwa-1rm", n.nazwa), el("span", "zrodlo-1rm", `${gdzie} · ${dataKrotko(n.data)}`
+    + ` · ${liczba(n.rozmiar / 1048576, 1)} MB${n.komentarz || n.ocena ? "" : " · czeka na komentarz"}`));
+  const wideo = el("video");
+  wideo.controls = true;
+  wideo.preload = "metadata";
+  wideo.playsInline = true;
+  wideo.src = `/api/nagrania/${encodeURIComponent(n.id)}`;
+  const ocena = el("select");
+  for (const [w, t] of [["", "— bez oceny —"], ...OCENY_NAGRAN.map((o) => [o, o === "technika OK" ? "✓ technika OK" : "△ do poprawy"])]) {
+    const o = el("option", "", t);
+    o.value = w;
+    ocena.append(o);
+  }
+  ocena.value = n.ocena ?? "";
+  const komentarz = el("textarea", "pole-uwagi");
+  komentarz.rows = 2;
+  komentarz.maxLength = 1000;
+  komentarz.placeholder = "Komentarz dla klienta — zobaczy go pod ćwiczeniem";
+  komentarz.value = n.komentarz ?? "";
+  const zapisz = el("button", "glowny", "Zapisz komentarz");
+  const stan = el("span", "zapis", "");
+  zapisz.onclick = async () => {
+    try {
+      await api(`/api/nagrania/${encodeURIComponent(n.id)}`, { method: "PUT",
+        body: { komentarz: komentarz.value.trim() || null, ocena: ocena.value || null } });
+      stan.textContent = "zapisano";
+      k.classList.toggle("bez-komentarza", !komentarz.value.trim() && !ocena.value);
+    } catch (err) { alert(err.message); }
+  };
+  const usun = el("button", "link", "usuń nagranie");
+  usun.onclick = async () => {
+    if (!confirm("Usunąć nagranie? Klient też przestanie je widzieć.")) return;
+    try {
+      await api(`/api/nagrania/${encodeURIComponent(n.id)}`, { method: "DELETE" });
+      k.remove();
+    } catch (err) { alert(err.message); }
+  };
+  const akcje = el("div", "akcje-nagrania");
+  akcje.append(ocena, zapisz, stan, usun);
+  k.append(wideo, komentarz, akcje);
+  return k;
+}
+
+$("#nagrania-klienta").onclick = async () => {
+  const wlacz = !kartoteka.klient.nagrania;
+  try {
+    kartoteka = await api(`/api/klienci/${kartoteka.klient.id}/nagrania`, { method: "PUT", body: { wlaczone: wlacz } });
+    otworzKlienta(kartoteka.klient.id);
+  } catch (err) { alert(err.message); }
+};
 
 /** Profil klienta → Analiza: „Ćwiczenia, które robił” (24.11.2026). */
 function rysujCwiczeniaKlienta(lista) {

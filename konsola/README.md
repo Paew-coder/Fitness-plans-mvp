@@ -483,6 +483,20 @@ między listą a panelem. W wysłanym planie nowa albo zmieniona uwaga czeka na
 po angielsku linie uwagi są w okienku „Link dla klienta” do przetłumaczenia,
 tak jak rozgrzewka, a nagłówek to „Coach's note”.
 
+## Notatki i nagrania klienta (od 29.11.2026)
+
+- **Notatki:** klient dopisuje notatkę pod ćwiczeniem (w danym tygodniu;
+  w kolejnych widzi ostatnią jako przypomnienie). Widzisz je w tabeli planu
+  pod ćwiczeniem i w profilu → Analiza → „Notatki i nagrania klienta”.
+- **Nagrania:** włączasz przy kliencie („🎥 Nagrania: wł.” w profilu).
+  Klient dodaje nagranie pod ćwiczeniem (do 60 s); Ty w profilu odtwarzasz,
+  oceniasz („✓ technika OK” / „△ do poprawy”) i komentujesz — klient widzi
+  to pod ćwiczeniem. Nowe nagrania bez komentarza są na liście „Wymaga uwagi”.
+  Wyłączenie chowa przycisk w telefonie; dotychczasowe nagrania zostają.
+- Limity: plik do 100 MB, wszystkie razem do 5 GB, na dysku zostaje min.
+  2 GB (zmienne `NAGRANIE_MAKS_MB`, `NAGRANIA_LIMIT_MB`, `NAGRANIA_WOLNE_MB`).
+  Pliki leżą w `dane/nagrania/` — kopia zapasowa bazy ich nie obejmuje.
+
 ## Zakończenie cyklu przed ostatnim treningiem (od 23.11.2026)
 
 Gdy treningu nie da się już zrobić, a cykl ma się skończyć:

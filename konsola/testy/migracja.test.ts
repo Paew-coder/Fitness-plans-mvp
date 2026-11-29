@@ -163,7 +163,8 @@ describe("migracja v1 → v2", () => {
     // 13: poprawki trenera do ćwiczeń z bazy — ekran „Baza ćwiczeń” (27.10.2026).
     // 14: plan po angielsku — język i tłumaczenia przy planie (27.10.2026).
     // 15: klient sam kończy cykl — kiedy to zrobił (23.11.2026).
-    assert.equal(w, 15);
+    // 16: notatki i nagrania klienta przy ćwiczeniu (29.11.2026).
+    assert.equal(w, 16);
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

@@ -787,6 +787,190 @@ function uwagaTrenera(c) {
   return blok;
 }
 
+/**
+ * Notatka i nagrania klienta przy ćwiczeniu (29.11.2026). Trener: „opcja przy
+ * każdym ćwiczeniu, żeby klient mógł dopisać uwagi”, potem nagrania z jego
+ * komentarzem — włączane przy kliencie w konsoli (`widok.nagrania`).
+ *
+ * Notatka należy do tego tygodnia; w kolejnych telefon pokazuje ostatnią
+ * jako przypomnienie („Twoja notatka z T1: …”), bez przełączników. Zwinięte
+ * jak uwaga trenera; rozwinięte zostaje rozwinięte do zamknięcia aplikacji.
+ */
+const otwarteNotatki = new Set();
+const ZGODA_NAGRAN = "zgoda-nagrania";
+function notatkaINagrania(c) {
+  if (!c || !biezacy) return null;
+  const tydzien = biezacy.tydzien;
+  const nagrania = c.nagrania ?? [];
+  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena);
+  const blok = el("details", "notatka-klienta");
+  const klucz = `${c.positionId}/${tydzien}`;
+  blok.open = otwarteNotatki.has(klucz);
+  blok.ontoggle = () => (blok.open ? otwarteNotatki.add(klucz) : otwarteNotatki.delete(klucz));
+  const naglowek = widok.nagrania ? "Twoja notatka i nagrania" : "Twoja notatka";
+  const znaczki = [c.notatka ? "✓" : null, nagrania.length ? `🎥 ${nagrania.length}` : null,
+    nowyKomentarz ? "💬 trener" : null].filter(Boolean).join(" · ");
+  const podsumowanie = el("summary", "");
+  podsumowanie.append(el("span", "", naglowek));
+  if (znaczki) podsumowanie.append(el("span", "znaczki-notatki", znaczki));
+  blok.append(podsumowanie);
+
+  if (c.notatkaWczesniej && !c.notatka) {
+    const p = el("p", "notatka-wczesniej");
+    p.append(el("span", "", `Twoja notatka z tygodnia ${c.notatkaWczesniej.tydzien}: `));
+    const t = el("span", "", c.notatkaWczesniej.tekst);
+    t.setAttribute("translate", "no");
+    p.append(t);
+    blok.append(p);
+  }
+  const pole = el("textarea", "pole-notatki");
+  pole.rows = 2;
+  pole.maxLength = 500;
+  pole.placeholder = "np. siedzisko na 4, lewe kolano ciągnęło…";
+  pole.value = c.notatka ?? "";
+  pole.setAttribute("translate", "no");
+  const stan = el("span", "stan-notatki drobne", "");
+  const zapisz = el("button", "poboczny", "Zapisz notatkę");
+  zapisz.onclick = () => {
+    const tekst = pole.value.trim();
+    if ((c.notatka ?? "") === tekst) return;
+    wyslij("/notatka", { positionId: c.positionId, tydzien, tekst }, () => { c.notatka = tekst || null; },
+      { odswiez: false });
+    stan.textContent = tekst ? "Zapisane ✓" : "Usunięte";
+  };
+  const rzad = el("div", "rzad-notatki");
+  rzad.append(zapisz, stan);
+  blok.append(pole, rzad);
+
+  if (widok.nagrania) {
+    for (const n of nagrania) blok.append(kartaNagrania(n));
+    const dodaj = el("button", "poboczny szeroki", "🎥 Dodaj nagranie");
+    const plik = el("input");
+    plik.type = "file";
+    plik.accept = "video/*";
+    plik.className = "ukryty";
+    const postep = el("p", "drobne postep-nagrania ukryty", "");
+    dodaj.onclick = async () => {
+      if (!navigator.onLine) {
+        komunikatNagrania(postep, "Nagranie wyślesz, gdy będzie zasięg.");
+        return;
+      }
+      let zgoda = false;
+      try { zgoda = localStorage.getItem(ZGODA_NAGRAN) === "1"; } catch { /* bez pamięci — zapytamy */ }
+      if (!zgoda) {
+        const tak = await okienko({
+          tytul: "Nagranie dla trenera",
+          akapity: [
+            "Nagranie zobaczy tylko Twój trener — doda komentarz albo ocenę techniki.",
+            `Najwyżej ${widok.nagrania.maksS} s. Najlepiej z boku, cała sylwetka w kadrze.`,
+            "Możesz je w każdej chwili usunąć.",
+          ],
+          tak: "Rozumiem, dodaj nagranie",
+          nie: "Nie teraz",
+        });
+        if (!tak) return;
+        try { localStorage.setItem(ZGODA_NAGRAN, "1"); } catch { /* następnym razem zapytamy znowu */ }
+      }
+      plik.click();
+    };
+    plik.onchange = () => {
+      const f = plik.files?.[0];
+      plik.value = "";
+      if (f) wyslijNagranieKlienta(c, tydzien, f, postep);
+    };
+    blok.append(dodaj, plik, postep);
+  }
+  return blok;
+}
+
+function komunikatNagrania(p, tekst) {
+  p.textContent = tekst;
+  p.classList.remove("ukryty");
+}
+
+/** Jedno nagranie: odtwarzacz, komentarz i ocena trenera, usunięcie. */
+function kartaNagrania(n) {
+  const k = el("div", "nagranie-klienta");
+  const wideo = el("video");
+  wideo.controls = true;
+  wideo.preload = "metadata";
+  wideo.playsInline = true;
+  wideo.src = `/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`;
+  k.append(wideo);
+  if (n.ocena || n.komentarz) {
+    const kom = el("div", `komentarz-trenera ${n.ocena === "technika OK" ? "ok" : n.ocena ? "popraw" : ""}`);
+    kom.append(el("strong", "", n.ocena ? `Trener: ${n.ocena === "technika OK" ? "✓ technika OK" : "△ do poprawy"}` : "Trener:"));
+    if (n.komentarz) {
+      const t = el("p", "", n.komentarz);
+      t.setAttribute("translate", "no");
+      kom.append(t);
+    }
+    k.append(kom);
+  } else {
+    k.append(el("p", "drobne", "Trener jeszcze nie skomentował."));
+  }
+  const usun = el("button", "poboczny maly", "Usuń nagranie");
+  usun.onclick = async () => {
+    const tak = await okienko({ tytul: "Usunąć nagranie?", akapity: ["Trener też przestanie je widzieć."],
+      tak: "Usuń", nie: "Zostaw" });
+    if (!tak) return;
+    try {
+      const odp = await fetch(`/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`, { method: "DELETE" });
+      if (!odp.ok) throw new Error();
+      const nowy = await odp.json();
+      if (nowy?.tygodnie) { widok = nowy; zapiszWidokLokalnie(); }
+      rysuj();
+    } catch {
+      alert("Nie udało się usunąć — sprawdź zasięg i spróbuj jeszcze raz.");
+    }
+  };
+  k.append(usun);
+  return k;
+}
+
+/** Wysłanie nagrania: długość i rozmiar sprawdzone przed wysłaniem, pasek postępu. */
+async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
+  const { maksS, maksMB } = widok.nagrania;
+  if (plikWideo.size > maksMB * 1024 * 1024) {
+    komunikatNagrania(postep, `Nagranie jest za duże (najwięcej ${maksMB} MB). Nagraj krótszy fragment — do ${maksS} s.`);
+    return;
+  }
+  const dlugosc = await new Promise((gotowe) => {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.onloadedmetadata = () => { gotowe(v.duration); URL.revokeObjectURL(v.src); };
+    v.onerror = () => gotowe(null);
+    v.src = URL.createObjectURL(plikWideo);
+  });
+  if (dlugosc && Number.isFinite(dlugosc) && dlugosc > maksS + 2) {
+    komunikatNagrania(postep, `Nagranie trwa ${Math.round(dlugosc)} s — najwyżej ${maksS} s. Przytnij je w galerii telefonu.`);
+    return;
+  }
+  const adres = `/api/klient/${TOKEN}/nagranie?planId=${encodeURIComponent(widok.planId)}`
+    + `&positionId=${encodeURIComponent(c.positionId)}&tydzien=${tydzien}`;
+  komunikatNagrania(postep, "Wysyłam… 0%");
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", adres);
+  xhr.setRequestHeader("content-type", plikWideo.type || "video/mp4");
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) postep.textContent = `Wysyłam… ${Math.round((e.loaded / e.total) * 100)}%`;
+  };
+  xhr.onload = () => {
+    let odp = null;
+    try { odp = JSON.parse(xhr.responseText); } catch { /* nie JSON */ }
+    if (xhr.status >= 200 && xhr.status < 300 && odp?.tygodnie) {
+      widok = odp;
+      zapiszWidokLokalnie();
+      otwarteNotatki.add(`${c.positionId}/${tydzien}`);
+      rysuj();
+    } else {
+      komunikatNagrania(postep, odp?.blad ?? "Nie udało się wysłać nagrania. Spróbuj jeszcze raz.");
+    }
+  };
+  xhr.onerror = () => komunikatNagrania(postep, "Nie udało się wysłać — sprawdź zasięg i spróbuj jeszcze raz.");
+  xhr.send(plikWideo);
+}
+
 /** „Co to jest RPE?" — zwinięte objaśnienie skali. */
 function objasnienieRPE() {
   const d = el("details", "rpe");
@@ -1546,6 +1730,8 @@ function kartaCwiczenia(c, stan = null) {
   karta.append(gora);
   const uwaga = uwagaTrenera(c);
   if (uwaga) karta.append(uwaga);
+  const notatka = notatkaINagrania(c);
+  if (notatka) karta.append(notatka);
 
   const pasuje = (k) => k.positionId === c.positionId;
   const ile = stan ? stan.kroki.filter(pasuje).filter((k) => stan.zrobione.has(k.klucz)).length : 0;
@@ -2838,6 +3024,8 @@ function panelSerii(k, kroki, d) {
   if (k.wGrupie) karta.append(el("div", "seria-numer", `superseria ${k.litera}`));
   const uwaga = uwagaTrenera(c);
   if (uwaga) karta.append(uwaga);
+  const notatka = notatkaINagrania(c);
+  if (notatka) karta.append(notatka);
 
   // Wcześniej stały tu szare podpowiedzi z planu, a zapisywało się tylko to,
   // co klient wpisał sam. Zgłoszone z testów: przy „9 kg · 10 powt." wpisane

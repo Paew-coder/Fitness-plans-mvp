@@ -58,7 +58,44 @@ CREATE TABLE IF NOT EXISTS klient (
   -- działa przez kolejne cykle i sam pokazuje aktualny plan. Wcześniej token
   -- siedział przy planie, więc co sześć tygodni trzeba było wysyłać nowy.
   token     TEXT    UNIQUE,
+  -- Nagrania od klienta (od wersji 16): 1 = może dodawać nagrania przy
+  -- ćwiczeniach. Włącznik w profilu klienta; pusto/0 = jak dotąd.
+  nagrania  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (trener_id, id)
+);
+
+-- Notatki klienta przy ćwiczeniu (od wersji 16) — jedna na ćwiczenie
+-- w tygodniu. Osobno od wykonań: notatka to nie trening (nie „zaczyna” dnia).
+CREATE TABLE IF NOT EXISTS notatka_klienta (
+  trener_id   INTEGER NOT NULL,
+  plan_id     TEXT    NOT NULL,
+  position_id TEXT    NOT NULL,
+  tydzien     INTEGER NOT NULL,
+  cwiczenie_id TEXT,
+  tekst       TEXT    NOT NULL,
+  data        TEXT    NOT NULL,
+  PRIMARY KEY (trener_id, plan_id, position_id, tydzien),
+  FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE
+);
+
+-- Nagrania klienta przy ćwiczeniu (od wersji 16). Plik leży w dane/nagrania,
+-- tu opis, komentarz i ocena trenera.
+CREATE TABLE IF NOT EXISTS nagranie (
+  trener_id   INTEGER NOT NULL,
+  id          TEXT    NOT NULL,
+  plan_id     TEXT    NOT NULL,
+  position_id TEXT    NOT NULL,
+  tydzien     INTEGER NOT NULL,
+  cwiczenie_id TEXT,
+  plik        TEXT    NOT NULL,
+  typ         TEXT    NOT NULL,
+  rozmiar     INTEGER NOT NULL,
+  data        TEXT    NOT NULL,
+  komentarz   TEXT,
+  ocena       TEXT,
+  komentarz_data TEXT,
+  PRIMARY KEY (trener_id, id),
+  FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS plan (

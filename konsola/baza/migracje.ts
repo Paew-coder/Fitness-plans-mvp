@@ -540,6 +540,27 @@ function doWersji15(d: DatabaseSync): void {
   }
 }
 
+/**
+ * Wersja 16 — notatki i nagrania klienta przy ćwiczeniu (29.11.2026).
+ * Trener: „opcja przy każdym ćwiczeniu, żeby klient mógł dopisać uwagi”,
+ * potem „klienci mogliby dodawać nagrania siebie przy ćwiczeniu, a ja w
+ * konsoli mogę dodać komentarz / ocenić” — z włącznikiem przy kliencie.
+ */
+function doWersji16(d: DatabaseSync): void {
+  if (!maKolumne(d, "klient", "nagrania")) d.exec("ALTER TABLE klient ADD COLUMN nagrania INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS notatka_klienta (
+    trener_id INTEGER NOT NULL, plan_id TEXT NOT NULL, position_id TEXT NOT NULL, tydzien INTEGER NOT NULL,
+    cwiczenie_id TEXT, tekst TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY (trener_id, plan_id, position_id, tydzien),
+    FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE)`);
+  d.exec(`CREATE TABLE IF NOT EXISTS nagranie (
+    trener_id INTEGER NOT NULL, id TEXT NOT NULL, plan_id TEXT NOT NULL, position_id TEXT NOT NULL,
+    tydzien INTEGER NOT NULL, cwiczenie_id TEXT, plik TEXT NOT NULL, typ TEXT NOT NULL, rozmiar INTEGER NOT NULL,
+    data TEXT NOT NULL, komentarz TEXT, ocena TEXT, komentarz_data TEXT,
+    PRIMARY KEY (trener_id, id),
+    FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE)`);
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -555,4 +576,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 13, opis: "poprawki trenera do ćwiczeń z bazy", wykonaj: doWersji13 },
   { doWersji: 14, opis: "plan po angielsku — język i tłumaczenia tekstów trenera", wykonaj: doWersji14 },
   { doWersji: 15, opis: "klient sam kończy cykl — kiedy to zrobił", wykonaj: doWersji15 },
+  { doWersji: 16, opis: "notatki i nagrania klienta przy ćwiczeniu", wykonaj: doWersji16 },
 ];
