@@ -4116,7 +4116,9 @@ function komunikat(tytul, tresc) {
           try { localStorage.removeItem(KLUCZ_WIDOKU); } catch { /* bez pamięci */ }
         }
         await ustawJezyk(swiezy.jezyk);
-        komunikat(`Cześć ${swiezy.klient}!`,
+        // Samo imię (02.12.2026, trener: „nawet jak klient wpisany jest imieniem
+        // i nazwiskiem — Cześć Jakub, bez nazwiska”).
+        komunikat(`Cześć ${String(swiezy.klient ?? "").trim().split(/\s+/)[0]}!`,
           "Trener przygotowuje Twój plan. Ten link zostaje ten sam — "
           + "otwórz go ponownie, gdy dostaniesz wiadomość.");
         zarejestrujWorkera();
