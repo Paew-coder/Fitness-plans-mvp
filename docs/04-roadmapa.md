@@ -1704,6 +1704,10 @@ Trener: klient wstawił nagranie z galerii (nie iPhone), „ja widzę czarny obr
 * `ffmpeg` w obrazie Dockera (`Dockerfile`); bez niego (instalacja na komputerze) nic się nie przerabia, a konsola mówi, co zrobić. `NAGRANIA_BEZ_KONWERSJI=1` wyłącza przeróbkę.
 * Kod: `konsola/konwersja-nagran.ts`. Test: `konwersja-nagran.test.ts` (3: HEVC 10-bit 1080p → H.264 720p z dźwiękiem; H.264 bez zmian; VP9 trenera → H.264).
 
+**163. Suma stresu pod każdym dniem treningowym — 03.12.2026.**
+
+Trener: „w konsoli trenera pod każdym dniem treningowym daj mi zsumowane wartości stresu, jakie są w tym dniu”. Pod tabelą dnia: „Stres dnia I — 9,00 · centralny 5,92 · obwodowy 10,88” dla wybranego tygodnia, z tych samych liczb co kolumna „Stres” (suma po ćwiczeniach). Widać też na telefonie i iPadzie, gdzie kolumny „Stres” nie ma.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

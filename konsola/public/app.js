@@ -2180,6 +2180,23 @@ function rysujDniBezFokusu() {
     }
     tabela.append(cialo);
     blok.append(tabela);
+    /*
+     * Suma stresu dnia pod tabelą (03.12.2026, trener: „pod każdym dniem
+     * treningowym daj mi zsumowane wartości stresu, jakie są w tym dniu”) —
+     * całkowity, centralny i obwodowy, z tych samych liczb co kolumna „Stres”.
+     */
+    const stresy = sloty.filter((s) => s.cwiczenieId).map((s) => slotWyliczony(s.positionId))
+      .filter((w) => w?.cwiczenie && w.stres).map((w) => w.stres);
+    if (stresy.length) {
+      const suma = (k) => stresy.reduce((a, x) => a + (x[k] ?? 0), 0);
+      const wiersz = el("div", "suma-stresu-dnia");
+      wiersz.title = "Suma stresu wszystkich ćwiczeń tego dnia w wybranym tygodniu — jak kolumna „Stres”.";
+      wiersz.append(el("span", "etykieta", `Stres dnia ${RZYMSKIE[dzien - 1]}`),
+        el("strong", "", liczba(suma("calkowity"), 2)),
+        el("span", "skladowa", `centralny ${liczba(suma("centralny"), 2)}`),
+        el("span", "skladowa", `obwodowy ${liczba(suma("obwodowy"), 2)}`));
+      blok.append(wiersz);
+    }
     kontener.append(blok);
   }
 }

@@ -317,6 +317,12 @@ td.ciezar.brak { color: var(--uwaga); font-weight: 400; font-size: .8rem; }
 td.stres { white-space: nowrap; text-align: right; }
 td.stres .stres-calkowity { display: block; font-weight: 600; font-size: .9rem; color: var(--tekst); font-variant-numeric: tabular-nums; }
 td.stres .stres-skladowe { display: block; font-size: .7rem; color: var(--tekst-blady); font-variant-numeric: tabular-nums; }
+/* Suma stresu dnia pod tabelą (03.12.2026). */
+.suma-stresu-dnia { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: .25rem 1rem;
+  padding: .55rem .75rem; border-top: 1px solid var(--linia-mocna); font-family: var(--mono); font-size: .8rem;
+  color: var(--tekst-slaby); font-variant-numeric: tabular-nums; }
+.suma-stresu-dnia .etykieta { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--tekst-blady); }
+.suma-stresu-dnia strong { font-size: .95rem; color: var(--tekst); }
 th.stres { text-align: right; }
 /* Stres pod nazwą ćwiczenia — tylko tam, gdzie kolumny stresu nie ma (≤ 900 px). */
 .stres-pod-nazwa { display: none; font-size: .72rem; color: var(--tekst-blady); margin-top: .15rem; font-variant-numeric: tabular-nums; }
