@@ -1708,6 +1708,10 @@ Trener: klient wstawił nagranie z galerii (nie iPhone), „ja widzę czarny obr
 
 Trener: „w konsoli trenera pod każdym dniem treningowym daj mi zsumowane wartości stresu, jakie są w tym dniu”. Pod tabelą dnia: „Stres dnia I — 9,00 · centralny 5,92 · obwodowy 10,88” dla wybranego tygodnia, z tych samych liczb co kolumna „Stres” (suma po ćwiczeniach). Widać też na telefonie i iPadzie, gdzie kolumny „Stres” nie ma.
 
+**164. Zakończony cykl bez przypomnień — 05.12.2026.**
+
+Trener: „plan 1.0 skończyłem, ale parę ćwiczeń pominąłem przez małą kontuzję — jeżeli cykl jest zakończony, nie powinno być już przypomnień”. Przy cyklu w statusie „zakończony” (lista cykli i lista klientów) zamiast „▲ treningi: 9 z 10 · 1 zaczęty · 15 dni temu — zapytaj, co się dzieje” jest spokojne „✓ cykl zakończony · 9 z 10 treningów” (pominięte w dymku). W Realizacji zakończonego cyklu znika też uwaga o treningach zaczętych bez domknięcia. „Wymaga uwagi” liczyło się już wcześniej tylko z planów wysłanych.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -304,6 +304,20 @@ function sygnalAktywnosci(r) {
   if (!r) return el("span", "");
   if (!r.maDostep) return el("span", "sygnal brak", "bez linku");
 
+  /*
+   * Cykl zakończony (05.12.2026, trener: „plan 1.0 skończyłem, ale parę ćwiczeń
+   * pominąłem przez małą kontuzję — jeżeli cykl jest zakończony, nie powinno być
+   * już przypomnień”). Bez ▲, bez „zapytaj, co się dzieje” i bez „zaczętych” —
+   * samo podsumowanie; pominięte to normalna rzecz.
+   */
+  if (r.zakonczony) {
+    const s = el("span", "sygnal zakonczony", `✓ cykl zakończony · ${r.ukonczonych} z ${r.zaplanowanych} treningów`);
+    s.title = r.ukonczonych < r.zaplanowanych
+      ? `${r.zaplanowanych - r.ukonczonych} ${odmianaPominietych(r.zaplanowanych - r.ukonczonych)} — cykl zamknięty, bez przypomnień`
+      : "Wszystkie treningi zrobione";
+    return s;
+  }
+
   const dni = r.dniOdOstatniej;
   if (dni === null) return el("span", "sygnal czeka", "nie zaczął");
 
@@ -1696,7 +1710,8 @@ function rysujRealizacje(r = obraz.realizacja, kontener = $("#realizacja"), plan
   );
   kontener.append(legenda);
 
-  if (r.rozpoczetych) {
+  // Po zakończeniu cyklu niedomknięte treningi to już historia, nie sprawa do załatwienia.
+  if (r.rozpoczetych && !r.zakonczony) {
     kontener.append(el("p", "wskazowka",
       `${r.rozpoczetych} × trening zaczęty, ale nie domknięty — oceny i tak liczą się do adaptacji.`));
   }
