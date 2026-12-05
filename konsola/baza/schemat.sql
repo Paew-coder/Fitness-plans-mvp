@@ -133,6 +133,23 @@ CREATE TABLE IF NOT EXISTS subskrypcja_push (
   FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
 );
 
+-- Analiza biegu (od wersji 20): film nagrany przez trenera (bieżnia) i wyniki
+-- przy kliencie — także takim, który nie ma planu.
+CREATE TABLE IF NOT EXISTS analiza_biegu (
+  trener_id   INTEGER NOT NULL,
+  id          TEXT    NOT NULL,
+  klient_id   TEXT    NOT NULL,
+  plik        TEXT    NOT NULL,
+  typ         TEXT    NOT NULL,
+  rozmiar     INTEGER NOT NULL,
+  data        TEXT    NOT NULL,
+  wyniki_json TEXT,
+  notatka     TEXT,
+  sprawdzone  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (trener_id, id),
+  FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS plan (
   trener_id    INTEGER NOT NULL REFERENCES trener(id) ON DELETE CASCADE,
   id           TEXT    NOT NULL,

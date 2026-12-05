@@ -369,6 +369,7 @@ function rysujKartoteke() {
   rysujSciezki1RM(kartoteka.sciezki1RM ?? historia.cwiczenia);
   rysujCwiczeniaKlienta(kartoteka.cwiczeniaKlienta);
   rysujOdKlienta(kartoteka.odKlienta);
+  rysujAnalizyBiegu(kartoteka.analizyBiegu ?? []);
   // Włącznik nagrań od klienta (29.11.2026).
   const nagraniaWl = !!kartoteka.klient.nagrania;
   $("#nagrania-klienta").textContent = `🎥 Nagrania: ${nagraniaWl ? "wł." : "wył."}`;
@@ -4560,6 +4561,68 @@ function kartaNagraniaTrenera(n, gdzie) {
   return k;
 }
 
+/**
+ * Analizy biegu przy kliencie (05.12.2026). Trener: nagrywa bieg na bieżni
+ * w „Analiza biegu” i zapisuje u klienta. Tu: data, najważniejsze liczby,
+ * notatka, film i „🔬 Otwórz w analizie biegu” (liczy wszystko od nowa).
+ */
+function rysujAnalizyBiegu(lista) {
+  const kontener = $("#analizy-biegu");
+  kontener.replaceChildren();
+  const nowa = el("a", "przycisk", "➕ Nowa analiza biegu");
+  nowa.href = "/ruch/?tryb=bieg";
+  if (!lista.length) {
+    kontener.append(el("p", "wskazowka", "Brak analiz biegu. Nagraj bieg w „Analiza biegu” (u góry konsoli) i zapisz go u tego klienta."), nowa);
+    return;
+  }
+  const f = (n, m = 1) => (n === null || n === undefined ? "—" : liczba(n, m));
+  const zn = (n) => (n === null || n === undefined ? "—" : `${n > 0 ? "+" : ""}${liczba(n, 1)}`);
+  for (const a of lista) {
+    const w = a.wyniki ?? {};
+    const j = w.jednostka ?? "cm";
+    const k = el("div", "nagranie-trenera analiza-biegu");
+    k.append(el("span", "nazwa-1rm", `Bieg · ${dataKrotko(a.data)}`),
+      el("span", "zrodlo-1rm", [w.predkoscKmh ? `${liczba(w.predkoscKmh, 1)} km/h` : null, w.krokow ? `${w.krokow} kroków` : null,
+        `${liczba(a.rozmiar / 1048576, 1)} MB`].filter(Boolean).join(" · ")));
+    if (a.wyniki) {
+      const t = el("table", "tabela-dziennika");
+      const wiersz = (etykieta, wartosc) => { const r = el("tr"); r.append(el("td", "", etykieta), el("td", "mono", wartosc)); t.append(r); };
+      wiersz("Kadencja", w.kadencja ? `${w.kadencja} kroków/min` : "—");
+      wiersz("Podskakiwanie bioder / środka ciężkości / głowy", `${f(w.oscylacjaBioder)} / ${f(w.oscylacjaSrodka)} / ${f(w.oscylacjaGlowy)} ${j}`);
+      if (w.wspolczynnikPionowy !== null && w.wspolczynnikPionowy !== undefined) wiersz("Współczynnik pionowy", `${f(w.wspolczynnikPionowy)}%`);
+      const L = w.strony?.L ?? {}, P = w.strony?.P ?? {};
+      wiersz("Pięta przed linią bioder (L / P)", `${zn(L.pietaPrzedBiodrami)} / ${zn(P.pietaPrzedBiodrami)} ${j}`);
+      wiersz("Kąt goleni w kontakcie (L / P)", `${zn(L.katGoleni)}° / ${zn(P.katGoleni)}°`);
+      wiersz("Opadanie bioder po kontakcie (L / P)", `${f(L.opadanieBioder)} / ${f(P.opadanieBioder)} ${j}`);
+      k.append(t);
+    } else {
+      k.append(el("p", "wskazowka", "Wyniki nie zostały zapisane — otwórz w analizie i zapisz."));
+    }
+    if (a.notatka) k.append(el("p", "tresc-notatki", a.notatka));
+    if (a.przygotowywane) k.append(el("p", "opis-bloku", "⏳ Serwer przerabia film na format, który pokaże każda przeglądarka — odśwież za minutę."));
+    const wideo = el("video");
+    wideo.controls = true;
+    wideo.preload = "metadata";
+    wideo.playsInline = true;
+    wideo.src = `/api/analizy-biegu/${encodeURIComponent(a.id)}/film`;
+    const otworz = el("a", "przycisk", "🔬 Otwórz w analizie biegu");
+    otworz.href = `/ruch/?tryb=bieg&bieg=${encodeURIComponent(a.id)}`;
+    const usun = el("button", "link", "usuń analizę");
+    usun.onclick = async () => {
+      if (!confirm("Usunąć tę analizę biegu razem z filmem?")) return;
+      try {
+        await api(`/api/analizy-biegu/${encodeURIComponent(a.id)}`, { method: "DELETE" });
+        k.remove();
+      } catch (err) { alert(err.message); }
+    };
+    const akcje = el("div", "akcje-nagrania");
+    akcje.append(otworz, usun);
+    k.append(wideo, akcje);
+    kontener.append(k);
+  }
+  kontener.append(nowa);
+}
+
 $("#nagrania-klienta").onclick = async () => {
   const wlacz = !kartoteka.klient.nagrania;
   try {
@@ -4976,4 +5039,13 @@ $("#baza-wiecej").onclick = () => { pokazaneWBazie += ILE_W_BAZIE; rysujBaze(); 
   wypelnijListeSzablonow(await api("/api/szablony"));
   await wczytajStanAsystenta();
   await pokazListe();
+  // Wejście prosto do klienta (05.12.2026) — np. po zapisaniu analizy biegu:
+  // `/?klient=<id>&zakladka=analiza`. Raz, potem adres bez parametrów.
+  const wejscie = new URLSearchParams(location.search);
+  const klientZAdresu = wejscie.get("klient");
+  if (klientZAdresu) {
+    history.replaceState(null, "", location.pathname);
+    if (wejscie.get("zakladka") === "analiza") zakladkaProfilu = "analiza";
+    try { await otworzKlienta(klientZAdresu); } catch { /* klienta już nie ma — zostaje lista */ }
+  }
 })();

@@ -503,6 +503,10 @@ Przy nagraniu w konsoli: „✏️ Zaznacz na klatce” (rysownik — czerwone �
 
 Trasy: `POST /api/nagrania/:id/odpowiedz` (ciało = plik, typ w `content-type`: PNG/JPG/WebP albo MP4/MOV/WebM), `GET`/`DELETE /api/odpowiedzi/:id`, klient: `GET /api/klient/:token/odpowiedz?id=`. Limity: `ODPOWIEDZ_ZDJECIE_MB` (20), `ODPOWIEDZ_FILM_MB` (200), 10 odpowiedzi przy nagraniu. Tabela `odpowiedz_nagrania` (baza v17); odpowiedzi znikają razem z nagraniem.
 
+### Analiza biegu na bieżni (od 05.12.2026)
+
+Konsola → „Analiza biegu” (`/ruch/?tryb=bieg`): nagranie albo plik z bieżni (z boku), wzrost i prędkość bieżni → kroki, overstriding (pięta przed linią bioder, kąt goleni i stopy), zgięcie kolana, czas kontaktu, podskakiwanie bioder / głowy / środka ciężkości, kadencja, współczynnik pionowy, lewa vs prawa — z orientacyjnymi normami i źródłami (`public/ruch/bieg.js`, ekran `bieg-ekran.js`). Zapis u istniejącego albo nowego klienta (`analizy-biegu.ts`, baza v20), w profilu: Analiza → „Analizy biegu”. `.env`: `ANALIZA_BIEGU_MB` (400), `ANALIZY_PO_DNIACH` (365).
+
 ### Nagrania przerabiane na H.264 (od 29.11.2026)
 
 Nagrania z Androida bywają w HEVC — Chrome na komputerze pokazuje wtedy czarny obraz. Serwer sprawdza każde nagranie i odpowiedź trenera (`ffprobe`) i w razie potrzeby przerabia je w tle na H.264 + AAC do 1280 px (`ffmpeg`, `konwersja-nagran.ts`). Wymaga `ffmpeg` (jest w obrazie Dockera); `NAGRANIA_BEZ_KONWERSJI=1` wyłącza. Baza v19: kolumna `sprawdzone` (0 — czeka, 1 — gotowe, 2 — nie udało się).

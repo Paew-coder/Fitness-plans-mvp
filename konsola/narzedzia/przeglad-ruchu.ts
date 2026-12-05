@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { doliczBledy, pilnujBledow, podsumuj, sprawdz, wczytajPlaywrighta, zSerwerem } from "./przegladarka.ts";
 import { doJSON, klatkaZWyniku, nowaSesja, zJSON } from "../public/ruch/sesja.js";
 import { INDEKS, LANDMARKI } from "../public/ruch/szkielet.js";
+import { sztucznyBieg } from "./sztuczny-bieg.ts";
 
 const WERSJA = "0.10.35";
 const PAMIEC = join(homedir(), ".cache", "craftmyplan", `mediapipe-${WERSJA}`);
@@ -1331,6 +1332,53 @@ await zSerwerem(4231, async ({ adres }) => {
       await zrzut(s, "ruch-bok-dol");
       await zrzut(s, "ruch-bok-scena", "#scena");
     }
+
+    // ── analiza biegu (05.12.2026) ────────────────────────────────
+    // Trener: narzędzie do analizy biegu na bieżni — overstriding,
+    // podskakiwanie bioder / głowy / środka ciężkości, lewa i prawa noga.
+    console.log("\n  Analiza biegu");
+    const plikBiegu = join(robocze, "sztuczny-bieg.json");
+    writeFileSync(plikBiegu, doJSON(sztucznyBieg({ wiecejPrawaPx: 6 })));
+    await s.goto(adres);
+    sprawdz("w konsoli jest przycisk „Analiza biegu”", await s.locator('a[href="/ruch/?tryb=bieg"]').count() === 1);
+    await s.goto(`${adres}/ruch/?tryb=bieg`);
+    await s.waitForSelector("#plik-analizy", { state: "attached" });
+    sprawdz("tryb biegu: tytuł, ćwiczenie „Bieg”, pola wzrost i prędkość, bez sztangi",
+      await s.textContent("h1") === "Analiza biegu" && await s.inputValue("#cwiczenie") === "bieg"
+        && await s.locator("#ustawienia-biegu").isVisible() && !(await s.locator(".przelacznik-sztangi").isVisible()));
+    sprawdz("…jest zwolnione tempo 0,1×", await s.locator('#tempo option[value="0.1"]').count() === 1);
+    await s.fill("#wzrost-biegacza", "180");
+    await s.fill("#predkosc-biezni", "10");
+    await s.setInputFiles("#plik-analizy", plikBiegu);
+    await s.waitForSelector("#panel-biegu:not(.ukryty)", { timeout: 10_000 });
+    const bieg = (await stanEkranu(s)).bieg;
+    sprawdz("kadencja ≈ 170 kroków/min, kroki L i P na zmianę", Math.abs(bieg.kadencja - 170) <= 3
+      && bieg.kroki.every((k: any, i: number) => i === 0 || k.strona !== bieg.kroki[i - 1].strona), `${bieg.kadencja}, ${bieg.kroki.length} kroków`);
+    sprawdz("pięta przed linią bioder w cm i podskakiwanie bioder z normą", bieg.jednostka === "cm"
+      && bieg.strony.L.pietaPrzedBiodrami > 10 && (await s.locator("#wyniki-biegu .ocena-normy").count()) >= 2,
+      `L ${bieg.strony.L.pietaPrzedBiodrami} cm, biodra ${bieg.oscylacjaBioder} cm`);
+    sprawdz("prawa noga opada bardziej — różnica lewa–prawa podświetlona",
+      bieg.strony.P.opadanieBioder > bieg.strony.L.opadanieBioder
+        && (await s.locator("#strony-biegu td.wartosc-poza, #strony-biegu td.wartosc-uwaga").count()) > 0);
+    await s.click("#opis-krokow-biegu");
+    await s.locator(".wiersz-kroku").nth(3).click();
+    await s.waitForTimeout(300);
+    sprawdz("klik w krok przenosi do pierwszego kontaktu", (await stanEkranu(s)).biezaca === bieg.kroki[3].klatka);
+    const linia = await s.evaluate(() => {
+      const c = document.querySelector("#nakladka") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let niebieskie = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! < 140 && d[i + 1]! > 160 && d[i + 2]! > 220) niebieskie++;
+      return niebieskie;
+    });
+    sprawdz("na obrazie linia pionu z bioder", linia > 50, `${linia} px`);
+    await zrzut(s, "ruch-bieg-panel", "#panel-biegu");
+    await zrzut(s, "ruch-bieg-scena", "#scena");
+    sprawdz("zapis u klienta: wybór klienta z „➕ nowy klient…”",
+      await s.locator('#klient-biegu option[value="__nowy"]').count() === 1 && await s.locator("#panel-zapisu-biegu").isVisible());
+    await s.click("#zapisz-bieg");
+    sprawdz("…bez filmu i bez klienta — wyjaśnienie zamiast zapisu",
+      (await s.textContent("#stan-zapisu-biegu"))!.length > 10);
 
     // ── nagranie kamerą ───────────────────────────────────────────
     console.log("\n  Nagranie kamerą");

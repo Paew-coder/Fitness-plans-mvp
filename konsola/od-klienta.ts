@@ -151,7 +151,8 @@ export function odpowiedzTrenera(trenerId: number, id: string): (OdpowiedzNagran
 /** Ile miejsca zajmują nagrania (MB) i ile jest wolnego na dysku (MB). */
 export function miejsceNagran(): { zajeteMB: number; wolneMB: number | null } {
   const { suma } = baza().prepare(`SELECT (SELECT COALESCE(SUM(rozmiar), 0) FROM nagranie)
-    + (SELECT COALESCE(SUM(rozmiar), 0) FROM odpowiedz_nagrania) AS suma`).get() as { suma: number };
+    + (SELECT COALESCE(SUM(rozmiar), 0) FROM odpowiedz_nagrania)
+    + (SELECT COALESCE(SUM(rozmiar), 0) FROM analiza_biegu) AS suma`).get() as { suma: number };
   let wolneMB: number | null = null;
   try {
     const kat = katalogNagran();
@@ -189,7 +190,7 @@ export class BladNagrania extends Error {}
  * Przekroczenie limitu w trakcie przerywa zapis i kasuje niepełny plik.
  */
 /** Plik z żądania strumieniem na dysk (`nagrania/<trener>/<plik>`); za duży — przerwany, bez śladu. */
-async function zapiszStrumien(req: IncomingMessage, trenerId: number, plik: string, maksMB: number, zaDuzy: string): Promise<number> {
+export async function zapiszStrumien(req: IncomingMessage, trenerId: number, plik: string, maksMB: number, zaDuzy: string): Promise<number> {
   const kat = join(katalogNagran(), String(trenerId));
   mkdirSync(kat, { recursive: true });
   const tymczasowy = join(kat, `.${plik}.czesc`);
@@ -287,7 +288,8 @@ export function sprzatnijNagrania(): number {
   const kat = katalogNagran();
   if (!existsSync(kat)) return 0;
   let usuniete = 0;
-  const znane = new Set((baza().prepare("SELECT trener_id, plik FROM nagranie UNION ALL SELECT trener_id, plik FROM odpowiedz_nagrania")
+  const znane = new Set((baza().prepare(`SELECT trener_id, plik FROM nagranie UNION ALL SELECT trener_id, plik FROM odpowiedz_nagrania
+    UNION ALL SELECT trener_id, plik FROM analiza_biegu`)
     .all() as { trener_id: number; plik: string }[])
     .map((w) => `${w.trener_id}/${w.plik}`));
   for (const trener of readdirSync(kat)) {
@@ -308,6 +310,25 @@ export function sprzatnijNagrania(): number {
  * notatka, nagranie albo zmiana jego planu są starsze. Wtedy wszystkie jego
  * nagrania znikają z dysku i z bazy. Zwraca, ile usunięto.
  */
+/**
+ * Ostatnia aktywność przy kliencie: trening, ukończony dzień, nagranie,
+ * notatka, zmiana planu albo analiza biegu — ISO albo `null`.
+ */
+export function ostatniaAktywnosc(t: number, k: string): string | null {
+  const d = baza();
+  const { ostatnio } = d.prepare(`
+      SELECT MAX(x) AS ostatnio FROM (
+        SELECT w.data AS x FROM wykonanie w JOIN plan p ON p.trener_id = w.trener_id AND p.id = w.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT u.data FROM ukonczony_dzien u JOIN plan p ON p.trener_id = u.trener_id AND p.id = u.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT n.data FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT o.data FROM notatka_klienta o JOIN plan p ON p.trener_id = o.trener_id AND p.id = o.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT p.zmieniony FROM plan p WHERE p.trener_id = ? AND p.klient_id = ?
+        UNION ALL SELECT a.data FROM analiza_biegu a WHERE a.trener_id = ? AND a.klient_id = ?
+      )
+    `).get(t, k, t, k, t, k, t, k, t, k, t, k) as { ostatnio: string | null };
+  return ostatnio;
+}
+
 export const NAGRANIA_PO_DNIACH = liczbaZEnv("NAGRANIA_PO_DNIACH", 90);
 
 export function usunWygasleNagrania(teraz: Date = new Date(), dni = NAGRANIA_PO_DNIACH): number {
@@ -321,15 +342,7 @@ export function usunWygasleNagrania(teraz: Date = new Date(), dni = NAGRANIA_PO_
   for (const { t, k } of klienci) {
     const aktywny = d.prepare("SELECT 1 FROM plan WHERE trener_id = ? AND klient_id = ? AND status = 'wysłany' LIMIT 1").get(t, k);
     if (aktywny) continue;
-    const { ostatnio } = d.prepare(`
-      SELECT MAX(x) AS ostatnio FROM (
-        SELECT w.data AS x FROM wykonanie w JOIN plan p ON p.trener_id = w.trener_id AND p.id = w.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
-        UNION ALL SELECT u.data FROM ukonczony_dzien u JOIN plan p ON p.trener_id = u.trener_id AND p.id = u.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
-        UNION ALL SELECT n.data FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
-        UNION ALL SELECT o.data FROM notatka_klienta o JOIN plan p ON p.trener_id = o.trener_id AND p.id = o.plan_id WHERE p.trener_id = ? AND p.klient_id = ?
-        UNION ALL SELECT p.zmieniony FROM plan p WHERE p.trener_id = ? AND p.klient_id = ?
-      )
-    `).get(t, k, t, k, t, k, t, k, t, k) as { ostatnio: string | null };
+    const ostatnio = ostatniaAktywnosc(t, k);
     if (ostatnio && ostatnio > granica) continue;
     const ids = d.prepare(`
       SELECT n.id FROM nagranie n JOIN plan p ON p.trener_id = n.trener_id AND p.id = n.plan_id

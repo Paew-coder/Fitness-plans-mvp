@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { baza } from "./baza/polaczenie.ts";
 import { katalogNagran } from "./od-klienta.ts";
 
-export type Tabela = "nagranie" | "odpowiedz_nagrania";
+export type Tabela = "nagranie" | "odpowiedz_nagrania" | "analiza_biegu";
 type Zadanie = { tabela: Tabela; trenerId: number; id: string };
 
 let ffmpeg: boolean | null = null;
@@ -102,7 +102,7 @@ export function sprawdz(tabela: Tabela, trenerId: number, id: string): void {
 export function sprawdzZalegle(): number {
   if (!maFfmpeg()) return 0;
   let ile = 0;
-  for (const tabela of ["nagranie", "odpowiedz_nagrania"] as const) {
+  for (const tabela of ["nagranie", "odpowiedz_nagrania", "analiza_biegu"] as const) {
     const wiersze = baza().prepare(`SELECT trener_id, id FROM ${tabela} WHERE sprawdzone = 0 AND typ LIKE 'video/%' ORDER BY data`)
       .all() as { trener_id: number; id: string }[];
     for (const w of wiersze) { sprawdz(tabela, w.trener_id, w.id); ile++; }

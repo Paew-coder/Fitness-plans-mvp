@@ -64,6 +64,7 @@ import { cwiczeniaKlienta, dziennikTreningow, terazKlienta, oneRMPrzezCykle } fr
 import * as odKlienta from "./od-klienta.ts";
 import * as powiadomienia from "./powiadomienia.ts";
 import * as konwersja from "./konwersja-nagran.ts";
+import * as analizyBiegu from "./analizy-biegu.ts";
 import { planZArkusza, nierozpoznaneCwiczenia, type ZrzutArkusza } from "../silnik/src/import-arkusza.ts";
 import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykli.ts";
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
@@ -957,6 +958,9 @@ function kartotekaKlienta(trenerId: number, klientId: string) {
   // (szkic po cyklu), najnowszy z wpisami klienta; „Dziennik” — wszystkie cykle.
   const biezacy = aktywny ?? [...plany].reverse().find((p) => (p.wykonania ?? []).length > 0) ?? null;
   return {
+    // Analizy biegu przy kliencie, od najnowszych (05.12.2026).
+    analizyBiegu: analizyBiegu.analizyKlienta(trenerId, klientId)
+      .map((a) => ({ ...a, ...(konwersja.przygotowywane(a.id) ? { przygotowywane: true } : {}) })),
     // Czy klient ma włączone powiadomienia na telefonie (29.11.2026).
     klient: { ...klient, powiadomienia: powiadomienia.maPowiadomienia(trenerId, klientId) },
     historia,
@@ -1778,6 +1782,61 @@ const serwer = createServer(async (req, res) => {
     }
 
     // Nagrania klientów (29.11.2026): odtwarzanie, komentarz z oceną, usunięcie.
+    /*
+     * Analiza biegu (05.12.2026): film z bieżni przy kliencie — istniejącym
+     * (`?klientId=`) albo nowym (`?nowyKlient=Imię Nazwisko`). Ciało to film.
+     * Potem `PUT` z wynikami (podsumowanie z `public/ruch/bieg.js`) i notatką.
+     */
+    if (sciezka === "/api/analizy-biegu" && req.method === "POST") {
+      let klientId = url.searchParams.get("klientId") ?? "";
+      const nowy = url.searchParams.get("nowyKlient");
+      if (nowy !== null) {
+        const sprawdzona = nazwaKlienta(nowy);
+        if ("blad" in sprawdzona) return blad(res, sprawdzona.blad);
+        klientId = magazyn.zapewnijKlienta(trenerId, sprawdzona.nazwa).id;
+      }
+      const klient = klientId ? magazyn.wczytajKlienta(trenerId, klientId) : null;
+      if (!klient) return blad(res, "Wybierz klienta albo wpisz nowego.", 404);
+      let a: analizyBiegu.AnalizaBiegu;
+      try {
+        a = await analizyBiegu.zapiszAnalize(req, trenerId, klient.id,
+          String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+      } catch (e) {
+        if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
+        throw e;
+      }
+      konwersja.sprawdz("analiza_biegu", trenerId, a.id);
+      return json(res, { ...a, klient: klient.nazwa });
+    }
+    const analizaBiegu = sciezka.match(/^\/api\/analizy-biegu\/([A-Za-z0-9_-]{8,})(\/film)?$/);
+    if (analizaBiegu) {
+      const a = analizyBiegu.analiza(trenerId, analizaBiegu[1]!);
+      if (!a) return blad(res, "Nie ma takiej analizy", 404);
+      if (analizaBiegu[2] && req.method === "GET") return wyslijNagranie(req, res, a.sciezka, a.typ);
+      const opis = () => {
+        const b = analizyBiegu.analiza(trenerId, a.id)!;
+        const { sciezka: _s, ...reszta } = b;
+        return { ...reszta, klient: magazyn.wczytajKlienta(trenerId, b.klientId)?.nazwa ?? null,
+          ...(konwersja.przygotowywane(b.id) ? { przygotowywane: true } : {}) };
+      };
+      if (!analizaBiegu[2] && req.method === "GET") return json(res, opis());
+      if (!analizaBiegu[2] && req.method === "PUT") {
+        const { wyniki, notatka } = await cialo(req);
+        if (wyniki !== undefined && (typeof wyniki !== "object" || JSON.stringify(wyniki).length > 20_000)) {
+          return blad(res, "Wyniki analizy mają zły kształt.");
+        }
+        if (notatka !== undefined && notatka !== null && (typeof notatka !== "string" || notatka.length > analizyBiegu.NOTATKA_ANALIZY_MAKS)) {
+          return blad(res, `Notatka może mieć najwyżej ${analizyBiegu.NOTATKA_ANALIZY_MAKS} znaków.`);
+        }
+        analizyBiegu.aktualizujAnalize(trenerId, a.id, { wyniki, notatka });
+        return json(res, opis());
+      }
+      if (!analizaBiegu[2] && req.method === "DELETE") {
+        analizyBiegu.usunAnalize(trenerId, a.id);
+        return json(res, { usuniete: a.id });
+      }
+    }
+
     // Odpowiedź trenera (29.11.2026): zdjęcie z zaznaczeniami albo film —
     // ciało to sam plik, typ w content-type.
     const odpowiedzNa = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})\/odpowiedz$/);
@@ -1887,6 +1946,7 @@ const serwer = createServer(async (req, res) => {
 
       if (!akcja && req.method === "DELETE") {
         odKlienta.usunNagraniaKlienta(trenerId, klientId!);   // pliki od razu (29.11.2026)
+        analizyBiegu.usunAnalizyKlienta(trenerId, klientId!);  // i analizy biegu (05.12.2026)
         magazyn.usunKlienta(trenerId, klientId!);
         return json(res, { usuniety: klientId });
       }
@@ -3037,6 +3097,8 @@ serwer.listen(PORT, async () => {
     try {
       const ile = odKlienta.usunWygasleNagrania();
       if (ile > 0) console.log(`  Usunięto ${ile} nagrań klientów bez współpracy od ${odKlienta.NAGRANIA_PO_DNIACH} dni.`);
+      const analiz = analizyBiegu.usunWygasleAnalizy();
+      if (analiz > 0) console.log(`  Usunięto ${analiz} analiz biegu (${analizyBiegu.ANALIZY_PO_DNIACH} dni bez aktywności).`);
     } catch (e) { console.error("  Wygasłe nagrania:", (e as Error).message); }
   };
   wygasle();

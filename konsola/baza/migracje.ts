@@ -591,6 +591,15 @@ function doWersji19(d: DatabaseSync): void {
   }
 }
 
+/**
+ * Wersja 20 — analiza biegu przy kliencie (05.12.2026). Trener: „nagrywam
+ * jego bieg i po nagraniu mogę dodać to nagranie do profilu klienta albo
+ * stworzyć nowego klienta”.
+ */
+function doWersji20(d: DatabaseSync): void {
+  d.exec(`CREATE TABLE IF NOT EXISTS analiza_biegu ( trener_id INTEGER NOT NULL, id TEXT NOT NULL, klient_id TEXT NOT NULL, plik TEXT NOT NULL, typ TEXT NOT NULL, rozmiar INTEGER NOT NULL, data TEXT NOT NULL, wyniki_json TEXT, notatka TEXT, sprawdzone INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trener_id, id), FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE );`);
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -610,4 +619,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 17, opis: "odpowiedzi trenera na nagranie — zdjęcia i filmy", wykonaj: doWersji17 },
   { doWersji: 18, opis: "powiadomienia na telefon klienta", wykonaj: doWersji18 },
   { doWersji: 19, opis: "nagrania przerabiane na format dla każdej przeglądarki", wykonaj: doWersji19 },
+  { doWersji: 20, opis: "analiza biegu przy kliencie", wykonaj: doWersji20 },
 ];

@@ -25,6 +25,17 @@ export const PROFILE = [
     podsumowanie: podsumowaniePrzysiadu,
   },
   {
+    // Bieg na bieżni (05.12.2026) — wyniki biegu liczy `bieg.js`, ekran `bieg-ekran.js`.
+    id: "bieg",
+    nazwa: "Bieg (bieżnia)",
+    ujecie: "Z boku, prostopadle do bieżni, statyw na wysokości bioder, 3–4 m; cała sylwetka i pas bieżni w kadrze; "
+      + "najlepiej 120 kl./s (najmniej 60). Co najmniej 7 kroków każdą nogą.",
+    wykres: ["kolano", "biodro", "skokowy", "tulow"],
+    trajektorie: ["hip", "heel"],
+    powtorzenia: null,
+    podsumowanie: null,
+  },
+  {
     id: "ogolny",
     nazwa: "Inne ćwiczenie",
     ujecie: "Cała sylwetka w kadrze, kamera nieruchomo. Powtórzenia się nie liczą — "

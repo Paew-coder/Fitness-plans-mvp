@@ -20,6 +20,11 @@
   </header>
 
   <section class="panel" id="panel-zrodla">
+    <div class="nagranie-klienta-baner ukryty" id="baner-biegu">
+      <strong id="opis-zapisanego-biegu">Analiza biegu z profilu klienta</strong>
+      <span>Film zapisany u klienta. „Analizuj” liczy wszystko od nowa; „Zaktualizuj wyniki w zapisie” na dole zapisze nowe liczby.</span>
+      <button id="analizuj-zapisany-bieg" type="button" class="glowny" disabled>Wczytuję film…</button>
+    </div>
     <div class="nagranie-klienta-baner ukryty" id="baner-klienta">
       <strong id="opis-nagrania-klienta">Nagranie klienta</strong>
       <span>Wybierz ćwiczenie i kliknij „Analizuj nagranie klienta”. Film z kątami (także z Twoim głosem) i zrzuty
@@ -42,6 +47,25 @@
       </label>
     </div>
     <label class="przelacznik-sztangi"><input type="checkbox" id="ze-sztanga"> Przysiad ze sztangą — przed analizą zaznaczę koniec gryfu</label>
+    <!-- Analiza biegu (05.12.2026): skala, długość kroku i model środka ciężkości. -->
+    <div class="rzad-zrodla ustawienia-biegu ukryty" id="ustawienia-biegu">
+      <label>Wzrost biegacza (cm)
+        <input id="wzrost-biegacza" type="number" min="100" max="230" step="1" inputmode="numeric" placeholder="np. 178">
+      </label>
+      <label>Prędkość bieżni (km/h)
+        <input id="predkosc-biezni" type="text" inputmode="decimal" placeholder="np. 10,5" maxlength="5">
+      </label>
+      <label>Płeć (środek ciężkości)
+        <select id="plec-biegacza">
+          <option value="deleva-m">mężczyzna</option>
+          <option value="deleva-k">kobieta</option>
+        </select>
+      </label>
+    </div>
+    <details class="jak-liczone ukryty" id="jak-nagrac-bieg">
+      <summary>Jak nagrać bieg na bieżni</summary>
+      <ol class="kroki-sztangi" id="lista-jak-nagrac-bieg"></ol>
+    </details>
     <div class="rzad-zrodla przyciski-zrodla">
       <label class="przycisk glowny" for="plik-wideo">Wgraj wideo</label>
       <input id="plik-wideo" type="file" accept="video/*" class="ukryty-plik">
@@ -116,6 +140,7 @@
           <input id="suwak" type="range" min="0" max="0" value="0" aria-label="Klatka">
           <span id="czas" class="czas">—</span>
           <select id="tempo" aria-label="Tempo odtwarzania">
+            <option value="0.1">0,1×</option>
             <option value="0.25">0,25×</option>
             <option value="0.5" selected>0,5×</option>
             <option value="1">1×</option>
@@ -143,6 +168,50 @@
             </select>
           </label>
         </div>
+
+        <!-- Analiza biegu (05.12.2026) — `bieg-ekran.js`. -->
+        <section class="panel ukryty" id="panel-biegu">
+          <h2>Bieg</h2>
+          <label class="przelacznik-biegu"><input type="checkbox" id="pokaz-bieg" checked> na obrazie: linia pionu z bioder i pięta w pierwszym kontakcie</label>
+          <div class="przewijana" id="wyniki-biegu"></div>
+          <h3>Lewa i prawa noga</h3>
+          <div class="przewijana" id="strony-biegu"></div>
+          <h3>Podskakiwanie w czasie</h3>
+          <div class="wykres" id="wykres-biegu"></div>
+          <details class="jak-liczone">
+            <summary id="opis-krokow-biegu">Kroki</summary>
+            <div class="przewijana" id="kroki-biegu"></div>
+          </details>
+          <p class="wskazowka" id="uwagi-biegu"></p>
+          <details class="jak-liczone">
+            <summary>Normy, źródła i jak to jest liczone</summary>
+            <div id="normy-biegu"></div>
+            <p class="wskazowka">Pierwszy kontakt — pierwsza klatka, w której najniższy punkt stopy (pięta albo palce) jest przy pasie
+              bieżni. Linia bioder — pion ze środka obu bioder. Kąt goleni — kolano→kostka od pionu. Podskakiwanie — od kontaktu do
+              następnego kontaktu, średnio. Centymetry ze wzrostu: udo + podudzie ≈ 0,491 wzrostu (Drillis i Contini).</p>
+          </details>
+        </section>
+
+        <section class="panel ukryty" id="panel-zapisu-biegu">
+          <h2>Zapisz u klienta</h2>
+          <div class="rzad-zrodla">
+            <label>Klient
+              <select id="klient-biegu"></select>
+            </label>
+            <label class="ukryty" id="nowy-klient-biegu-pole">Imię i nazwisko nowego klienta
+              <input id="nowy-klient-biegu" type="text" maxlength="80" autocomplete="off" placeholder="np. Jan Przykładowy">
+            </label>
+          </div>
+          <label class="notatka-biegu">Notatka (widzisz tylko Ty)
+            <textarea id="notatka-biegu" rows="2" maxlength="2000"></textarea>
+          </label>
+          <div class="rzad-zrodla">
+            <button id="zapisz-bieg" type="button" class="glowny">Zapisz analizę u klienta</button>
+            <span class="wskazowka" id="stan-zapisu-biegu"></span>
+          </div>
+          <p class="wskazowka">Na serwer idzie film i podsumowanie wyników; zobaczysz je w profilu klienta → Analiza → „Analizy biegu”.
+            Zrzuty z zaznaczeniami i film z kątami (z głosem) — w panelu „Film i zrzut z analizą” wyżej.</p>
+        </section>
 
         <section class="panel" id="panel-dla-klienta">
           <h2>Film i zrzut z analizą</h2>

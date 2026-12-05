@@ -293,6 +293,9 @@ export function scalKlientow(trenerId: number, zrodloId: string, celId: string):
       SELECT trener_id, ?, data, kg FROM pomiar_wagi WHERE trener_id = ? AND klient_id = ?
     `).run(celId, trenerId, zrodloId);
 
+    // Analizy biegu (05.12.2026) idą za klientem — inaczej kaskada skasowałaby je razem ze źródłem.
+    d.prepare("UPDATE analiza_biegu SET klient_id = ? WHERE trener_id = ? AND klient_id = ?").run(celId, trenerId, zrodloId);
+
     d.prepare("DELETE FROM klient WHERE trener_id = ? AND id = ?").run(trenerId, zrodloId);
     d.exec("COMMIT");
 

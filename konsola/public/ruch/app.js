@@ -26,6 +26,10 @@ import {
 } from "./sztanga.js";
 import { wykresKatow } from "./wykres.js";
 import { ustawDlaKlienta } from "./dla-klienta.js";
+import { ustawBieg } from "./bieg-ekran.js";
+
+/** Analiza biegu (05.12.2026) — ustawiana na końcu pliku, `bieg-ekran.js`. */
+let biegEkran = null;
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, klasa, tekst) => {
@@ -215,6 +219,8 @@ $("#plik-dolacz").addEventListener("change", async (e) => {
     pokazKlatke(stan.biezaca);
     return;
   }
+  // Dołączony film należy do tej analizy — zapis biegu u klienta wyśle właśnie jego.
+  ostatniPlik = plik;
   komunikat("");
   pokazKlatke(stan.biezaca);
 });
@@ -534,6 +540,7 @@ function przygotujWyniki({ zachowajKlatke = false } = {}) {
   $("#tryb-sledzenia-analizy").value = s.sztanga?.tryb ?? $("#tryb-sledzenia").value;
   wpiszBadanie();
   przeliczWyniki();
+  biegEkran?.przelicz();
   dopasujPlotno();
   pokazKlatke(Math.min(stan.biezaca, s.klatki.length - 1));
 }
@@ -616,6 +623,8 @@ function rysuj() {
     lupa: stan.lupa && stan.maWideo
       ? { zrodlo: wideo, szerokosc: wideo.videoWidth, wysokosc: wideo.videoHeight, ...stan.lupa } : null,
   });
+  // Bieg: linia pionu z bioder i pięta w pierwszym kontakcie (05.12.2026).
+  biegEkran?.rysujNaklad(ctx);
 }
 
 function dopasujPlotno() {
@@ -2026,6 +2035,8 @@ const nagrywanie = {
 const TYLNA = /back|rear|environment|tyl|tył|główn|world/i;
 const PRZEDNIA = /front|user|przed|selfie|facetime|face time/i;
 const ROZDZIELCZOSC = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+// Bieg (05.12.2026): moment kontaktu stopy trwa kilka klatek — prosimy o tyle, ile kamera da (do 120 kl./s).
+if (new URLSearchParams(location.search).get("tryb") === "bieg") ROZDZIELCZOSC.frameRate = { ideal: 120 };
 
 async function listaKamer() {
   try {
@@ -2173,6 +2184,17 @@ const dlaKlienta = ustawDlaKlienta({
   nazwa: (rodzaj, rozszerzenie) => nazwaPliku(rodzaj, rozszerzenie),
 });
 
+/* Analiza biegu (05.12.2026) — `bieg-ekran.js`. */
+biegEkran = ustawBieg({
+  sesja: () => stan.sesja,
+  biezaca: () => stan.biezaca,
+  pokazKlatke: (i) => { zatrzymaj(); pokazKlatke(i); },
+  plikFilmu: () => ostatniPlik,
+  otworzPlik,
+  rysuj,
+  profil,
+});
+
 /* Dla przeglądu ruchu (Playwright): stan ekranu bez sięgania do środka modułu. */
 window.__analizaRuchu = {
   sesja: () => stan.sesja,
@@ -2201,5 +2223,6 @@ window.__analizaRuchu = {
     } : { zaznaczanie: stan.zaznaczanie ? { x: stan.zaznaczanie.x, y: stan.zaznaczanie.y, blad: stan.zaznaczanie.blad } : null },
     wersja: stan.wersja,
     nagranieKlienta: dlaKlienta.nagranieKlienta,
+    bieg: biegEkran?.wynik() ?? null,
   }),
 };
