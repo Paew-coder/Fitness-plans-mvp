@@ -1,0 +1,249 @@
+/**
+ * Rysownik na klatce (29.11.2026) — wspólny dla konsoli i analizy ruchu.
+ *
+ * Trener: „chcę im wysyłać screeny, gdzie zaznaczę sobie, co robili źle
+ * czerwonymi liniami, a co dobrze zielonymi liniami”. Klatka z nagrania (albo
+ * z analizy, razem z kątami) → linie, strzałki, okręgi i odręczne kreski
+ * w dwóch kolorach → „Wyślij klientowi” (odpowiedź na nagranie) albo „Pobierz”.
+ *
+ * Bez zależności. `otworzRysownik(zrodlo, opcje)` — `zrodlo` to płótno albo
+ * film (bieżąca klatka); obraz kopiuje się od razu, więc film może grać dalej.
+ */
+
+export const KOLORY_RYSOWNIKA = {
+  zle: { kolor: "#E53935", opis: "źle" },
+  dobrze: { kolor: "#2EAD4B", opis: "dobrze" },
+};
+export const NARZEDZIA_RYSOWNIKA = [
+  ["linia", "／ linia"],
+  ["strzalka", "➜ strzałka"],
+  ["okrag", "◯ okrąg"],
+  ["reka", "✎ odręcznie"],
+];
+
+/** Kopia bieżącej klatki filmu albo płótna — w rozmiarze źródła (dłuższy bok najwyżej `maks`). */
+export function kopiaKlatki(zrodlo, maks = 1920) {
+  const w0 = zrodlo.videoWidth ?? zrodlo.width;
+  const h0 = zrodlo.videoHeight ?? zrodlo.height;
+  const skala = Math.min(1, maks / Math.max(w0, h0));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w0 * skala));
+  c.height = Math.max(1, Math.round(h0 * skala));
+  c.getContext("2d").drawImage(zrodlo, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** Jeden kształt na płótnie. Współrzędne w pikselach obrazu. */
+export function rysujKsztalt(ctx, k, grubosc) {
+  ctx.save();
+  ctx.strokeStyle = k.kolor;
+  ctx.fillStyle = k.kolor;
+  ctx.lineWidth = grubosc;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // Ciemna obwódka — kreska widoczna i na jasnym, i na ciemnym tle.
+  ctx.shadowColor = "rgba(0,0,0,.55)";
+  ctx.shadowBlur = grubosc * 0.8;
+  const [a, b] = [k.punkty[0], k.punkty.at(-1)];
+  ctx.beginPath();
+  if (k.narzedzie === "okrag") {
+    ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2 || 1, Math.abs(b.y - a.y) / 2 || 1, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (k.narzedzie === "reka") {
+    ctx.moveTo(a.x, a.y);
+    for (const p of k.punkty.slice(1)) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  } else {
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    if (k.narzedzie === "strzalka") {
+      const kat = Math.atan2(b.y - a.y, b.x - a.x);
+      const grot = grubosc * 4;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - grot * Math.cos(kat - 0.45), b.y - grot * Math.sin(kat - 0.45));
+      ctx.lineTo(b.x - grot * Math.cos(kat + 0.45), b.y - grot * Math.sin(kat + 0.45));
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+const el = (tag, klasa, tekst) => {
+  const e = document.createElement(tag);
+  if (klasa) e.className = klasa;
+  if (tekst !== undefined) e.textContent = tekst;
+  return e;
+};
+
+/**
+ * Okno rysownika. `opcje.wyslij(blob)` — przycisk „Wyślij klientowi” (bez
+ * niego tylko „Pobierz”); `opcje.nazwaPliku` — nazwa pobranego pliku.
+ * Zwraca obietnicę, która kończy się po zamknięciu okna.
+ */
+export function otworzRysownik(zrodlo, { tytul = "Zaznacz na klatce", wyslij = null, nazwaPliku = "klatka.jpg" } = {}) {
+  const obraz = kopiaKlatki(zrodlo);
+  const plotno = el("canvas", "rysownik-plotno");
+  plotno.width = obraz.width;
+  plotno.height = obraz.height;
+  const ctx = plotno.getContext("2d");
+  const grubosc = Math.max(4, Math.round(Math.max(obraz.width, obraz.height) / 130));
+  const ksztalty = [];
+  let rysowany = null;
+  let kolor = "zle";
+  let narzedzie = "linia";
+
+  const odswiez = () => {
+    ctx.drawImage(obraz, 0, 0);
+    for (const k of ksztalty) rysujKsztalt(ctx, k, grubosc);
+    if (rysowany) rysujKsztalt(ctx, rysowany, grubosc);
+    cofnij.disabled = !ksztalty.length;
+    wyczysc.disabled = !ksztalty.length;
+  };
+  const punkt = (e) => {
+    const r = plotno.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (plotno.width / r.width), y: (e.clientY - r.top) * (plotno.height / r.height) };
+  };
+  plotno.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    plotno.setPointerCapture?.(e.pointerId);
+    rysowany = { narzedzie, kolor: KOLORY_RYSOWNIKA[kolor].kolor, punkty: [punkt(e)] };
+  });
+  plotno.addEventListener("pointermove", (e) => {
+    if (!rysowany) return;
+    const p = punkt(e);
+    if (rysowany.narzedzie === "reka") rysowany.punkty.push(p);
+    else rysowany.punkty[1] = p;
+    odswiez();
+  });
+  const koniec = () => {
+    if (!rysowany) return;
+    const [a, b] = [rysowany.punkty[0], rysowany.punkty.at(-1)];
+    // Samo dotknięcie bez ruchu nic nie rysuje.
+    if (rysowany.punkty.length > 1 && Math.hypot(b.x - a.x, b.y - a.y) > grubosc) ksztalty.push(rysowany);
+    rysowany = null;
+    odswiez();
+  };
+  plotno.addEventListener("pointerup", koniec);
+  plotno.addEventListener("pointercancel", koniec);
+
+  const tlo = el("div", "rysownik-tlo");
+  const okno = el("div", "rysownik");
+  okno.setAttribute("role", "dialog");
+  okno.setAttribute("aria-label", tytul);
+  const naglowek = el("div", "rysownik-naglowek");
+  naglowek.append(el("strong", "", tytul));
+  const zamknij = el("button", "link", "zamknij ✕");
+  zamknij.type = "button";
+  naglowek.append(zamknij);
+
+  const pasek = el("div", "rysownik-pasek");
+  const grupaKolorow = el("div", "rysownik-grupa");
+  const przyciskiKolorow = Object.entries(KOLORY_RYSOWNIKA).map(([id, k]) => {
+    const b = el("button", `rysownik-kolor kolor-${id}`, k.opis);
+    b.type = "button";
+    b.style.setProperty("--kolor", k.kolor);
+    b.onclick = () => { kolor = id; zaznacz(); };
+    b.dataset.id = id;
+    return b;
+  });
+  grupaKolorow.append(...przyciskiKolorow);
+  const grupaNarzedzi = el("div", "rysownik-grupa");
+  const przyciskiNarzedzi = NARZEDZIA_RYSOWNIKA.map(([id, opis]) => {
+    const b = el("button", "rysownik-narzedzie", opis);
+    b.type = "button";
+    b.onclick = () => { narzedzie = id; zaznacz(); };
+    b.dataset.id = id;
+    return b;
+  });
+  grupaNarzedzi.append(...przyciskiNarzedzi);
+  const cofnij = el("button", "", "↶ cofnij");
+  cofnij.type = "button";
+  cofnij.onclick = () => { ksztalty.pop(); odswiez(); };
+  const wyczysc = el("button", "link", "wyczyść");
+  wyczysc.type = "button";
+  wyczysc.onclick = () => { ksztalty.length = 0; odswiez(); };
+  const grupaEdycji = el("div", "rysownik-grupa");
+  grupaEdycji.append(cofnij, wyczysc);
+  pasek.append(grupaKolorow, grupaNarzedzi, grupaEdycji);
+  const zaznacz = () => {
+    for (const b of przyciskiKolorow) b.classList.toggle("wybrany", b.dataset.id === kolor);
+    for (const b of przyciskiNarzedzi) b.classList.toggle("wybrany", b.dataset.id === narzedzie);
+  };
+
+  const scena = el("div", "rysownik-scena");
+  scena.append(plotno);
+  const akcje = el("div", "rysownik-akcje");
+  const stan = el("span", "zapis", "");
+  const doBloba = () => new Promise((ok) => plotno.toBlob(ok, "image/jpeg", 0.92));
+  const pobierz = el("button", "", "⬇ Pobierz");
+  pobierz.type = "button";
+  pobierz.onclick = async () => {
+    const blob = await doBloba();
+    const url = URL.createObjectURL(blob);
+    const a = el("a");
+    a.href = url;
+    a.download = nazwaPliku;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  akcje.append(el("span", "wskazowka", "Przeciągnij po obrazie, żeby narysować."), stan, pobierz);
+  if (wyslij) {
+    const wyslijPrzycisk = el("button", "glowny", "Wyślij klientowi");
+    wyslijPrzycisk.type = "button";
+    wyslijPrzycisk.onclick = async () => {
+      wyslijPrzycisk.disabled = true;
+      stan.textContent = "wysyłam…";
+      try {
+        await wyslij(await doBloba());
+        zamknijOkno();
+      } catch (err) {
+        stan.textContent = "";
+        alert(err.message);
+        wyslijPrzycisk.disabled = false;
+      }
+    };
+    akcje.append(wyslijPrzycisk);
+  }
+  okno.append(naglowek, pasek, scena, akcje);
+  tlo.append(okno);
+  document.body.append(tlo);
+  zaznacz();
+  odswiez();
+
+  let gotowe;
+  const koniecOkna = new Promise((ok) => { gotowe = ok; });
+  const naKlawisz = (e) => {
+    // Strzałki i spacja nie przewijają filmu pod oknem.
+    if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) e.stopPropagation();
+    if (e.key === "Escape") zamknijOkno();
+    else if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); cofnij.click(); }
+  };
+  function zamknijOkno() {
+    document.removeEventListener("keydown", naKlawisz, true);
+    tlo.remove();
+    gotowe();
+  }
+  document.addEventListener("keydown", naKlawisz, true);
+  zamknij.onclick = zamknijOkno;
+  tlo.addEventListener("click", (e) => { if (e.target === tlo) zamknijOkno(); });
+  return koniecOkna;
+}
+
+/**
+ * Odpowiedź trenera na nagranie klienta — zdjęcie albo film (29.11.2026).
+ * Zwraca nagranie z listą odpowiedzi; błąd serwera — po polsku.
+ */
+export async function wyslijOdpowiedz(nagranieId, blob) {
+  const typ = (blob.type || "").split(";")[0] || "application/octet-stream";
+  const odp = await fetch(`/api/nagrania/${encodeURIComponent(nagranieId)}/odpowiedz`, {
+    method: "POST", headers: { "content-type": typ }, body: blob,
+  });
+  const dane = await odp.json().catch(() => ({}));
+  if (!odp.ok) throw new Error(dane.blad ?? "Nie udało się wysłać.");
+  return dane;
+}
