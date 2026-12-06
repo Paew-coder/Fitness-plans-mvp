@@ -77,6 +77,13 @@ describe("analiza biegu", () => {
     assert.equal(a.kroki.length, w.kroki.length);
   });
 
+  test("biegacz w lewo, a model pomylił twarz — kierunek z bieżni, wyniki te same", () => {
+    const a = analizaBiegu(sztucznyBieg({ wLewo: true, twarzOdwrotnie: true }), { wzrostCm: WZROST });
+    assert.equal(a.kierunek, -1);
+    blisko(a.strony.L.pietaPrzedBiodrami, w.strony.L.pietaPrzedBiodrami!, 0.2, "pięta przed biodrami");
+    blisko(a.strony.P.katGoleni, w.strony.P.katGoleni!, 0.2, "kąt goleni");
+  });
+
   test("bez wzrostu — w % długości nogi; mało klatek na sekundę — uwaga", () => {
     const a = analizaBiegu(sztucznyBieg({ fps: 30 }));
     assert.equal(a.jednostka, "% nogi");

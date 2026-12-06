@@ -594,6 +594,8 @@ async function pokazKlatke(i, { przewinFilm = true } = {}) {
     const moje = ++licznikPrzewijania;
     await przewin(wideo, chwilaKlatki(s, stan.biezaca) / 1000);
     if (moje !== licznikPrzewijania) return;
+    // Po przewinięciu — klatka filmu pod szkieletem już ta właściwa.
+    rysuj();
   }
 }
 
@@ -608,6 +610,13 @@ function rysuj() {
   })) : [];
   rysujKlatke(ctx, {
     dpr,
+    /*
+     * Klatka filmu rysowana pod szkieletem (06.12.2026). Trener: film z iPhone'a
+     * (.mov, HEVC) w Edge — analiza widziała sylwetkę we wszystkich klatkach,
+     * a na ekranie był czarny prostokąt: odtwarzacz nie pokazywał obrazu, który
+     * przeglądarka umie odczytać. Rysujemy go sami — tak, jak bierze go analiza.
+     */
+    tlo: stan.maWideo && wideo.readyState >= 2 ? wideo : null,
     klatka: k,
     wszystkie: stan.wszystkie,
     ukryte: stan.ukryte,

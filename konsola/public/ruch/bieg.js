@@ -200,8 +200,9 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
   const pt = (i, strona, rdzen) => punkty[i]?.[idx(strona, rdzen)] ?? null;
   const widoczny = (q) => q && q.v >= 0.3;
 
-  // Kierunek biegu: nos przed uszami → +1 w prawo, −1 w lewo.
-  const kierunek = Math.sign(mediana(punkty.map((p) => {
+  // Kierunek biegu z nosa przed uszami (+1 w prawo, −1 w lewo) — wstępnie;
+  // pewniej z bieżni niżej (stopa w podporze jedzie do tyłu).
+  let kierunek = Math.sign(mediana(punkty.map((p) => {
     if (!p) return null;
     const uszy = (p[INDEKS.left_ear].x + p[INDEKS.right_ear].x) / 2;
     return p[INDEKS.nose].x - uszy;
@@ -247,6 +248,18 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
     const podloze = percentyl(wys, 0.97);
     const prog = podloze === null || !nogaPx ? null : podloze - 0.045 * nogaPx;
     strony[s] = { wys, podloze, odcinki: prog === null ? [] : kontaktyStopy(wys, prog) };
+  }
+
+  // Kierunek z bieżni (06.12.2026): w podporze stopa stoi na pasie, który
+  // jedzie do tyłu — więc przesuwa się przeciwnie do kierunku biegu. Pewniejsze
+  // niż nos i uszy (z boku i przy słabym świetle model myli twarz).
+  const przesuniecia = ["L", "P"].flatMap((s) => strony[s].odcinki.filter((o) => !o.otwarty && o.do - o.od >= 2).map((o) => {
+    const [a, b] = [pt(o.od, s, "ankle"), pt(o.do, s, "ankle")];
+    return a && b ? b.x - a.x : null;
+  })).filter((x) => x !== null);
+  if (przesuniecia.length >= 3) {
+    const zBiezni = -Math.sign(mediana(przesuniecia));
+    if (zBiezni) kierunek = zBiezni;
   }
 
   // Kroki: każdy pełny kontakt (bez urwanego na początku i końcu nagrania).

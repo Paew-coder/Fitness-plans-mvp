@@ -17,13 +17,17 @@ export type OpcjeBiegu = {
   zamienione?: number[];
   /** Dodatkowe opadanie bioder przy kontakcie prawej nogi (px) — asymetria. */
   wiecejPrawaPx?: number;
+  /** Biegacz zwrócony w lewo (obraz odbity). */
+  wLewo?: boolean;
+  /** Model pomylił twarz: nos za uszami (kierunek z twarzy wyszedłby odwrotny). */
+  twarzOdwrotnie?: boolean;
 };
 
 export const W = 1280, H = 720, PODLOZE = 600, BIODRA_X = 640, BIODRA_Y = 302, UDO = 150, PODUDZIE = 150;
 
 export function sztucznyBieg(o: OpcjeBiegu = {}) {
   const { fps = 120, sekundy = 4, kadencja = 170, podporaUlamek = 0.36, kostkaPrzedPx = 70,
-    amplitudaBioderPx = 12, zamienione = [], wiecejPrawaPx = 0 } = o;
+    amplitudaBioderPx = 12, zamienione = [], wiecejPrawaPx = 0, wLewo = false, twarzOdwrotnie = false } = o;
   const T = 120 / kadencja; // jeden pełny cykl (dwa kroki), s
   const sesja = nowaSesja({ cwiczenie: "bieg", wideo: { nazwa: "sztuczny-bieg.mp4", szerokosc: W, wysokosc: H, czasTrwania: sekundy * 1000 },
     analiza: { biblioteka: "sztuczna", model: "brak" } });
@@ -67,7 +71,7 @@ export function sztucznyBieg(o: OpcjeBiegu = {}) {
       for (const r of ["pinky", "index", "thumb"]) punkty[`${s}_${r}`] = [punkty[`${s}_wrist`][0] + 8, punkty[`${s}_wrist`][1] + 10];
     }
     const glowa: [number, number] = [BIODRA_X + 40, yBioder - 340];
-    punkty.nose = [glowa[0] + 22, glowa[1]];
+    punkty.nose = [glowa[0] + (twarzOdwrotnie ? -40 : 22), glowa[1]];
     for (const id of ["left_ear", "right_ear"]) punkty[id] = [glowa[0] - 10, glowa[1] - 4];
     for (const id of ["left_eye_inner", "left_eye", "left_eye_outer", "right_eye_inner", "right_eye", "right_eye_outer"]) {
       punkty[id] = [glowa[0] + 14, glowa[1] - 8];
@@ -83,7 +87,7 @@ export function sztucznyBieg(o: OpcjeBiegu = {}) {
       i, t: Math.round(t * 10000) / 10,
       p: LANDMARKI.map((l: { id: string }) => {
         const [x, y] = punkty[l.id]!;
-        return [x / W, y / H, 0, 0.95, 0.95];
+        return [(wLewo ? W - x : x) / W, y / H, 0, 0.95, 0.95];
       }),
       w: null,
     });
