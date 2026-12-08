@@ -660,7 +660,8 @@ export type Powod =
   | { rodzaj: "bez linku" }
   | { rodzaj: "nie zaczal"; dni: number }
   | { rodzaj: "zakonczyl klient"; ukonczonych: number; zaplanowanych: number; dni: number }
-  | { rodzaj: "nagrania"; ile: number };
+  | { rodzaj: "nagrania"; ile: number }
+  | { rodzaj: "notatki"; ile: number };
 
 /**
  * Kto dziś wymaga uwagi trenera.
@@ -741,6 +742,9 @@ function wymagajaUwagi(trenerId: number) {
     // Nagrania klienta bez Twojego komentarza ani oceny (29.11.2026).
     const bezKomentarza = odKlienta.nagraniaPlanu(trenerId, zapisany.id).filter((n) => !n.komentarz && !n.ocena && !n.odpowiedzi.length).length;
     if (bezKomentarza > 0) powody.push({ rodzaj: "nagrania", ile: bezKomentarza });
+    // Nowe notatki klienta od ostatniego przejrzenia (08.12.2026).
+    const notatek = odKlienta.noweNotatki(trenerId, zapisany.id, odKlienta.przejrzaneOdKlienta(trenerId, klient.id));
+    if (notatek > 0) powody.push({ rodzaj: "notatki", ile: notatek });
 
     if (powody.length > 0) {
       wynik.push({
@@ -753,7 +757,7 @@ function wymagajaUwagi(trenerId: number) {
   // Najpierw ci, którzy skończyli — bo nie mają już czego robić. Potem ci,
   // którzy zniknęli. Reszta poczeka.
   const waga = (p: Powod) =>
-    p.rodzaj === "zrobiony" || p.rodzaj === "zakonczyl klient" ? 0 : p.rodzaj === "nagrania" ? 0.5 : p.rodzaj === "stanal" ? 1
+    p.rodzaj === "zrobiony" || p.rodzaj === "zakonczyl klient" ? 0 : p.rodzaj === "nagrania" || p.rodzaj === "notatki" ? 0.5 : p.rodzaj === "stanal" ? 1
       : p.rodzaj === "nie zaczal" ? 2 : p.rodzaj === "bez linku" ? 3
         : p.rodzaj === "po cyklu" ? 4 : 5;
   return wynik.sort((a, b) => Math.min(...a.powody.map(waga)) - Math.min(...b.powody.map(waga)));
@@ -961,8 +965,10 @@ function kartotekaKlienta(trenerId: number, klientId: string) {
     // Analizy biegu przy kliencie, od najnowszych (05.12.2026).
     analizyBiegu: analizyBiegu.analizyKlienta(trenerId, klientId)
       .map((a) => ({ ...a, ...(konwersja.przygotowywane(a.id) ? { przygotowywane: true } : {}) })),
-    // Czy klient ma włączone powiadomienia na telefonie (29.11.2026).
-    klient: { ...klient, powiadomienia: powiadomienia.maPowiadomienia(trenerId, klientId) },
+    // Czy klient ma włączone powiadomienia na telefonie (29.11.2026); kiedy
+    // trener ostatnio przejrzał jego notatki i nagrania (08.12.2026).
+    klient: { ...klient, powiadomienia: powiadomienia.maPowiadomienia(trenerId, klientId),
+      przejrzaneOdKlienta: odKlienta.przejrzaneOdKlienta(trenerId, klientId) },
     historia,
     podsumowanie: podsumujHistorie(historia),
     teraz: biezacy ? {
@@ -1904,6 +1910,12 @@ const serwer = createServer(async (req, res) => {
 
       // Włącznik nagrań od klienta (29.11.2026). Wyłączenie chowa przycisk
       // w telefonie; nagrania, które już są, zostają w konsoli.
+      // Trener przejrzał notatki i nagrania klienta (08.12.2026) — znika z „Wymaga uwagi”.
+      if (akcja === "/przejrzane" && req.method === "POST") {
+        if (!magazyn.wczytajKlienta(trenerId, klientId!)) return blad(res, "Nie ma takiego klienta", 404);
+        odKlienta.oznaczPrzejrzane(trenerId, klientId!);
+        return json(res, { przejrzane: true });
+      }
       if (akcja === "/nagrania" && req.method === "PUT") {
         const { wlaczone } = await cialo(req);
         if (typeof wlaczone !== "boolean") return blad(res, "Podaj „wlaczone”: prawda albo fałsz.");

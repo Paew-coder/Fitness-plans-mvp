@@ -273,6 +273,8 @@ function rysujUwage(pozycje) {
     "zrobiony": `przerobił cały cykl (${p.ukonczonych} treningów) — czas na nowy`,
     // Nagrania klienta bez komentarza (29.11.2026).
     "nagrania": `${p.ile} ${odmiana(p.ile, ["nagranie czeka", "nagrania czekają", "nagrań czeka"])} na Twój komentarz`,
+    // Nowe notatki klienta od ostatniego przejrzenia (08.12.2026).
+    "notatki": `${p.ile} ${odmiana(p.ile, ["nowa notatka", "nowe notatki", "nowych notatek"])} od klienta`,
     // Klient sam zakończył cykl w aplikacji (23.11.2026).
     "zakonczyl klient": `sam zakończył cykl ${p.dni === 0 ? "dziś" : p.dni === 1 ? "wczoraj" : `${p.dni} dni temu`} `
       + `(${p.ukonczonych} z ${p.zaplanowanych} treningów) — czas na nowy plan`,
@@ -290,7 +292,13 @@ function rysujUwage(pozycje) {
     wiersz.append(el("div", "nazwa", w.nazwaPlanu ?? `${w.klient} ${w.wersja}.0`));
     wiersz.append(el("span", "meta powody", w.powody.map(opisPowodu).join(" · ")));
     const otworz = el("button", "", "Otwórz");
-    otworz.onclick = () => otworzKlienta(w.klientId);
+    // Przy notatkach i nagraniach — od razu Analiza z rozwiniętym panelem (08.12.2026).
+    const odKlienta = w.powody.some((p) => p.rodzaj === "notatki" || p.rodzaj === "nagrania");
+    otworz.onclick = async () => {
+      if (odKlienta) zakladkaProfilu = "analiza";
+      await otworzKlienta(w.klientId);
+      if (odKlienta) rozwinOdKlienta();
+    };
     wiersz.append(otworz);
     lista.append(wiersz);
   }
@@ -4392,9 +4400,11 @@ function rysujOdKlienta(od) {
   }
   if (notatki.length) {
     kontener.append(el("p", "etykieta-sekcji", `Notatki (${notatki.length})`));
+    const przejrzane = kartoteka?.klient?.przejrzaneOdKlienta ?? "";
     for (const n of notatki) {
       const w = el("div", "wiersz-notatki-klienta");
-      w.append(el("span", "nazwa-1rm", n.nazwa), el("span", "zrodlo-1rm", `${gdzie(n)} · ${dataKrotko(n.data)}`),
+      const nowa = n.data > przejrzane;
+      w.append(el("span", "nazwa-1rm", `${nowa ? "🆕 " : ""}${n.nazwa}`), el("span", "zrodlo-1rm", `${gdzie(n)} · ${dataKrotko(n.data)}${nowa ? " · nowa" : ""}`),
         el("p", "tresc-notatki", n.tekst));
       kontener.append(w);
     }
@@ -4402,6 +4412,25 @@ function rysujOdKlienta(od) {
 }
 
 const maOdpowiedz = (n) => !!(n.komentarz || n.ocena || n.odpowiedzi?.length);
+
+/**
+ * Notatki i nagrania przejrzane (08.12.2026) — przy rozwinięciu panelu.
+ * Wtedy „N nowych notatek od klienta” znika z „Wymaga uwagi”.
+ */
+function rozwinOdKlienta() {
+  const sekcja = $("#panel-od-klienta");
+  sekcja.classList.remove("zwiniety");
+  sekcja.querySelector(":scope > h2")?.setAttribute("aria-expanded", "true");
+  oznaczPrzejrzaneOdKlienta();
+  sekcja.scrollIntoView({ block: "start" });
+}
+async function oznaczPrzejrzaneOdKlienta() {
+  if (!kartoteka?.klient?.id) return;
+  try { await api(`/api/klienci/${kartoteka.klient.id}/przejrzane`, { method: "POST" }); } catch { /* następnym razem */ }
+}
+$("#panel-od-klienta > h2").addEventListener("click", () => {
+  if (!$("#panel-od-klienta").classList.contains("zwiniety")) oznaczPrzejrzaneOdKlienta();
+});
 
 function kartaNagraniaTrenera(n, gdzie) {
   const k = el("div", `nagranie-trenera ${maOdpowiedz(n) ? "" : "bez-komentarza"}`);

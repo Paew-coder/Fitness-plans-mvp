@@ -600,6 +600,17 @@ function doWersji20(d: DatabaseSync): void {
   d.exec(`CREATE TABLE IF NOT EXISTS analiza_biegu ( trener_id INTEGER NOT NULL, id TEXT NOT NULL, klient_id TEXT NOT NULL, plik TEXT NOT NULL, typ TEXT NOT NULL, rozmiar INTEGER NOT NULL, data TEXT NOT NULL, wyniki_json TEXT, notatka TEXT, sprawdzone INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (trener_id, id), FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE );`);
 }
 
+/**
+ * Wersja 21 — nowe notatki klienta w „Wymaga uwagi” (08.12.2026). Trener:
+ * „informuj mnie też o tym, czy klient dodał sobie jakąś notatkę / nagranie”.
+ * Dotychczasowe notatki uznajemy za przejrzane — lista nie zaleje trenera
+ * wszystkim, co klienci napisali do dziś.
+ */
+function doWersji21(d: DatabaseSync): void {
+  if (!maKolumne(d, "klient", "przejrzane_od_klienta")) d.exec("ALTER TABLE klient ADD COLUMN przejrzane_od_klienta TEXT");
+  d.prepare("UPDATE klient SET przejrzane_od_klienta = ? WHERE przejrzane_od_klienta IS NULL").run(new Date().toISOString());
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -620,4 +631,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 18, opis: "powiadomienia na telefon klienta", wykonaj: doWersji18 },
   { doWersji: 19, opis: "nagrania przerabiane na format dla każdej przeglądarki", wykonaj: doWersji19 },
   { doWersji: 20, opis: "analiza biegu przy kliencie", wykonaj: doWersji20 },
+  { doWersji: 21, opis: "nowe notatki klienta w „Wymaga uwagi”", wykonaj: doWersji21 },
 ];

@@ -1724,6 +1724,10 @@ Trener: „narzędzie do przeprowadzania analizy biegu, które dobrze sprawdzi s
 * **Serwer:** baza v20 — `analiza_biegu`; trasy `POST /api/analizy-biegu?klientId=|nowyKlient=`, `GET`/`PUT`/`DELETE /api/analizy-biegu/:id`, `GET …/film`. Limit filmu `ANALIZA_BIEGU_MB` (400). Usuwanie: z klientem, przy scaleniu idą do klienta docelowego, poza tym po `ANALIZY_PO_DNIACH` (365) bez aktywności i bez wysłanego planu. Polityka prywatności: „Nagrania wykonane przez trenera”.
 * Testy: `analiza-biegu.test.ts` (10, sztuczny biegacz `narzedzia/sztuczny-bieg.ts`), `analizy-biegu.test.ts` (4), migracja; przegląd analizy ruchu (+10).
 
+**166. „Wymaga uwagi”: nowe notatki klienta — 08.12.2026.**
+
+Trener: „w sekcji »wymaga uwagi« informuj mnie też o tym, czy klient dodał sobie jakąś notatkę / nagranie”. Nagrania wołały już („N nagrań czeka na Twój komentarz”, dopóki nie ma komentarza, oceny albo odpowiedzi). Doszło „N nowych notatek od klienta” — notatki wpisane albo zmienione po ostatnim przejrzeniu. „Otwórz” przy takim powodzie prowadzi od razu do Analizy z rozwiniętym panelem „Notatki i nagrania klienta” (nowe z 🆕); rozwinięcie panelu oznacza je jako przejrzane i powód znika. Baza v21: `klient.przejrzane_od_klienta` (dotychczasowe notatki — przejrzane, żeby lista nie zalała trenera). Test: `od-klienta.test.ts` (+1).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

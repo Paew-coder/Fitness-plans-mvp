@@ -361,3 +361,26 @@ export function usunNagraniaKlienta(trenerId: number, klientId: string): void {
   `).all(trenerId, klientId) as { id: string }[];
   for (const { id } of ids) usunNagranie(trenerId, id);
 }
+
+/**
+ * Nowe od klienta w „Wymaga uwagi” (08.12.2026). Trener: „informuj mnie też
+ * o tym, czy klient dodał sobie jakąś notatkę / nagranie”. Notatka jest „nowa”,
+ * gdy klient ją wpisał albo zmienił po ostatnim przejrzeniu (trener otworzył
+ * panel „Notatki i nagrania klienta”). Nagrania wołają osobno, dopóki nie mają
+ * komentarza.
+ */
+export function przejrzaneOdKlienta(trenerId: number, klientId: string): string | null {
+  const w = baza().prepare("SELECT przejrzane_od_klienta AS p FROM klient WHERE trener_id = ? AND id = ?").get(trenerId, klientId) as
+    { p: string | null } | undefined;
+  return w?.p ?? null;
+}
+
+export function oznaczPrzejrzane(trenerId: number, klientId: string, kiedy = new Date()): void {
+  baza().prepare("UPDATE klient SET przejrzane_od_klienta = ? WHERE trener_id = ? AND id = ?").run(kiedy.toISOString(), trenerId, klientId);
+}
+
+export function noweNotatki(trenerId: number, planId: string, od: string | null): number {
+  const { ile } = baza().prepare("SELECT COUNT(*) AS ile FROM notatka_klienta WHERE trener_id = ? AND plan_id = ? AND data > ?")
+    .get(trenerId, planId, od ?? "") as { ile: number };
+  return ile;
+}

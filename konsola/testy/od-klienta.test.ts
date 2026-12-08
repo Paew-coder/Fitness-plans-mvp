@@ -96,6 +96,20 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
     assert.equal((await zapytaj(`/api/plany/${planId}`)).tresc.realizacja.rozpoczetych, 0);
   });
 
+  test("„Wymaga uwagi”: nowa notatka klienta woła, po przejrzeniu znika, zmieniona woła znowu", async () => {
+    const powod = async () => (await zapytaj("/api/uwaga")).tresc.find((u: any) => u.id === planId)?.powody
+      .find((p: any) => p.rodzaj === "notatki");
+    assert.deepEqual(await powod(), { rodzaj: "notatki", ile: 1 });
+    const k = (await zapytaj(`/api/klienci/${klientId}`)).tresc.klient;
+    assert.ok(k.przejrzaneOdKlienta === null || k.przejrzaneOdKlienta < new Date().toISOString());
+    assert.equal((await zapytaj(`/api/klienci/${klientId}/przejrzane`, "POST")).kod, 200);
+    assert.equal(await powod(), undefined, "przejrzane — nie woła");
+    await new Promise((g) => setTimeout(g, 5));
+    await zapytaj(`/api/klient/${token}/notatka`, "POST", { planId, positionId, tydzien: 1, tekst: "Siedzisko na 5." });
+    assert.deepEqual(await powod(), { rodzaj: "notatki", ile: 1 }, "zmieniona po przejrzeniu — znowu nowa");
+    assert.equal((await zapytaj("/api/klienci/nie-ma/przejrzane", "POST")).kod, 404);
+  });
+
   test("nagrania wyłączone (domyślnie): telefon nie dostaje opcji, wysłanie — odmowa", async () => {
     assert.equal((await zapytaj(`/api/klient/${token}`)).tresc.nagrania, null);
     assert.equal((await wyslijWideo(new Uint8Array([1, 2, 3]))).kod, 403);

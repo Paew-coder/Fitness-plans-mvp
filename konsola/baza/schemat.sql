@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS klient (
   -- działa przez kolejne cykle i sam pokazuje aktualny plan. Wcześniej token
   -- siedział przy planie, więc co sześć tygodni trzeba było wysyłać nowy.
   token     TEXT    UNIQUE,
+  -- Kiedy trener ostatnio przejrzał notatki i nagrania klienta (od wersji 21) —
+  -- nowsze notatki wołają w „Wymaga uwagi”.
+  przejrzane_od_klienta TEXT,
   -- Nagrania od klienta (od wersji 16): 1 = może dodawać nagrania przy
   -- ćwiczeniach. Włącznik w profilu klienta; pusto/0 = jak dotąd.
   nagrania  INTEGER NOT NULL DEFAULT 0,
