@@ -336,6 +336,10 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
     (await s.locator("#modal-tytul").innerText()).toLocaleLowerCase("pl").includes("przerobione"),
     await s.locator("#modal-tytul").innerText());
 
+  // Trener czyta pytanie dłużej, niż trwa zapis (12.12.2026: „zaznaczyłem od T5,
+  // a zmieniło się we wszystkich”) — zapis wyboru ćwiczenia wraca z serwera,
+  // zanim padnie odpowiedź. Odpowiedź ma trafić do planu, który jest teraz.
+  await s.waitForTimeout(1500);
   await s.locator("#modal-body").getByRole("button", { name: /^Od T3$/ }).click();
   await zapisano();
   const poPodmianie = (await zBazy());

@@ -1751,6 +1751,10 @@ Trener: „na tym pasku, który zjechał ze mną w dół strony, opcja wysunięc
 
 Trener: „żeby w tym miejscu w konsoli dało się również odczytać notatkę klienta z informacją, w którym tygodniu ją dodał”. Zamiast „📝 1 notatka klienta” — każda notatka osobno: „📝 T3: treść” (z wybranego tygodnia pierwsza, „(ten tydzień)”, potem od najnowszej), „↩ odpisałeś”, gdy jest odpowiedź. Długa — dwie linijki, klik rozwija całą; nie rozpycha kolumny. Nagrania w osobnej linijce z tygodniami („🎥 1 nagranie (T2) · 1 bez komentarza”).
 
+**172. Podmiana ćwiczenia „od T…” zmieniała wszystkie tygodnie — 12.12.2026.**
+
+Trener: „aplikacja zapytała, od jakiego tygodnia ma się zmienić ćwiczenie (klientka zrobiła 4 tygodnie), zaznaczyłem od 5, a zmieniło się we wszystkich”. Przyczyna: wybór ćwiczenia zapisuje plan po 350 ms; gdy pytanie było otwarte dłużej, odpowiedź serwera podmieniała cały plan, a „Od T5” zmieniało już starą kopię pozycji, której nikt nie zapisywał. Poprawki: odpowiedź na pytanie szuka pozycji w aktualnym planie (także po pobraniu 1RM); odpowiedź serwera nie nadpisuje planu, gdy w międzyczasie czeka nowszy zapis (zmiana w trakcie zapisu nie ginie — dotyczy każdej edycji przy wolnym internecie); po „Od T…” od razu „zapisywanie…”. Przegląd konsoli czeka 1,5 s przed odpowiedzią (odtwarza sytuację trenera; bez poprawki — błąd).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

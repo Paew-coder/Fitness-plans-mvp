@@ -1234,16 +1234,33 @@ function zapiszPozniej(opis = null) {
       },
     });
 
+    /*
+     * Zmiana w trakcie zapisu (12.12.2026). Odpowiedź serwera podmieniała cały
+     * plan — także wtedy, gdy trener zdążył w międzyczasie coś zmienić (np.
+     * „Od T5” w pytaniu o podmianę) i ta zmiana czeka już na kolejny zapis.
+     * Wtedy zostaje plan z ekranu; z odpowiedzi bierzemy tylko znacznik wersji,
+     * a resztę przyniesie następny zapis.
+     */
+    const przyjmij = (odp) => {
+      if (numer !== historia.numerZapisu && odp.zapisany.id === obraz.zapisany.id) {
+        obraz.zapisany.zmieniony = odp.zapisany.zmieniony;
+        return false;
+      }
+      obraz = odp;
+      return true;
+    };
     try {
+      let przyjeta;
       try {
-        obraz = await wyslij();
+        przyjeta = przyjmij(await wyslij());
       } catch (err) {
         if (!err.aktualny) throw err;
         // Ktoś nas ubiegł — godzimy obie wersje i próbujemy raz jeszcze.
         obraz.zapisany.plan = przejmijOdKlienta(obraz.zapisany.plan, err.aktualny.zapisany.plan);
         obraz.zapisany.zmieniony = err.aktualny.zapisany.zmieniony;
-        obraz = await wyslij();
+        przyjeta = przyjmij(await wyslij());
       }
+      if (!przyjeta) return;   // następny zapis już czeka — on narysuje wynik
       historia.obraz = obraz;
       // Krok skończony, gdy po nim nic więcej nie czeka na zapis.
       if (numer === historia.numerZapisu) Object.assign(historia, { stan: migawka(), wSerii: false });
@@ -3751,7 +3768,19 @@ function zapytajOPodmiane(slot, poprzednieCwiczenie) {
    * „ustaw ręcznie", i oba przestałyby się zgadzać. Zamiast tego przepisujemy
    * tu serię maksymalną nowego ćwiczenia na ten ręczny 1RM, jeśli w planie jest.
    */
+  /*
+   * Pozycja z planu, który jest TERAZ (12.12.2026). Trener: „zaznaczyłem, że od
+   * T5, a ćwiczenie zmieniło się we wszystkich tygodniach”. Wybór ćwiczenia
+   * zapisuje plan po chwili; gdy trener czytał to pytanie dłużej, zapis zdążył
+   * wrócić z serwera i podmienić cały plan — a „Od T5” zmieniało już starą,
+   * nigdzie niezapisywaną kopię pozycji. Szukamy jej więc na nowo po numerze.
+   */
+  const pozycja = () => obraz.zapisany.plan.sloty.find((x) => x.positionId === slot.positionId) ?? slot;
+
   const odTegoTygodnia = async () => {
+    // Od razu „zapisywanie…” — zanim przyjdzie 1RM, nie wisi stare „zapisano”.
+    $("#zapis").textContent = "zapisywanie…";
+    let slot = pozycja();
     slot.cwiczenieId = poprzednieCwiczenie;
     // 1RM liczymy wprost z serii maksymalnej nowego ćwiczenia. Szukanie go
     // wśród slotów planu nic nie daje — tego ćwiczenia jeszcze tam nie ma.
@@ -3760,6 +3789,9 @@ function zapytajOPodmiane(slot, poprzednieCwiczenie) {
       ? (await api(`/api/1rm?ciezar=${seria.ciezar}&powt=${seria.powtorzenia}`)).oneRM
       : null;
 
+    // Po zapytaniu o 1RM plan mógł znowu przyjść z serwera — pozycja jeszcze raz.
+    slot = pozycja();
+    slot.cwiczenieId = poprzednieCwiczenie;
     for (const t of tygodnieRobocze(obraz.zapisany.plan).filter((k) => numerRoboczy(k) >= odTygodnia)) {
       slot.tygodnie ??= {};
       slot.tygodnie[t] ??= {};
@@ -3771,6 +3803,7 @@ function zapytajOPodmiane(slot, poprzednieCwiczenie) {
   };
 
   const odPoczatku = () => {
+    const slot = pozycja();
     for (const t of Object.keys(slot.tygodnie ?? {})) delete slot.tygodnie[t].feedback;
     zamknijModal();
     zapiszPozniej();
