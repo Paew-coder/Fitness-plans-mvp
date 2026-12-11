@@ -101,6 +101,12 @@ const plotno = $("#nakladka");
 const ctx = plotno.getContext("2d");
 
 const profil = () => PROFIL[stan.sesja?.cwiczenie ?? $("#cwiczenie").value] ?? PROFIL.przysiad;
+/*
+ * Bieg bez pasa śródstopia (12.12.2026). Trener: „w przypadku środka ciężkości
+ * podczas biegania nie pokazujmy przedziału śródstopia — niech zostanie przy
+ * przysiadzie; w biegu chcę widzieć tylko punkt i jego rzut na podłoże”.
+ */
+const bezPasma = () => profil().id === "bieg";
 const strona = () => (stan.strona === "auto" ? stan.stronaAuto : stan.strona);
 const wymiary = () => ({ szerokosc: stan.sesja.wideo.szerokosc, wysokosc: stan.sesja.wideo.wysokosc });
 
@@ -629,7 +635,7 @@ function rysuj() {
     srodek: stan.pokazSrodek && stan.pokazWyniki.cialo ? opcjeSrodka() : null,
     uklad: stan.pokazSrodek && stan.pokazWyniki.uklad ? opcjeUkladu() : null,
     sztanga: stan.pokazWyniki.sztanga || stan.trybSztangi ? opcjeSztangi() : null,
-    pasmo: stan.pokazSrodek ? opcjePasma() : null,
+    pasmo: stan.pokazSrodek && !bezPasma() ? opcjePasma() : null,
     lupa: stan.lupa && stan.maWideo
       ? { zrodlo: wideo, szerokosc: wideo.videoWidth, wysokosc: wideo.videoHeight, ...stan.lupa } : null,
   });
@@ -1493,7 +1499,7 @@ function rysujWynikiSrodka() {
     pozycja.append(etykieta, info(WYJASNIENIA[id]));
     return pozycja;
   }));
-  if (konczynySrodka() !== "obie") {
+  if (konczynySrodka() !== "obie" && !bezPasma()) {
     const pasmo = el("span", "pozycja-wyniku");
     const [od, doP] = ustawieniaSrodka().pasmo;
     pasmo.append(el("span", "znak-wyniku znak-pasma"), `śródstopie ${liczba(od)}–${liczba(doP)}%`, info(WYJASNIENIA.pasmo));
@@ -1560,7 +1566,7 @@ function rysujWykresSrodka() {
     czasy: stan.sesja.klatki.map((k) => k.t), serie, powtorzenia: stan.powtorzenia, biezaca: stan.biezaca,
     naWybor: (i) => { zatrzymaj(); pokazKlatke(i); },
     jednostka: "%", krokSiatki: 25, zakres: [0, 100], opis: "Środek ciężkości w czasie",
-    pasy: konczynySrodka() === "obie" ? [] : [{ od, do: doP, opis: "śródstopie" }],
+    pasy: konczynySrodka() === "obie" || bezPasma() ? [] : [{ od, do: doP, opis: "śródstopie" }],
     znaczniki: zgubione.length ? [{ indeksy: zgubione, klasa: "wykres-znacznik-sztangi", opis: "klatki „?” — sztanga niepewna" }] : [],
   };
   if (stan.wykresSrodka) stan.wykresSrodka.odswiez(dane);

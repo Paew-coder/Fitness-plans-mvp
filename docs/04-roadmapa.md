@@ -1759,6 +1759,8 @@ Trener: „aplikacja zapytała, od jakiego tygodnia ma się zmienić ćwiczenie 
 
 Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na nagrania klientów — rysowanie kresek, strzałek”. Rysownik był tylko w panelu „Film i zrzut z analizą” niżej („📷 Zrzut klatki”). Teraz „✏️ Rysuj” stoi obok ▶︎ i „⛶ Powiększ”: zatrzymana klatka z kątami → czerwone / zielone linie, strzałki, okręgi, odręcznie → pobierz (albo wyślij klientowi przy jego nagraniu). Na powiększonym odtwarzaczu rysownik otwiera się w nim; Esc zamyka tylko rysownik. Obraz w rysowniku większy (do wysokości okna).
 
+**174. Bieg: środek ciężkości bez pasa śródstopia — 12.12.2026.** W trybie „Bieg (bieżnia)” środek ciężkości to sam punkt z rzutem na podłoże: bez zielonego pasa śródstopia na obrazie, na wykresie i w legendzie, a pola ustawień pasa są ukryte (także po wczytaniu zapisanej analizy biegu). Przysiad i inne ćwiczenia bez zmian.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

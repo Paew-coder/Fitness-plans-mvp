@@ -65,6 +65,8 @@ export function ustawBieg(e) {
     $("#ustawienia-biegu").classList.toggle("ukryty", !bieg);
     $("#jak-nagrac-bieg").classList.toggle("ukryty", !bieg);
     $(".przelacznik-sztangi").classList.toggle("ukryty", bieg);
+    // W biegu bez pasa śródstopia — sam środek ciężkości i jego rzut na podłoże.
+    $("#ustawienia-pasma")?.classList.toggle("ukryty", bieg);
     if (bieg) $("#ze-sztanga").checked = false;
   };
   $("#cwiczenie").addEventListener("change", pokazUstawienia);
@@ -104,6 +106,8 @@ export function ustawBieg(e) {
 
   // ── liczenie i panele ────────────────────────────────────────────
   function przelicz() {
+    // Ćwiczenie mogło przyjść z wczytanej analizy (bez zmiany listy) — pola i pas śródstopia wg niego.
+    pokazUstawienia();
     const s = e.sesja();
     stan.wynik = s && jestBieg() ? analizaBiegu(s, opcje()) : null;
     $("#panel-biegu").classList.toggle("ukryty", !stan.wynik);
