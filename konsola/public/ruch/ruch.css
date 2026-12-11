@@ -86,7 +86,7 @@ label.przycisk.glowny { background: var(--akcent); border-color: var(--akcent); 
   .kolumna-glowna, .kolumna-boczna { display: contents; }
   /* min-width 0 — bez tego szeroka tabela powtórzeń rozpychała stronę w bok (iPad w pionie). */
   .kolumna-glowna > *, .kolumna-boczna > * { order: 3; min-width: 0; max-width: 100%; }
-  .kolumna-glowna > .scena, .kolumna-glowna > .sterowanie, .kolumna-glowna > .przelaczniki { order: 1; }
+  .kolumna-glowna > .scena, .kolumna-glowna > .sterowanie, .kolumna-glowna > .odtwarzacz, .kolumna-glowna > .przelaczniki { order: 1; }
   #panel-srodka { order: 2; }
 }
 
@@ -341,3 +341,12 @@ table.tabela.tabela-biegu-strony th.liczba { white-space: nowrap; }
 table.tabela.tabela-biegu td.liczba { white-space: normal; }
 #wyniki-biegu, #strony-biegu { max-width: 100%; overflow-x: auto; }
 .legenda-ruchu .pozycja-legendy { white-space: normal; }
+
+/* Powiększony odtwarzacz (07.12.2026) — film na cały ekran, sterowanie pod spodem. */
+.odtwarzacz.powiekszony { position: fixed; inset: 0; z-index: 900; background: #000; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; gap: .5rem; padding: .5rem; box-sizing: border-box; }
+.odtwarzacz.powiekszony .scena { width: min(100%, calc((100dvh - 5.5rem) * var(--proporcja, 0.5625))) !important;
+  max-height: calc(100dvh - 5.5rem); border-radius: 0; }
+.odtwarzacz.powiekszony .sterowanie { width: min(100%, 60rem); margin: 0; padding: .45rem .6rem; border-radius: 10px;
+  background: var(--plaszczyzna); box-sizing: border-box; }
+body.bez-przewijania { overflow: hidden; }

@@ -237,29 +237,71 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
   let ySrodka = null;
   try { ySrodka = srodekSesji(sesja, { model }).yGladkie; } catch { ySrodka = null; }
 
-  // Kontakt stopy: najniższy punkt stopy (pięta albo palce) blisko podłoża.
-  // Podłoże = 97. percentyl tej wysokości w nagraniu (bieżnia stoi w miejscu).
+  // Podłoże (do rysunku i kierunku): 97. percentyl najniższego punktu stopy.
   const strony = {};
   for (const s of ["L", "P"]) {
     const wys = punkty.map((_, i) => {
       const [h, t] = [pt(i, s, "heel"), pt(i, s, "foot_index")];
       return h && t ? Math.max(h.y, t.y) : null;
     });
-    const podloze = percentyl(wys, 0.97);
-    const prog = podloze === null || !nogaPx ? null : podloze - 0.045 * nogaPx;
-    strony[s] = { wys, podloze, odcinki: prog === null ? [] : kontaktyStopy(wys, prog) };
+    strony[s] = { wys, podloze: percentyl(wys, 0.97), odcinki: [] };
   }
 
-  // Kierunek z bieżni (06.12.2026): w podporze stopa stoi na pasie, który
-  // jedzie do tyłu — więc przesuwa się przeciwnie do kierunku biegu. Pewniejsze
-  // niż nos i uszy (z boku i przy słabym świetle model myli twarz).
-  const przesuniecia = ["L", "P"].flatMap((s) => strony[s].odcinki.filter((o) => !o.otwarty && o.do - o.od >= 2).map((o) => {
-    const [a, b] = [pt(o.od, s, "ankle"), pt(o.do, s, "ankle")];
-    return a && b ? b.x - a.x : null;
-  })).filter((x) => x !== null);
-  if (przesuniecia.length >= 3) {
+  // Kierunek z bieżni (06.12.2026): stopa na pasie jedzie do tyłu — przy
+  // podłożu przesuwa się przeciwnie do kierunku biegu. Pewniejsze niż twarz.
+  const przesuniecia = [];
+  for (const s of ["L", "P"]) {
+    const { wys, podloze } = strony[s];
+    if (podloze === null || !nogaPx) continue;
+    for (let i = 1; i < n; i++) {
+      const [a, b] = [pt(i - 1, s, "ankle"), pt(i, s, "ankle")];
+      if (a && b && wys[i] !== null && wys[i] >= podloze - 0.06 * nogaPx) przesuniecia.push(b.x - a.x);
+    }
+  }
+  if (przesuniecia.length >= 5) {
     const zBiezni = -Math.sign(mediana(przesuniecia));
     if (zBiezni) kierunek = zBiezni;
+  }
+
+  /*
+   * Pierwszy kontakt i oderwanie (07.12.2026) — metoda Zeni i in. (2008):
+   * kontakt = pięta najdalej PRZED biodrami, oderwanie = palce najdalej ZA
+   * biodrami. Dawniej z wysokości stopy nad pasem — na nagraniu z iPhone'a
+   * (pionowo, 30 kl./s) tylna stopa tuż po oderwaniu wyglądała jak „kontakt”
+   * i wychodziło „pięta −30 cm za biodrami, goleń −50°”.
+   */
+  const okno = Math.max(2, Math.round(0.12 * fps));
+  const odstep = Math.round(0.4 * fps);   // ta sama noga nie stawia stopy częściej niż co 0,4 s
+  for (const s of ["L", "P"]) {
+    const wzgledem = (rdzen) => gladz(punkty.map((_, i) => {
+      const q = pt(i, s, rdzen);
+      return q && biodra[i] ? (q.x - biodra[i].x) * kierunek : null;
+    }));
+    const pieta = wzgledem("heel");
+    const palce = wzgledem("foot_index");
+    const srodekPiety = mediana(pieta);
+    const szczyty = [];
+    for (let i = okno; i < n - okno; i++) {
+      const v = pieta[i];
+      if (v === null || srodekPiety === null || v <= srodekPiety) continue;
+      let maks = true;
+      for (let j = i - okno; j <= i + okno && maks; j++) if (j !== i && pieta[j] !== null && pieta[j] > v) maks = false;
+      if (!maks) continue;
+      const ostatni = szczyty.at(-1);
+      if (ostatni !== undefined && i - ostatni < odstep) {
+        if (v > pieta[ostatni]) szczyty[szczyty.length - 1] = i;
+        continue;
+      }
+      szczyty.push(i);
+    }
+    for (const [k, ic] of szczyty.entries()) {
+      // Oderwanie: palce najdalej za biodrami przed następnym kontaktem tej nogi.
+      const granica = Math.min(n - 1, szczyty[k + 1] ?? ic + Math.round(0.6 * fps));
+      let to = null;
+      for (let j = ic + 1; j <= granica; j++) if (palce[j] !== null && (to === null || palce[j] < palce[to])) to = j;
+      const otwarty = to === null || to >= n - 1 || (szczyty[k + 1] === undefined && to === granica);
+      strony[s].odcinki.push({ od: ic, do: to ?? ic, ...(otwarty ? { otwarty: true } : {}) });
+    }
   }
 
   // Kroki: każdy pełny kontakt (bez urwanego na początku i końcu nagrania).

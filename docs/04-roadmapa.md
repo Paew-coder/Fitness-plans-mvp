@@ -1732,6 +1732,13 @@ Trener: „w sekcji »wymaga uwagi« informuj mnie też o tym, czy klient dodał
 
 Trener: „możemy dodać możliwość odpowiadania na komentarze / notatki klientów?”. W konsoli (profil → Analiza → „Notatki i nagrania klienta”) pod każdą notatką „Odpowiedz” / „Zmień odpowiedź” (pusta usuwa). Klient widzi „Trener: …” pod swoją notatką przy ćwiczeniu, kartę „💬 Nowe od trenera — Odpowiedź na Twoją notatkę” i — przy włączonych powiadomieniach — „Trener odpisał na Twoją notatkę” (bez treści; dotknięcie otwiera ćwiczenie). Zmiana notatki przez klienta nie kasuje odpowiedzi; usunięcie notatki — tak. Baza v22: `notatka_klienta.odpowiedz`, `odpowiedz_data`. Trasa `PUT /api/notatki`. Testy: `od-klienta.test.ts` (+1), `powiadomienia.test.ts` (+1). SW o wersję wyżej.
 
+**168. Analiza ruchu: powiększony odtwarzacz; bieg — kontakt stopy metodą Zeni — 11.12.2026.**
+
+Trener: „żeby dało się powiększyć obraz i nadal na powiększonym zatrzymywać / wznawiać / przeskakiwać klatka po klatce”.
+
+* „⛶ Powiększ” (albo klawisz F) przy sterowaniu: film i sterowanie na cały ekran (pełny ekran przeglądarki, gdzie się da; na iPhonie warstwa na całe okno). Klatka po klatce, ▶︎/❚❚, suwak i tempo działają dalej, strzałki i spacja też; „✕ Zamknij” albo Esc wraca. Płótno ze szkieletem dopasowuje się samo.
+* Bieg: na nagraniu z iPhone'a (pionowo, 30 kl./s) wyszło „pięta −30 cm za biodrami, goleń −50°” — za kontakt brana była tylna stopa tuż po oderwaniu (wysokość stopy nad pasem). Teraz pierwszy kontakt = pięta najdalej przed biodrami, oderwanie = palce najdalej za biodrami (Zeni i in. 2008, metoda z położenia punktów); kierunek biegu z ruchu stopy przy pasie.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

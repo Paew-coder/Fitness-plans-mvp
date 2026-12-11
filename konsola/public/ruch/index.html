@@ -128,6 +128,8 @@
     <p class="podsumowanie-analizy" id="info-analizy"></p>
     <div class="uklad-analizy">
       <div class="kolumna-glowna">
+        <!-- Odtwarzacz (07.12.2026): film i sterowanie razem — „⛶ Powiększ” robi z nich pełny ekran. -->
+        <div class="odtwarzacz" id="odtwarzacz">
         <div class="scena" id="scena">
           <video id="wideo" playsinline muted preload="auto"></video>
           <div class="bez-filmu ukryty" id="bez-filmu">Bez filmu — sam szkielet z zapisanej analizy</div>
@@ -145,6 +147,9 @@
             <option value="0.5" selected>0,5×</option>
             <option value="1">1×</option>
           </select>
+          <button id="powieksz" type="button" title="Powiększ na cały ekran (F) — klatka po klatce, ▶︎ i tempo działają dalej"
+            aria-label="Powiększ" aria-pressed="false">⛶ Powiększ</button>
+        </div>
         </div>
         <div class="przelaczniki">
           <label><input type="checkbox" id="pokaz-katy" checked> kąty na obrazie</label>
@@ -186,8 +191,8 @@
           <details class="jak-liczone">
             <summary>Normy, źródła i jak to jest liczone</summary>
             <div id="normy-biegu"></div>
-            <p class="wskazowka">Pierwszy kontakt — pierwsza klatka, w której najniższy punkt stopy (pięta albo palce) jest przy pasie
-              bieżni. Linia bioder — pion ze środka obu bioder. Kąt goleni — kolano→kostka od pionu. Podskakiwanie — od kontaktu do
+            <p class="wskazowka">Pierwszy kontakt — klatka, w której pięta jest najdalej przed biodrami; oderwanie — palce najdalej
+              za biodrami (Zeni i in. 2008). Linia bioder — pion ze środka obu bioder. Kąt goleni — kolano→kostka od pionu. Podskakiwanie — od kontaktu do
               następnego kontaktu, średnio. Centymetry ze wzrostu: udo + podudzie ≈ 0,491 wzrostu (Drillis i Contini).</p>
           </details>
         </section>

@@ -519,6 +519,7 @@ function przygotujWyniki({ zachowajKlatke = false } = {}) {
   const { szerokosc, wysokosc } = s.wideo;
   const scena = $("#scena");
   scena.style.aspectRatio = `${szerokosc} / ${wysokosc}`;
+  scena.style.setProperty("--proporcja", String(szerokosc / wysokosc));
   // Pionowy film z telefonu nie ma zająć całego ekranu w pionie.
   scena.style.width = `min(100%, calc(68vh * ${szerokosc / wysokosc}))`;
   $("#suwak").max = String(s.klatki.length - 1);
@@ -920,8 +921,41 @@ $("#klatka-dalej").addEventListener("click", () => { zatrzymaj(); pokazKlatke(st
 $("#suwak").addEventListener("input", (e) => { zatrzymaj(); pokazKlatke(Number(e.target.value)); });
 $("#tempo").addEventListener("change", () => { if (!wideo.paused) wideo.playbackRate = Number($("#tempo").value); });
 
+/*
+ * Powiększenie (07.12.2026). Trener: „żeby dało się powiększyć obraz i nadal na
+ * powiększonym zatrzymywać / wznawiać / przeskakiwać klatka po klatce”. Film
+ * i sterowanie na cały ekran — przeglądarka chowa pasek adresu, gdzie może
+ * (pełny ekran); iPhone go nie daje, więc wtedy sama warstwa na całe okno.
+ * Esc albo „✕ Zamknij” wraca. Płótno dopasowuje się samo (ResizeObserver).
+ */
+const odtwarzacz = $("#odtwarzacz");
+const powiekszony = () => odtwarzacz.classList.contains("powiekszony");
+function ustawPowiekszenie(wlacz) {
+  odtwarzacz.classList.toggle("powiekszony", wlacz);
+  document.body.classList.toggle("bez-przewijania", wlacz);
+  $("#powieksz").textContent = wlacz ? "✕ Zamknij" : "⛶ Powiększ";
+  $("#powieksz").setAttribute("aria-pressed", String(wlacz));
+  const pelny = document.fullscreenElement ?? document.webkitFullscreenElement;
+  if (wlacz && !pelny) {
+    const prosba = odtwarzacz.requestFullscreen ?? odtwarzacz.webkitRequestFullscreen;
+    try { prosba?.call(odtwarzacz)?.catch?.(() => {}); } catch { /* bez pełnego ekranu — sama warstwa */ }
+  } else if (!wlacz && pelny) {
+    (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+  }
+  dopasujPlotno();
+}
+$("#powieksz").addEventListener("click", () => ustawPowiekszenie(!powiekszony()));
+for (const zdarzenie of ["fullscreenchange", "webkitfullscreenchange"]) {
+  document.addEventListener(zdarzenie, () => {
+    // Wyjście z pełnego ekranu klawiszem Esc albo gestem — zamyka też powiększenie.
+    if (!(document.fullscreenElement ?? document.webkitFullscreenElement) && powiekszony()) ustawPowiekszenie(false);
+  });
+}
+
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && powiekszony() && !document.querySelector(".rysownik")) { ustawPowiekszenie(false); return; }
   if (!stan.sesja || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); ustawPowiekszenie(!powiekszony()); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca - 1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca + 1); }
   else if (e.key === " ") { e.preventDefault(); $("#odtworz").click(); }
