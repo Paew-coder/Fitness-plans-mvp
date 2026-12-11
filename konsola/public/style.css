@@ -509,6 +509,15 @@ table.tabela-skokow { border-collapse: collapse; width: 100%; font-size: .85rem;
 
 /* Notatki i nagrania klienta (29.11.2026). */
 .od-klienta-w-planie { font-size: .74rem; color: var(--uwaga); margin-top: .2rem; overflow-wrap: anywhere; cursor: help; }
+/* Notatka klienta z tygodniem pod ćwiczeniem (12.12.2026) — dwie linijki, klik rozwija. */
+/* Komórka ćwiczenia ma „nowrap”; notatka się zawija, a „width: 0; min-width: 100%”
+   sprawia, że nie rozpycha kolumny — bierze szerokość, jaką kolumna już ma. */
+.notatka-w-planie { cursor: pointer; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  color: var(--tekst-slaby); white-space: normal; width: 0; min-width: 100%; }
+.notatka-w-planie.rozwinieta { display: block; -webkit-line-clamp: unset; line-clamp: none; white-space: pre-wrap; }
+.notatka-w-planie strong { color: var(--uwaga); font-weight: 600; }
+.notatka-w-planie.ten-tydzien { color: var(--tekst); }
+.notatka-w-planie .odpisano { color: var(--akcent); }
 .wiersz-notatki-klienta { display: flex; flex-direction: column; gap: .1rem; padding: .5rem 0; border-bottom: 1px solid var(--linia); }
 .tresc-notatki { margin: .2rem 0 0; white-space: pre-wrap; font-size: .88rem; }
 /* Odpowiedź trenera na notatkę (11.12.2026). */

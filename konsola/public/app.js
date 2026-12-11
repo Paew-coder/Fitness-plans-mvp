@@ -3128,17 +3128,35 @@ function rysujSlot(slot, pusty) {
     nagrania: (obraz.odKlienta?.nagrania ?? []).filter((n) => n.positionId === slot.positionId),
   } : null;
   if (odKl && (odKl.notatki.length || odKl.nagrania.length)) {
-    const tu = odKl.notatki.find((n) => n.tydzien === tydzien);
-    const nagraniaTu = odKl.nagrania.filter((n) => n.tydzien === tydzien).length;
-    const bezKom = odKl.nagrania.filter((n) => !n.komentarz && !n.ocena && !n.odpowiedzi?.length).length;
-    const linia = el("div", "od-klienta-w-planie",
-      [tu ? `📝 klient (${tNr(tydzien)}): ${tu.tekst.replace(/\s*\n\s*/g, " · ")}`
-        : odKl.notatki.length ? `📝 ${odKl.notatki.length} ${odmiana(odKl.notatki.length, ["notatka", "notatki", "notatek"])} klienta` : null,
-      odKl.nagrania.length ? `🎥 ${odKl.nagrania.length}${nagraniaTu ? ` (w ${tNr(tydzien)}: ${nagraniaTu})` : ""}`
-        + (bezKom ? ` · ${bezKom} bez komentarza` : "") : null].filter(Boolean).join(" · "));
-    linia.title = [...odKl.notatki.map((n) => `T${n.numer}: ${n.tekst}`),
-      ...(odKl.nagrania.length ? ["Nagrania — w profilu klienta, Analiza → „Notatki i nagrania klienta”."] : [])].join("\n");
-    komorkaCwiczenia.append(linia);
+    /*
+     * Notatki z tygodniem (12.12.2026). Trener: „żeby w tym miejscu dało się
+     * odczytać notatkę klienta z informacją, w którym tygodniu ją dodał” —
+     * dotąd z innych tygodni było tylko „1 notatka klienta”. Każda w osobnej
+     * linijce: najpierw z wybranego tygodnia, potem od najnowszego; długa —
+     * dwie linijki, dotknięcie rozwija całą.
+     */
+    const notatki = [...odKl.notatki].sort((x, y) => (x.tydzien === tydzien ? -1 : y.tydzien === tydzien ? 1 : 0)
+      || y.data.localeCompare(x.data));
+    for (const n of notatki) {
+      const w = el("div", `od-klienta-w-planie notatka-w-planie${n.tydzien === tydzien ? " ten-tydzien" : ""}`);
+      w.append(el("strong", "", `📝 ${n.numer ? `T${n.numer}` : tNr(n.tydzien)}${n.tydzien === tydzien ? " (ten tydzień)" : ""}: `),
+        document.createTextNode(n.tekst.replace(/\s*\n\s*/g, " · ")));
+      if (n.odpowiedz) w.append(el("span", "odpisano", " · ↩ odpisałeś"));
+      w.title = `Notatka klienta z tygodnia ${n.numer ?? n.tydzien}, ${dataKrotko(n.data)} — kliknij, żeby rozwinąć`
+        + (n.odpowiedz ? `\nTwoja odpowiedź: ${n.odpowiedz}` : "");
+      w.onclick = () => w.classList.toggle("rozwinieta");
+      komorkaCwiczenia.append(w);
+    }
+    if (odKl.nagrania.length) {
+      const nagraniaTu = odKl.nagrania.filter((n) => n.tydzien === tydzien).length;
+      const bezKom = odKl.nagrania.filter((n) => !n.komentarz && !n.ocena && !n.odpowiedzi?.length).length;
+      const linia = el("div", "od-klienta-w-planie",
+        `🎥 ${odKl.nagrania.length} ${odmiana(odKl.nagrania.length, ["nagranie", "nagrania", "nagrań"])}`
+          + ` (${[...new Set(odKl.nagrania.map((n) => `T${n.numer}`))].join(", ")})`
+          + (nagraniaTu ? ` · w ${tNr(tydzien)}: ${nagraniaTu}` : "") + (bezKom ? ` · ${bezKom} bez komentarza` : ""));
+      linia.title = "Nagrania — w profilu klienta, Analiza → „Notatki i nagrania klienta”.";
+      komorkaCwiczenia.append(linia);
+    }
   }
   // Klient robił to ćwiczenie w innym cyklu (24.11.2026): kiedy, ostatni
   // ciężar i 1RM — pod nazwą, szczegóły w dymku.

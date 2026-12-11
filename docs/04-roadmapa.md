@@ -1747,6 +1747,10 @@ Trener: „żeby ten panel z numerem tygodnia i przełącznikami zjeżdżał raz
 
 Trener: „na tym pasku, który zjechał ze mną w dół strony, opcja wysunięcia przycisków »cykl«, »progresja«, »ćwiczenia«”. Gdy pasek tygodni stoi u góry ekranu, ma przycisk „⚙ Cykl · Progresja · Ćwiczenia ▾”: panel ustawień wysuwa się pod paskiem (w jego miejscu zostaje odstęp tej samej wysokości — strona nie skacze), przewija się, gdy jest dłuższy niż ekran. Zamyka: ten sam przycisk, Esc, klik obok albo powrót na górę strony (wtedy panel i tak widać na swoim miejscu).
 
+**171. Notatki klienta z numerem tygodnia pod ćwiczeniem w planie — 12.12.2026.**
+
+Trener: „żeby w tym miejscu w konsoli dało się również odczytać notatkę klienta z informacją, w którym tygodniu ją dodał”. Zamiast „📝 1 notatka klienta” — każda notatka osobno: „📝 T3: treść” (z wybranego tygodnia pierwsza, „(ten tydzień)”, potem od najnowszej), „↩ odpisałeś”, gdy jest odpowiedź. Długa — dwie linijki, klik rozwija całą; nie rozpycha kolumny. Nagrania w osobnej linijce z tygodniami („🎥 1 nagranie (T2) · 1 bez komentarza”).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
