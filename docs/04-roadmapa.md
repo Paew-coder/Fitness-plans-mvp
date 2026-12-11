@@ -1763,6 +1763,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **175. Rysowanie na żywym filmie w analizie ruchu i biegu — 12.12.2026.** „✏️ Rysuj” przełącza kursor w tryb rysowania po filmie (czerwone/zielone linie, strzałki, okręgi, odręcznie, cofnij, wyczyść), a ▶︎, klatki, suwak, tempo i klawisze ← → spacja działają dalej — także na powiększonym odtwarzaczu. Kreski zostają na obrazie, aż się je wyczyści; rysują się na płótnie z kątami, więc trafiają do zrzutu klatki („📷 Zapisz klatkę”: pobierz / wyślij klientowi) i do nagrywanego filmu. Nowy film czyści kreski.
 
+**176. Okno powiększenia („🔍 Lupa”) w analizie ruchu i biegu — 13.12.2026.** Przeciągnięty prostokąt na filmie (żółta przerywana ramka) pokazuje się obok w żółtym oknie w powiększeniu ~2,5×, na żywo przy ▶︎, klatkach i tempie, także na powiększonym odtwarzaczu i razem z rysowaniem. Obie ramki da się przesuwać i zmieniać im rozmiar (róg); ✕ albo drugi klik zamyka. Ramki rysują się na płótnie z kątami, więc trafiają do zrzutu klatki i nagrywanego filmu.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -28,11 +28,14 @@ import { wykresKatow } from "./wykres.js";
 import { ustawDlaKlienta } from "./dla-klienta.js";
 import { ustawBieg } from "./bieg-ekran.js";
 import { warstwaRysowania } from "/rysownik.js";
+import { oknoLupy } from "./okno-lupy.js";
 
 /** Analiza biegu (05.12.2026) — ustawiana na końcu pliku, `bieg-ekran.js`. */
 let biegEkran = null;
 /** Kreski na żywym filmie (12.12.2026) — `warstwaRysowania` z rysownik.js. */
 let rysunki = null;
+/** Okno powiększenia (13.12.2026) — `okno-lupy.js`. */
+let lupaOkno = null;
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, klasa, tekst) => {
@@ -206,6 +209,7 @@ async function otworzZapis(plik) {
     zwolnijWideo();
     stan.sesja = sesja;
     rysunki?.wyczysc();
+    lupaOkno?.wylacz();
     $("#cwiczenie").value = PROFIL[sesja.cwiczenie] ? sesja.cwiczenie : "ogolny";
     pokazUjecie();
     wpiszUstawieniaSrodka(sesja.srodekCiezkosci);
@@ -497,6 +501,7 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
   if (stan.sesja?.badanie && stan.sesja.wideo.nazwa === nazwa) sesja.badanie = { ...stan.sesja.badanie };
   stan.sesja = sesja;
   rysunki?.wyczysc();
+  lupaOkno?.wylacz();
   if (maSztange(sesja)) $("#miejsce-obciazenia").value = "sztanga";
   przygotujWyniki();
 }
@@ -648,6 +653,8 @@ function rysuj() {
   biegEkran?.rysujNaklad(ctx);
   // Kreski trenera na wierzchu — trafiają też do zrzutu klatki i nagrywanego filmu.
   rysunki?.rysuj(ctx, plotno.width, plotno.height);
+  // Okno powiększenia — na samym końcu, z gotowego obrazu (film + szkielet + kreski).
+  lupaOkno?.rysuj(ctx);
 }
 
 function dopasujPlotno() {
@@ -2262,6 +2269,19 @@ function ustawRysowanie(wlacz) {
   dopasujPlotno();
 }
 $("#rysuj-na-klatce").addEventListener("click", () => ustawRysowanie(!rysunki.wlaczona()));
+
+/*
+ * „🔍 Lupa” (13.12.2026): przeciągnij prostokąt na filmie — obok pojawia się
+ * okno z tym miejscem w powiększeniu, na żywo przy ▶︎ i klatkach. Ramki da się
+ * przesuwać i zmieniać im rozmiar; drugi klik (albo ✕ na oknie) je zamyka.
+ */
+const stanLupy = () => {
+  const b = $("#lupa-okno");
+  b.setAttribute("aria-pressed", String(lupaOkno.wlaczona()));
+  b.textContent = lupaOkno.zaznacza() ? "🔍 Zaznacz obszar…" : lupaOkno.wlaczona() ? "🔍 Lupa ✓" : "🔍 Lupa";
+};
+lupaOkno = oknoLupy({ scena: $("#scena"), odswiez: () => { rysuj(); stanLupy(); }, naZmiane: () => stanLupy() });
+$("#lupa-okno").addEventListener("click", () => { lupaOkno.przelacz(); stanLupy(); });
 
 /* Analiza biegu (05.12.2026) — `bieg-ekran.js`. */
 biegEkran = ustawBieg({

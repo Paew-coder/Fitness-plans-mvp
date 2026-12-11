@@ -358,3 +358,16 @@ body.bez-przewijania { overflow: hidden; }
 .odtwarzacz.powiekszony .pasek-rysowania { padding: .35rem .5rem; gap: .3rem .6rem; }
 .odtwarzacz.powiekszony .pasek-rysowania .wskazowka { display: none; }
 .odtwarzacz.powiekszony .pasek-rysowania button { min-height: 2.1rem; padding: .2rem .55rem; font-size: .85rem; }
+
+/* Okno powiększenia (13.12.2026) — ramki rysuje płótno; tu tylko chwytanie. */
+.warstwa-lupy { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.warstwa-lupy.aktywna { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.scena .lupa-ramka { position: absolute; z-index: 5; cursor: move; touch-action: none; box-sizing: border-box; }
+.scena.rysuje .lupa-ramka { pointer-events: none; }
+.scena.rysuje .lupa-ramka .lupa-zamknij { pointer-events: auto; }
+.lupa-uchwyt { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 3px;
+  background: #FFE234; border: 2px solid #111; cursor: nwse-resize; box-sizing: border-box; }
+.lupa-zamknij { position: absolute; top: 4px; right: 4px; min-width: 0 !important; min-height: 0 !important; width: 1.7rem; height: 1.7rem;
+  padding: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; border: 1px solid #FFE234; font-size: .85rem; line-height: 1; }
+.lupa-zrodlo .lupa-zamknij { display: none; }
+#lupa-okno[aria-pressed="true"] { border-color: #C9A800; background: #FFF6C2; color: #5A4A00; font-weight: 600; }

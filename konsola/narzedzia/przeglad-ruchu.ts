@@ -501,6 +501,23 @@ await zSerwerem(4231, async ({ adres }) => {
     await s.click("#rysuj-na-klatce");
     sprawdz("…„wyczyść” zdejmuje kreski, drugi klik wyłącza rysowanie",
       await czerwoneNaFilmie() < kreskiPrzed + 50 && !(await s.locator("#pasek-rysowania").isVisible()));
+    // Okno powiększenia (13.12.2026) — prostokąt na filmie → żółte okno, na żywo przy klatkach.
+    await s.click("#lupa-okno");
+    const scenaLupy = (await s.locator("#scena").boundingBox())!;
+    await s.mouse.move(scenaLupy.x + scenaLupy.width * 0.4, scenaLupy.y + scenaLupy.height * 0.6);
+    await s.mouse.down();
+    await s.mouse.move(scenaLupy.x + scenaLupy.width * 0.6, scenaLupy.y + scenaLupy.height * 0.85, { steps: 6 });
+    await s.mouse.up();
+    const oknoLupy = await s.locator(".lupa-okno:not(.ukryty)").boundingBox();
+    const zrodloLupy = await s.locator(".lupa-zrodlo:not(.ukryty)").boundingBox();
+    const klatkaLupy = await s.evaluate(() => (window as any).__analizaRuchu.stan().biezaca);
+    await s.click("#klatka-dalej");
+    sprawdz("„🔍 Lupa” — okno większe niż zaznaczony obszar, „klatka ▶︎” działa dalej",
+      !!oknoLupy && !!zrodloLupy && oknoLupy.width > zrodloLupy.width * 1.5
+        && await s.evaluate(() => (window as any).__analizaRuchu.stan().biezaca) === klatkaLupy + 1,
+      oknoLupy && zrodloLupy ? `${Math.round(zrodloLupy.width)} → ${Math.round(oknoLupy.width)} px` : "brak okna");
+    await s.click(".lupa-zamknij");
+    sprawdz("…✕ zamyka okno powiększenia", await s.locator(".lupa-ramka:not(.ukryty)").count() === 0);
     await s.click("#nagraj-caly-film");
     sprawdz("„Nagraj cały film” bez filmu — wyjaśnienie zamiast nagrywania",
       (await s.textContent("#komunikat-filmu"))!.includes("potrzebuje filmu") && await s.locator("#stan-filmu.ukryty").count() === 1);
