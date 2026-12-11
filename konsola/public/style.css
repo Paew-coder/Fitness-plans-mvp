@@ -161,6 +161,13 @@ label { display: flex; flex-direction: column; gap: .3rem;
   padding: .75rem 1rem; background: var(--plaszczyzna); border: 1px solid var(--linia); border-radius: 8px 8px 0 0;
   position: sticky; top: 0; z-index: 15;   /* pod okienkami (.modal 20, wyszukiwarka 40, „Cofnij” 30) */
 }
+/* „⚙ Cykl · Progresja · Ćwiczenia” (12.12.2026) — tylko gdy pasek stoi u góry; panel wysuwa się pod nim. */
+.pokaz-ustawienia { display: none; margin-left: auto; font: 600 .82rem var(--sans); min-height: 34px; }
+.pasek-tygodni.przyklejony .pokaz-ustawienia, .pasek-tygodni.ustawienia-otwarte .pokaz-ustawienia { display: inline-flex; align-items: center; gap: .35rem; }
+.pasek-tygodni.ustawienia-otwarte .pokaz-ustawienia { border-color: var(--akcent); color: var(--akcent); }
+.pasek-tygodni.ustawienia-otwarte .strzalka-ustawien { transform: rotate(180deg); }
+.pasek-ustawien.wysuniety { position: fixed; z-index: 14; margin: 0; overflow: auto; border-top: none; border-radius: 0 0 8px 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
 /* Przyklejony u góry — cień, żeby było widać, że tabela jedzie pod nim. */
 .pasek-tygodni.przyklejony { border-radius: 0 0 8px 8px; box-shadow: 0 6px 16px rgba(0, 0, 0, .28); }
 .pasek-tygodni .taby { flex-wrap: wrap; gap: .3rem; }

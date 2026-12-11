@@ -1818,8 +1818,54 @@ function slotPlanu(positionId) {
 /* Pasek tygodni przyklejony u góry (11.12.2026) — cień, gdy już stoi przy krawędzi ekranu. */
 {
   const pasek = $("#pasek-tygodni");
-  const sprawdz = () => pasek.classList.toggle("przyklejony",
-    !$("#ekran-plan").classList.contains("ukryty") && pasek.getBoundingClientRect().top <= 0.5 && window.scrollY > 0);
+  const panel = $("#pasek-ustawien");
+  const przycisk = $("#pokaz-ustawienia");
+  /*
+   * „⚙ Cykl · Progresja · Ćwiczenia” na przyklejonym pasku (12.12.2026). Trener:
+   * „na tym pasku, który zjechał ze mną, opcja wysunięcia przycisków »cykl«,
+   * »progresja«, »ćwiczenia«”. Panel ustawień przesuwa się pod pasek (fixed),
+   * a w jego miejscu zostaje odstęp tej samej wysokości — strona nie skacze.
+   * Zamyka: ten sam przycisk, Esc, klik obok albo powrót na górę strony.
+   */
+  let odstep = null;
+  const otwarty = () => panel.classList.contains("wysuniety");
+  const ustawPolozenie = () => {
+    const r = pasek.getBoundingClientRect();
+    panel.style.left = `${r.left}px`;
+    panel.style.width = `${r.width}px`;
+    panel.style.top = `${r.bottom}px`;
+    panel.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom)}px - .5rem)`;
+  };
+  function wysun(tak) {
+    if (tak === otwarty()) return;
+    if (tak) {
+      odstep = document.createElement("div");
+      odstep.style.height = `${panel.offsetHeight}px`;
+      odstep.style.marginBottom = getComputedStyle(panel).marginBottom;
+      panel.before(odstep);
+      panel.classList.add("wysuniety");
+      ustawPolozenie();
+    } else {
+      panel.classList.remove("wysuniety");
+      for (const k of ["left", "width", "top", "maxHeight"]) panel.style[k] = "";
+      odstep?.remove();
+      odstep = null;
+    }
+    pasek.classList.toggle("ustawienia-otwarte", tak);
+    przycisk.setAttribute("aria-expanded", String(tak));
+  }
+  przycisk.addEventListener("click", () => wysun(!otwarty()));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && otwarty() && !document.querySelector(".modal:not(.ukryty)")) wysun(false); });
+  document.addEventListener("pointerdown", (e) => {
+    if (otwarty() && !panel.contains(e.target) && !pasek.contains(e.target) && !e.target.closest?.(".modal, .wyszukiwarka-tlo, .cofanie")) wysun(false);
+  });
+  const sprawdz = () => {
+    const przyklejony = !$("#ekran-plan").classList.contains("ukryty") && pasek.getBoundingClientRect().top <= 0.5 && window.scrollY > 0;
+    pasek.classList.toggle("przyklejony", przyklejony);
+    // Z powrotem u góry strony — panel i tak widać na swoim miejscu.
+    if (!przyklejony && otwarty()) wysun(false);
+    else if (otwarty()) ustawPolozenie();
+  };
   addEventListener("scroll", sprawdz, { passive: true });
   addEventListener("resize", sprawdz);
   // Wysokość paska (zawija się na węższym ekranie) — prawa kolumna przykleja się pod nim.

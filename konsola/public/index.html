@@ -289,8 +289,12 @@
   <div class="pasek-tygodni" id="pasek-tygodni">
     <span class="etykieta-pola">Tydzień</span>
     <span id="taby-tygodni" class="taby"></span>
+    <!-- Przy przyklejonym pasku (12.12.2026): Cykl, Progresja, Ćwiczenia bez przewijania do góry. -->
+    <button type="button" id="pokaz-ustawienia" class="pokaz-ustawienia" aria-expanded="false" aria-controls="pasek-ustawien">
+      ⚙ Cykl · Progresja · Ćwiczenia <span class="strzalka-ustawien" aria-hidden="true">▾</span>
+    </button>
   </div>
-  <div class="pasek-ustawien">
+  <div class="pasek-ustawien" id="pasek-ustawien">
 
     <div class="grupy-ustawien">
       <section class="grupa-ustawien" aria-label="Cykl">
