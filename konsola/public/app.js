@@ -1815,6 +1815,18 @@ function pokazKoniecCyklu() {
 function slotPlanu(positionId) {
   return obraz.zapisany.plan.sloty.find((s) => s.positionId === positionId);
 }
+/* Pasek tygodni przyklejony u góry (11.12.2026) — cień, gdy już stoi przy krawędzi ekranu. */
+{
+  const pasek = $("#pasek-tygodni");
+  const sprawdz = () => pasek.classList.toggle("przyklejony",
+    !$("#ekran-plan").classList.contains("ukryty") && pasek.getBoundingClientRect().top <= 0.5 && window.scrollY > 0);
+  addEventListener("scroll", sprawdz, { passive: true });
+  addEventListener("resize", sprawdz);
+  // Wysokość paska (zawija się na węższym ekranie) — prawa kolumna przykleja się pod nim.
+  new ResizeObserver(() => document.documentElement.style.setProperty("--wysokosc-paska-tygodni", `${pasek.offsetHeight}px`))
+    .observe(pasek);
+}
+
 function slotWyliczony(positionId) {
   return wyliczonyTydzienNr(tydzien)?.sloty.find((s) => s.positionId === positionId);
 }

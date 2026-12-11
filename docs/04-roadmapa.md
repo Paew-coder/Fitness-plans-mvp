@@ -1739,6 +1739,10 @@ Trener: „żeby dało się powiększyć obraz i nadal na powiększonym zatrzymy
 * „⛶ Powiększ” (albo klawisz F) przy sterowaniu: film i sterowanie na cały ekran (pełny ekran przeglądarki, gdzie się da; na iPhonie warstwa na całe okno). Klatka po klatce, ▶︎/❚❚, suwak i tempo działają dalej, strzałki i spacja też; „✕ Zamknij” albo Esc wraca. Płótno ze szkieletem dopasowuje się samo.
 * Bieg: na nagraniu z iPhone'a (pionowo, 30 kl./s) wyszło „pięta −30 cm za biodrami, goleń −50°” — za kontakt brana była tylna stopa tuż po oderwaniu (wysokość stopy nad pasem). Teraz pierwszy kontakt = pięta najdalej przed biodrami, oderwanie = palce najdalej za biodrami (Zeni i in. 2008, metoda z położenia punktów); kierunek biegu z ruchu stopy przy pasie.
 
+**169. Pasek tygodni przyklejony u góry planu — 11.12.2026.**
+
+Trener: „żeby ten panel z numerem tygodnia i przełącznikami zjeżdżał razem ze mną, jak scrolluję — łatwe śledzenie zmian pojedynczego ćwiczenia przy przeskakiwaniu przez kolejne tygodnie”. Pasek „Tydzień T1 … T6” wyszedł nad panel ustawień i trzyma się góry ekranu przez cały plan (z cieniem, gdy już stoi); zmiana tygodnia nie przewija strony. Prawa kolumna (wykres stresu) przykleja się pod nim, przewijanie do pola zostawia miejsce na pasek (`scroll-padding-top`), a okienka są nad nim. Na telefonie `overflow-x: clip` zamiast `hidden` — „hidden” na `body` psuł przyklejanie.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -281,11 +281,16 @@
        grupy — Cykl, Progresja, Ćwiczenia. Grupy przycisków NIE mogą stać
        w <label>: kliknięcie w label uruchamia pierwszy przycisk w środku
        (kliknięcie w „T4" wracało na „T1"). <label> tylko przy jednym polu. -->
+  <!-- Tygodnie przyklejone u góry przy przewijaniu (11.12.2026, trener: „żeby
+       ten panel z numerem tygodnia zjeżdżał razem ze mną — łatwe śledzenie
+       zmian pojedynczego ćwiczenia przy przeskakiwaniu przez tygodnie”).
+       Poza panelem ustawień: przyklejony element trzyma się tylko w swoim
+       rodzicu, a ten kończy się nad tabelą. -->
+  <div class="pasek-tygodni" id="pasek-tygodni">
+    <span class="etykieta-pola">Tydzień</span>
+    <span id="taby-tygodni" class="taby"></span>
+  </div>
   <div class="pasek-ustawien">
-    <div class="pasek-tygodni">
-      <span class="etykieta-pola">Tydzień</span>
-      <span id="taby-tygodni" class="taby"></span>
-    </div>
 
     <div class="grupy-ustawien">
       <section class="grupa-ustawien" aria-label="Cykl">
