@@ -4406,9 +4406,55 @@ function rysujOdKlienta(od) {
       const nowa = n.data > przejrzane;
       w.append(el("span", "nazwa-1rm", `${nowa ? "🆕 " : ""}${n.nazwa}`), el("span", "zrodlo-1rm", `${gdzie(n)} · ${dataKrotko(n.data)}${nowa ? " · nowa" : ""}`),
         el("p", "tresc-notatki", n.tekst));
+      w.append(odpowiedzNaNotatke(n));
       kontener.append(w);
     }
   }
+}
+
+/**
+ * Odpowiedź na notatkę klienta (11.12.2026). Trener: „możemy dodać możliwość
+ * odpowiadania na komentarze / notatki klientów?”. Klient widzi ją pod
+ * ćwiczeniem (z powiadomieniem, jeśli je włączył). Pusta — usuwa odpowiedź.
+ */
+function odpowiedzNaNotatke(n) {
+  const blok = el("div", "odpowiedz-na-notatke");
+  const pokazana = el("p", "tresc-odpowiedzi", "");
+  const pole = el("textarea", "pole-uwagi");
+  pole.rows = 2;
+  pole.maxLength = 1000;
+  pole.placeholder = "Odpowiedz klientowi — zobaczy to pod ćwiczeniem";
+  pole.value = n.odpowiedz ?? "";
+  const zapisz = el("button", "", n.odpowiedz ? "Zmień odpowiedź" : "Odpowiedz");
+  const stan = el("span", "zapis", "");
+  const rysuj = () => {
+    pokazana.textContent = n.odpowiedz ? `Twoja odpowiedź (${dataKrotko(n.odpowiedzData)}): ${n.odpowiedz}` : "";
+    pokazana.classList.toggle("ukryty", !n.odpowiedz);
+    zapisz.textContent = n.odpowiedz ? "Zmień odpowiedź" : "Odpowiedz";
+    pole.classList.toggle("ukryty", !!n.odpowiedz && !blok.classList.contains("edycja"));
+  };
+  zapisz.onclick = async () => {
+    if (n.odpowiedz && !blok.classList.contains("edycja")) {
+      blok.classList.add("edycja");
+      rysuj();
+      pole.focus();
+      return;
+    }
+    try {
+      const po = await api("/api/notatki", { method: "PUT",
+        body: { planId: n.planId, positionId: n.positionId, tydzien: n.tydzien, odpowiedz: pole.value.trim() || null } });
+      n.odpowiedz = po.odpowiedz;
+      n.odpowiedzData = po.odpowiedzData;
+      blok.classList.remove("edycja");
+      stan.textContent = n.odpowiedz ? "wysłano" : "usunięto";
+      rysuj();
+    } catch (err) { alert(err.message); }
+  };
+  const akcje = el("div", "akcje-nagrania");
+  akcje.append(zapisz, stan);
+  blok.append(pokazana, pole, akcje);
+  rysuj();
+  return blok;
 }
 
 const maOdpowiedz = (n) => !!(n.komentarz || n.ocena || n.odpowiedzi?.length);

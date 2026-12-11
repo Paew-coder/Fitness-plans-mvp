@@ -66,12 +66,36 @@ export function katalogNagran(): string {
 
 export type NotatkaKlienta = {
   planId: string; positionId: string; tydzien: number; cwiczenieId: string | null; tekst: string; data: string;
+  /** Odpowiedź trenera (11.12.2026). */
+  odpowiedz: string | null; odpowiedzData: string | null;
 };
 
-type WierszNotatki = { plan_id: string; position_id: string; tydzien: number; cwiczenie_id: string | null; tekst: string; data: string };
+type WierszNotatki = { plan_id: string; position_id: string; tydzien: number; cwiczenie_id: string | null; tekst: string; data: string;
+  odpowiedz: string | null; odpowiedz_data: string | null };
 const notatka = (w: WierszNotatki): NotatkaKlienta => ({
   planId: w.plan_id, positionId: w.position_id, tydzien: w.tydzien, cwiczenieId: w.cwiczenie_id, tekst: w.tekst, data: w.data,
+  odpowiedz: w.odpowiedz ?? null, odpowiedzData: w.odpowiedz_data ?? null,
 });
+
+export const ODPOWIEDZ_NA_NOTATKE_MAKS = 1000;
+
+/**
+ * Odpowiedź trenera na notatkę klienta (11.12.2026). Pusta usuwa odpowiedź.
+ * Zwraca notatkę po zmianie albo `null`, gdy takiej notatki nie ma.
+ */
+export function odpowiedzNaNotatke(
+  trenerId: number, planId: string, positionId: string, tydzien: number, tekst: string | null,
+): NotatkaKlienta | null {
+  const czysty = tekst?.replace(/\r\n?/g, "\n").trim().slice(0, ODPOWIEDZ_NA_NOTATKE_MAKS) || null;
+  const zmiana = baza().prepare(`
+    UPDATE notatka_klienta SET odpowiedz = ?, odpowiedz_data = ?
+     WHERE trener_id = ? AND plan_id = ? AND position_id = ? AND tydzien = ?
+  `).run(czysty, czysty ? new Date().toISOString() : null, trenerId, planId, positionId, tydzien);
+  if (!zmiana.changes) return null;
+  const w = baza().prepare("SELECT * FROM notatka_klienta WHERE trener_id = ? AND plan_id = ? AND position_id = ? AND tydzien = ?")
+    .get(trenerId, planId, positionId, tydzien) as WierszNotatki;
+  return notatka(w);
+}
 
 export function notatkiPlanu(trenerId: number, planId: string): NotatkaKlienta[] {
   return (baza().prepare("SELECT * FROM notatka_klienta WHERE trener_id = ? AND plan_id = ? ORDER BY data")
@@ -95,7 +119,10 @@ export function zapiszNotatke(
     ON CONFLICT (trener_id, plan_id, position_id, tydzien) DO UPDATE SET
       tekst = excluded.tekst, data = excluded.data, cwiczenie_id = excluded.cwiczenie_id
   `).run(trenerId, planId, positionId, tydzien, cwiczenieId, czysty.slice(0, NOTATKA_MAKS), data);
-  return { planId, positionId, tydzien, cwiczenieId, tekst: czysty.slice(0, NOTATKA_MAKS), data };
+  const odp = baza().prepare("SELECT odpowiedz, odpowiedz_data FROM notatka_klienta WHERE trener_id = ? AND plan_id = ? AND position_id = ? AND tydzien = ?")
+    .get(trenerId, planId, positionId, tydzien) as { odpowiedz: string | null; odpowiedz_data: string | null } | undefined;
+  return { planId, positionId, tydzien, cwiczenieId, tekst: czysty.slice(0, NOTATKA_MAKS), data,
+    odpowiedz: odp?.odpowiedz ?? null, odpowiedzData: odp?.odpowiedz_data ?? null };
 }
 
 // ── nagrania ─────────────────────────────────────────────────────────

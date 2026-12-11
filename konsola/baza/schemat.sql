@@ -77,6 +77,9 @@ CREATE TABLE IF NOT EXISTS notatka_klienta (
   cwiczenie_id TEXT,
   tekst       TEXT    NOT NULL,
   data        TEXT    NOT NULL,
+  -- Odpowiedź trenera na notatkę (od wersji 22) — klient widzi ją pod ćwiczeniem.
+  odpowiedz   TEXT,
+  odpowiedz_data TEXT,
   PRIMARY KEY (trener_id, plan_id, position_id, tydzien),
   FOREIGN KEY (trener_id, plan_id) REFERENCES plan(trener_id, id) ON DELETE CASCADE
 );

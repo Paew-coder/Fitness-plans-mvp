@@ -169,7 +169,8 @@ describe("migracja v1 → v2", () => {
     // 19: nagrania przerabiane na H.264 (29.11.2026).
     // 20: analiza biegu przy kliencie (05.12.2026).
     // 21: nowe notatki klienta w „Wymaga uwagi” (08.12.2026).
-    assert.equal(w, 21);
+    // 22: odpowiedź trenera na notatkę klienta (11.12.2026).
+    assert.equal(w, 22);
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

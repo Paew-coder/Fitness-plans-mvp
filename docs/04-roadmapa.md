@@ -1728,6 +1728,10 @@ Trener: „narzędzie do przeprowadzania analizy biegu, które dobrze sprawdzi s
 
 Trener: „w sekcji »wymaga uwagi« informuj mnie też o tym, czy klient dodał sobie jakąś notatkę / nagranie”. Nagrania wołały już („N nagrań czeka na Twój komentarz”, dopóki nie ma komentarza, oceny albo odpowiedzi). Doszło „N nowych notatek od klienta” — notatki wpisane albo zmienione po ostatnim przejrzeniu. „Otwórz” przy takim powodzie prowadzi od razu do Analizy z rozwiniętym panelem „Notatki i nagrania klienta” (nowe z 🆕); rozwinięcie panelu oznacza je jako przejrzane i powód znika. Baza v21: `klient.przejrzane_od_klienta` (dotychczasowe notatki — przejrzane, żeby lista nie zalała trenera). Test: `od-klienta.test.ts` (+1).
 
+**167. Odpowiedź trenera na notatkę klienta — 11.12.2026.**
+
+Trener: „możemy dodać możliwość odpowiadania na komentarze / notatki klientów?”. W konsoli (profil → Analiza → „Notatki i nagrania klienta”) pod każdą notatką „Odpowiedz” / „Zmień odpowiedź” (pusta usuwa). Klient widzi „Trener: …” pod swoją notatką przy ćwiczeniu, kartę „💬 Nowe od trenera — Odpowiedź na Twoją notatkę” i — przy włączonych powiadomieniach — „Trener odpisał na Twoją notatkę” (bez treści; dotknięcie otwiera ćwiczenie). Zmiana notatki przez klienta nie kasuje odpowiedzi; usunięcie notatki — tak. Baza v22: `notatka_klienta.odpowiedz`, `odpowiedz_data`. Trasa `PUT /api/notatki`. Testy: `od-klienta.test.ts` (+1), `powiadomienia.test.ts` (+1). SW o wersję wyżej.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

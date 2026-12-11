@@ -596,6 +596,21 @@ function powiadomONagraniu(trenerId: number, nagranieId: string): void {
   });
 }
 
+/** Powiadomienie: trener odpisał na notatkę (11.12.2026) — jak przy nagraniu, bez treści. */
+function powiadomONotatce(trenerId: number, n: odKlienta.NotatkaKlienta): void {
+  const zapisany = magazyn.wczytaj(trenerId, n.planId);
+  const klient = zapisany ? magazyn.wczytajKlienta(trenerId, zapisany.klientId) : null;
+  if (!zapisany || !klient?.token) return;
+  const nazwa = katalog.poId(n.cwiczenieId ?? "")?.nazwa ?? "";
+  const en = zapisany.jezyk === "en";
+  powiadomienia.zaplanuj(trenerId, klient.id, {
+    tytul: en ? "Your coach replied to your note" : "Trener odpisał na Twoją notatkę",
+    tresc: `${nazwa}${nazwa ? " · " : ""}${en ? "week" : "tydzień"} ${numerTygodniaNaEkranie(zapisany.plan, n.tydzien)}`,
+    url: `/k/${klient.token}?nagranie=${encodeURIComponent(`notatka-${n.positionId}-${n.tydzien}`)}`,
+    tag: `notatka-${n.positionId}-${n.tydzien}`,
+  });
+}
+
 /** Notatki i nagrania klienta z nazwami ćwiczeń i numerami tygodni — do konsoli. */
 function odKlientaPlanu(zapisany: magazyn.ZapisanyPlan) {
   const nazwa = (id: string | null, positionId: string) =>
@@ -1314,6 +1329,11 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
             // Notatka klienta z tego tygodnia i ostatnia wcześniejsza jako
             // przypomnienie; nagrania z Twoim komentarzem (29.11.2026).
             notatka: notatkiKlienta.find((n) => n.positionId === s.positionId && n.tydzien === t.tydzien)?.tekst ?? null,
+            // Odpowiedź trenera na tę notatkę (11.12.2026).
+            notatkaOdpowiedz: (() => {
+              const n = notatkiKlienta.find((x) => x.positionId === s.positionId && x.tydzien === t.tydzien);
+              return n?.odpowiedz ? { tekst: n.odpowiedz, data: n.odpowiedzData } : null;
+            })(),
             notatkaWczesniej: (() => {
               const n = notatkiKlienta.filter((x) => x.positionId === s.positionId
                 && x.cwiczenieId === s.cwiczenie!.id && kolejnosc(x.tydzien) < kolejnosc(t.tydzien)).at(-1);
@@ -1841,6 +1861,20 @@ const serwer = createServer(async (req, res) => {
         analizyBiegu.usunAnalize(trenerId, a.id);
         return json(res, { usuniete: a.id });
       }
+    }
+
+    // Odpowiedź trenera na notatkę klienta (11.12.2026). Pusta usuwa odpowiedź.
+    if (sciezka === "/api/notatki" && req.method === "PUT") {
+      const { planId, positionId, tydzien, odpowiedz } = await cialo(req);
+      if (odpowiedz != null && (typeof odpowiedz !== "string" || odpowiedz.length > odKlienta.ODPOWIEDZ_NA_NOTATKE_MAKS)) {
+        return blad(res, `Odpowiedź musi być tekstem do ${odKlienta.ODPOWIEDZ_NA_NOTATKE_MAKS} znaków.`);
+      }
+      if (typeof planId !== "string" || !magazyn.wczytaj(trenerId, planId)) return blad(res, "Nie ma takiego planu", 404);
+      const przed = odKlienta.notatkiPlanu(trenerId, planId).find((n) => n.positionId === positionId && n.tydzien === Number(tydzien));
+      const po = przed ? odKlienta.odpowiedzNaNotatke(trenerId, planId, String(positionId), Number(tydzien), odpowiedz ?? null) : null;
+      if (!po) return blad(res, "Klient usunął tę notatkę.", 404);
+      if (po.odpowiedz && po.odpowiedz !== przed!.odpowiedz) powiadomONotatce(trenerId, po);
+      return json(res, po);
     }
 
     // Odpowiedź trenera (29.11.2026): zdjęcie z zaznaczeniami albo film —

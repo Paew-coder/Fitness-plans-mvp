@@ -53,6 +53,7 @@ const SLOWNIK = new Map([
   ["Od trenera:", "From your coach:"],
   ["💬 Nowe od trenera", "💬 New from your coach"],
   ["Odpowiedź na Twoje nagranie:", "Reply to your video:"],
+  ["Odpowiedź na Twoją notatkę:", "Reply to your note:"],
   ["Zobacz", "View"],
   ["💬 nowe od trenera", "💬 new from coach"],
   ["🔔 Chcesz wiedzieć, kiedy trener odpowie?", "🔔 Want to know when your coach replies?"],

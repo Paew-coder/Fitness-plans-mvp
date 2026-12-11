@@ -110,6 +110,27 @@ describe("notatki i nagrania klienta — trasy serwera", () => {
     assert.equal((await zapytaj("/api/klienci/nie-ma/przejrzane", "POST")).kod, 404);
   });
 
+  test("odpowiedź trenera na notatkę: klient widzi ją pod ćwiczeniem; pusta usuwa; brak notatki — 404", async () => {
+    const odpisz = (tydzien: number, odpowiedz: unknown) => zapytaj("/api/notatki", "PUT", { planId, positionId, tydzien, odpowiedz });
+    const r = await odpisz(1, "  Spróbuj siedziska na 5 — kolano będzie stabilniejsze.  ");
+    assert.equal(r.kod, 200, JSON.stringify(r.tresc));
+    assert.equal(r.tresc.odpowiedz, "Spróbuj siedziska na 5 — kolano będzie stabilniejsze.");
+    const c = await cwiczenie(1);
+    assert.equal(c.notatkaOdpowiedz.tekst, "Spróbuj siedziska na 5 — kolano będzie stabilniejsze.");
+    assert.ok(c.notatkaOdpowiedz.data);
+    assert.equal((await cwiczenie(2)).notatkaOdpowiedz, null);
+    const konsola = (await zapytaj(`/api/plany/${planId}`)).tresc.odKlienta.notatki[0];
+    assert.equal(konsola.odpowiedz, r.tresc.odpowiedz);
+    // Klient zmienia notatkę — odpowiedź zostaje.
+    await zapytaj(`/api/klient/${token}/notatka`, "POST", { planId, positionId, tydzien: 1, tekst: "Siedzisko na 5, lepiej." });
+    assert.ok((await cwiczenie(1)).notatkaOdpowiedz);
+    assert.equal((await odpisz(2, "Hej")).kod, 404, "bez notatki w T2");
+    assert.equal((await odpisz(1, "x".repeat(1001))).kod, 400);
+    assert.equal((await zapytaj("/api/notatki", "PUT", { planId: "nie-ma", positionId, tydzien: 1, odpowiedz: "x" })).kod, 404);
+    assert.equal((await odpisz(1, "")).tresc.odpowiedz, null);
+    assert.equal((await cwiczenie(1)).notatkaOdpowiedz, null);
+  });
+
   test("nagrania wyłączone (domyślnie): telefon nie dostaje opcji, wysłanie — odmowa", async () => {
     assert.equal((await zapytaj(`/api/klient/${token}`)).tresc.nagrania, null);
     assert.equal((await wyslijWideo(new Uint8Array([1, 2, 3]))).kod, 403);

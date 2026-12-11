@@ -804,7 +804,9 @@ function notatkaINagrania(c) {
   if (!c || !biezacy) return null;
   const tydzien = biezacy.tydzien;
   const nagrania = c.nagrania ?? [];
-  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length);
+  // Odpowiedź trenera na notatkę (11.12.2026) liczy się jak każda inna od trenera.
+  const odTrenera = pozycjeOdTrenera(c, tydzien);
+  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length) || !!c.notatkaOdpowiedz;
   const blok = el("details", "notatka-klienta");
   const klucz = `${c.positionId}/${tydzien}`;
   blok.dataset.klucz = klucz;
@@ -813,12 +815,12 @@ function notatkaINagrania(c) {
     if (blok.open) {
       otwarteNotatki.add(klucz);
       // Otwarte — odpowiedź trenera obejrzana, „Nowe od trenera” znika.
-      if (nagrania.some(nowaOdpowiedz)) { for (const n of nagrania) oznaczObejrzane(n); rysujNoweOdTrenera(); }
+      if (odTrenera.some(nowaOdpowiedz)) { for (const n of odTrenera) oznaczObejrzane(n); rysujNoweOdTrenera(); }
     } else otwarteNotatki.delete(klucz);
   };
   const naglowek = widok.nagrania ? "Twoja notatka i nagrania" : "Twoja notatka";
   const znaczki = [c.notatka ? "✓" : null, nagrania.length ? `🎥 ${nagrania.length}` : null,
-    nowyKomentarz ? (nagrania.some(nowaOdpowiedz) ? "💬 nowe od trenera" : "💬 trener") : null].filter(Boolean).join(" · ");
+    nowyKomentarz ? (odTrenera.some(nowaOdpowiedz) ? "💬 nowe od trenera" : "💬 trener") : null].filter(Boolean).join(" · ");
   const podsumowanie = el("summary", "");
   podsumowanie.append(el("span", "", naglowek));
   if (znaczki) podsumowanie.append(el("span", "znaczki-notatki", znaczki));
@@ -849,6 +851,14 @@ function notatkaINagrania(c) {
   const rzad = el("div", "rzad-notatki");
   rzad.append(zapisz, stan);
   blok.append(pole, rzad);
+  if (c.notatkaOdpowiedz) {
+    const odp = el("div", "komentarz-trenera");
+    odp.append(el("strong", "", "Trener:"));
+    const t = el("p", "", c.notatkaOdpowiedz.tekst);
+    t.setAttribute("translate", "no");
+    odp.append(t);
+    blok.append(odp);
+  }
 
   if (widok.nagrania) {
     for (const n of nagrania) blok.append(kartaNagrania(n));
@@ -919,12 +929,17 @@ function oznaczObejrzane(n) {
   obejrzane[n.id] = n.odpowiedzData;
   try { localStorage.setItem(KLUCZ_OBEJRZANYCH, JSON.stringify(obejrzane)); } catch { /* do zamknięcia aplikacji */ }
 }
+/** Nagrania z odpowiedzią i odpowiedź na notatkę — wszystko „od trenera” przy ćwiczeniu w tygodniu. */
+function pozycjeOdTrenera(c, tydzien) {
+  return [...(c.nagrania ?? []),
+    ...(c.notatkaOdpowiedz ? [{ id: `notatka-${c.positionId}-${tydzien}`, odpowiedzData: c.notatkaOdpowiedz.data, rodzaj: "notatka" }] : [])];
+}
 function noweOdTrenera() {
   const lista = [];
   for (const t of widok?.tygodnie ?? []) {
     for (const d of t.dni) {
       for (const c of d.cwiczenia) {
-        for (const n of c.nagrania ?? []) {
+        for (const n of pozycjeOdTrenera(c, t.tydzien)) {
           if (n.id === otwieraneNagranie || nowaOdpowiedz(n)) lista.push({ t, d, c, n });
         }
       }
@@ -948,9 +963,10 @@ function rysujNoweOdTrenera() {
   const lista = widok ? noweOdTrenera().filter(({ n }) => nowaOdpowiedz(n)) : [];
   karta.classList.toggle("ukryty", !lista.length);
   if (!lista.length) return karta.replaceChildren();
-  const { t, c } = lista[0];
+  const { t, c, n } = lista[0];
   const opis = el("span", "nowe-opis");
-  opis.append(el("strong", "", "💬 Nowe od trenera"), el("span", "", "Odpowiedź na Twoje nagranie:"));
+  opis.append(el("strong", "", "💬 Nowe od trenera"),
+    el("span", "", n.rodzaj === "notatka" ? "Odpowiedź na Twoją notatkę:" : "Odpowiedź na Twoje nagranie:"));
   // Nazwa ćwiczenia bez tłumaczenia, „tydzień N” — po angielsku też.
   const gdzie = el("span", "nowe-gdzie");
   const nazwa = el("span", "", c.nazwa);

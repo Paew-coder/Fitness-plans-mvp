@@ -611,6 +611,15 @@ function doWersji21(d: DatabaseSync): void {
   d.prepare("UPDATE klient SET przejrzane_od_klienta = ? WHERE przejrzane_od_klienta IS NULL").run(new Date().toISOString());
 }
 
+/**
+ * Wersja 22 — odpowiedź trenera na notatkę klienta (11.12.2026). Trener:
+ * „możemy dodać możliwość odpowiadania na komentarze / notatki klientów?”.
+ */
+function doWersji22(d: DatabaseSync): void {
+  if (!maKolumne(d, "notatka_klienta", "odpowiedz")) d.exec("ALTER TABLE notatka_klienta ADD COLUMN odpowiedz TEXT");
+  if (!maKolumne(d, "notatka_klienta", "odpowiedz_data")) d.exec("ALTER TABLE notatka_klienta ADD COLUMN odpowiedz_data TEXT");
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -632,4 +641,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 19, opis: "nagrania przerabiane na format dla każdej przeglądarki", wykonaj: doWersji19 },
   { doWersji: 20, opis: "analiza biegu przy kliencie", wykonaj: doWersji20 },
   { doWersji: 21, opis: "nowe notatki klienta w „Wymaga uwagi”", wykonaj: doWersji21 },
+  { doWersji: 22, opis: "odpowiedź trenera na notatkę klienta", wykonaj: doWersji22 },
 ];

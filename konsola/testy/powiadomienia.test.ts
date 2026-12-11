@@ -213,6 +213,24 @@ describe("powiadomienia — cała droga przez serwer", () => {
     assert.equal((await zapytaj(`/api/klienci/${klientId}`)).tresc.klient.powiadomienia, false);
   });
 
+  test("odpowiedź na notatkę → powiadomienie „Trener odpisał na Twoją notatkę”", async () => {
+    odpowiedzUslugi = 201;
+    const endpoint = `http://${adresUslugi}/push/telefon-3`;
+    await zapytaj(`/api/klient/${token}/powiadomienia`, "POST", { subskrypcja: { endpoint, keys: t.keys } });
+    const positionId = (await zapytaj(`/api/klient/${token}`)).tresc.tygodnie[0].dni[0].cwiczenia[0].positionId;
+    await zapytaj(`/api/klient/${token}/notatka`, "POST", { planId, positionId, tydzien: 1, tekst: "Kolano ciągnęło." });
+    const przed = odebrane.length;
+    await zapytaj("/api/notatki", "PUT", { planId, positionId, tydzien: 1, odpowiedz: "Zmniejsz zakres na dwa treningi." });
+    await czekaj(przed + 1);
+    const o = odebrane.at(-1)!;
+    assert.equal(o.sciezka, "/push/telefon-3");
+    const w = JSON.parse(t.odszyfruj(o.body));
+    assert.equal(w.tytul, "Trener odpisał na Twoją notatkę");
+    assert.equal(w.url, `/k/${token}?nagranie=${encodeURIComponent(`notatka-${positionId}-1`)}`);
+    assert.ok(!JSON.stringify(w).includes("zakres"), "bez treści odpowiedzi");
+    await zapytaj(`/api/klient/${token}/powiadomienia`, "DELETE", { endpoint });
+  });
+
   test("wyłączenie z telefonu", async () => {
     odpowiedzUslugi = 201;
     const endpoint = `http://${adresUslugi}/push/telefon-2`;
