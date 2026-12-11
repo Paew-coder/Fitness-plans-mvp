@@ -83,7 +83,7 @@ const el = (tag, klasa, tekst) => {
  * niego tylko „Pobierz”); `opcje.nazwaPliku` — nazwa pobranego pliku.
  * Zwraca obietnicę, która kończy się po zamknięciu okna.
  */
-export function otworzRysownik(zrodlo, { tytul = "Zaznacz na klatce", wyslij = null, nazwaPliku = "klatka.jpg" } = {}) {
+export function otworzRysownik(zrodlo, { tytul = "Zaznacz na klatce", wyslij = null, nazwaPliku = "klatka.jpg", kontener = document.body } = {}) {
   const obraz = kopiaKlatki(zrodlo);
   const plotno = el("canvas", "rysownik-plotno");
   plotno.width = obraz.width;
@@ -211,7 +211,8 @@ export function otworzRysownik(zrodlo, { tytul = "Zaznacz na klatce", wyslij = n
   }
   okno.append(naglowek, pasek, scena, akcje);
   tlo.append(okno);
-  document.body.append(tlo);
+  // `kontener` — np. powiększony odtwarzacz na pełnym ekranie (poza nim okno byłoby niewidoczne).
+  kontener.append(tlo);
   zaznacz();
   odswiez();
 
@@ -220,7 +221,8 @@ export function otworzRysownik(zrodlo, { tytul = "Zaznacz na klatce", wyslij = n
   const naKlawisz = (e) => {
     // Strzałki i spacja nie przewijają filmu pod oknem.
     if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) e.stopPropagation();
-    if (e.key === "Escape") zamknijOkno();
+    // Esc zamyka tylko rysownik — nie powiększony odtwarzacz pod nim.
+    if (e.key === "Escape") { e.stopPropagation(); zamknijOkno(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); cofnij.click(); }
   };
   function zamknijOkno() {

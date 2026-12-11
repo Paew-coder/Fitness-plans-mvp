@@ -99,7 +99,13 @@ export function ustawDlaKlienta(e) {
   $("#wyslij-film").classList.toggle("ukryty", !wyslijDoKlienta);
 
   /* ── zrzut klatki ───────────────────────────────────────────── */
-  $("#zrzut-klatki").addEventListener("click", () => {
+  /*
+   * „✏️ Rysuj” przy sterowaniu filmem (12.12.2026). Trener: „w analizie biegu
+   * chciałem takie narzędzia jak przy odpowiedzi na nagrania klientów —
+   * rysowanie kresek, strzałek”. Ten sam rysownik co „📷 Zrzut klatki”, tylko
+   * pod ręką; na powiększonym odtwarzaczu otwiera się w nim (pełny ekran).
+   */
+  const otworzZrzut = () => {
     if (!e.maSesje()) return;
     e.zatrzymaj();
     const { szerokosc, wysokosc } = rozmiarFilmu(wymiaryZrodla().szerokosc, wymiaryZrodla().wysokosc, 1920);
@@ -107,17 +113,21 @@ export function ustawDlaKlienta(e) {
     c.width = szerokosc;
     c.height = wysokosc;
     zloz(c.getContext("2d"), szerokosc, wysokosc);
+    const odtwarzacz = document.querySelector("#odtwarzacz");
     otworzRysownik(c, {
       tytul: "Zaznacz, co źle (czerwony), a co dobrze (zielony)",
       wyslij: wyslijDoKlienta,
       nazwaPliku: e.nazwa("klatka", "jpg"),
+      kontener: odtwarzacz?.classList.contains("powiekszony") ? odtwarzacz : document.body,
     });
-  });
+  };
+  $("#zrzut-klatki").addEventListener("click", otworzZrzut);
+  $("#rysuj-na-klatce").addEventListener("click", otworzZrzut);
 
   /* ── film z kątami ──────────────────────────────────────────── */
   const pokazStan = (nagrywa) => {
     $("#stan-filmu").classList.toggle("ukryty", !nagrywa);
-    for (const id of ["#nagraj-caly-film", "#nagraj-sterujac", "#zrzut-klatki", "#z-glosem"]) $(id).disabled = nagrywa;
+    for (const id of ["#nagraj-caly-film", "#nagraj-sterujac", "#zrzut-klatki", "#rysuj-na-klatce", "#z-glosem"]) $(id).disabled = nagrywa;
   };
   const sprzatnij = () => {
     if (stan.petla) cancelAnimationFrame(stan.petla);
