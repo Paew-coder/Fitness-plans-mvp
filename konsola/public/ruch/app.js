@@ -27,9 +27,12 @@ import {
 import { wykresKatow } from "./wykres.js";
 import { ustawDlaKlienta } from "./dla-klienta.js";
 import { ustawBieg } from "./bieg-ekran.js";
+import { warstwaRysowania } from "/rysownik.js";
 
 /** Analiza biegu (05.12.2026) — ustawiana na końcu pliku, `bieg-ekran.js`. */
 let biegEkran = null;
+/** Kreski na żywym filmie (12.12.2026) — `warstwaRysowania` z rysownik.js. */
+let rysunki = null;
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, klasa, tekst) => {
@@ -202,6 +205,7 @@ async function otworzZapis(plik) {
     zatrzymaj();
     zwolnijWideo();
     stan.sesja = sesja;
+    rysunki?.wyczysc();
     $("#cwiczenie").value = PROFIL[sesja.cwiczenie] ? sesja.cwiczenie : "ogolny";
     pokazUjecie();
     wpiszUstawieniaSrodka(sesja.srodekCiezkosci);
@@ -492,6 +496,7 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
   // kod osoby i warunek — tylko przy ponownej analizie tego samego filmu.
   if (stan.sesja?.badanie && stan.sesja.wideo.nazwa === nazwa) sesja.badanie = { ...stan.sesja.badanie };
   stan.sesja = sesja;
+  rysunki?.wyczysc();
   if (maSztange(sesja)) $("#miejsce-obciazenia").value = "sztanga";
   przygotujWyniki();
 }
@@ -641,6 +646,8 @@ function rysuj() {
   });
   // Bieg: linia pionu z bioder i pięta w pierwszym kontakcie (05.12.2026).
   biegEkran?.rysujNaklad(ctx);
+  // Kreski trenera na wierzchu — trafiają też do zrzutu klatki i nagrywanego filmu.
+  rysunki?.rysuj(ctx, plotno.width, plotno.height);
 }
 
 function dopasujPlotno() {
@@ -2232,6 +2239,29 @@ const dlaKlienta = ustawDlaKlienta({
   zatrzymaj, odtworz, pokazKlatke, komunikat, otworzPlik,
   nazwa: (rodzaj, rozszerzenie) => nazwaPliku(rodzaj, rozszerzenie),
 });
+
+/*
+ * Rysowanie na żywym filmie (12.12.2026). Trener: „przed jak i po powiększeniu
+ * obrazu chciałbym mieć opcję przełączenia kursora na funkcję rysowania, ale
+ * jednocześnie móc zatrzymywać / wznawiać / przeskakiwać wideo klatkami”.
+ * „✏️ Rysuj” przełącza kursor: przeciąganie po filmie rysuje, a ▶︎, klatki,
+ * suwak, tempo i klawisze ← → spacja działają dalej. Kreski zostają na obrazie,
+ * aż je wyczyścisz; „📷 Zapisz klatkę” otwiera zrzut (pobierz / wyślij).
+ */
+rysunki = warstwaRysowania({
+  scena: $("#scena"),
+  pasek: $("#pasek-rysowania"),
+  odswiez: () => rysuj(),
+  zapiszKlatke: () => $("#zrzut-klatki").click(),
+});
+function ustawRysowanie(wlacz) {
+  rysunki.wlacz(wlacz);
+  odtwarzacz.classList.toggle("rysuje", wlacz);
+  $("#rysuj-na-klatce").setAttribute("aria-pressed", String(wlacz));
+  $("#rysuj-na-klatce").textContent = wlacz ? "✏️ Rysuję ✓" : "✏️ Rysuj";
+  dopasujPlotno();
+}
+$("#rysuj-na-klatce").addEventListener("click", () => ustawRysowanie(!rysunki.wlaczona()));
 
 /* Analiza biegu (05.12.2026) — `bieg-ekran.js`. */
 biegEkran = ustawBieg({

@@ -249,3 +249,136 @@ export async function wyslijOdpowiedz(nagranieId, blob) {
   if (!odp.ok) throw new Error(dane.blad ?? "Nie udało się wysłać.");
   return dane;
 }
+
+/**
+ * Rysowanie na żywym filmie (12.12.2026). Trener: „przed jak i po powiększeniu
+ * obrazu w analizie biegu chciałbym mieć opcję przełączenia kursora na funkcję
+ * rysowania, ale jednocześnie móc zatrzymywać / wznawiać / przeskakiwać wideo
+ * klatkami”. Kreski leżą na obrazie (jak na tablicy), film gra pod nimi.
+ *
+ * `scena` — element z filmem (dostaje przezroczystą warstwę na dotyk),
+ * `pasek` — miejsce na przyciski, `odswiez()` — przerysuj obraz.
+ * Kształty są w ułamkach obrazu (0–1), więc przeżywają powiększenie;
+ * rysuje je `rysuj(ctx, w, h)` na płótnie z kątami — dzięki temu trafiają też
+ * do zrzutu klatki i do nagrywanego filmu.
+ */
+export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null }) {
+  const ksztalty = [];
+  let rysowany = null;
+  let kolor = "zle";
+  let narzedzie = "strzalka";
+  let wlaczona = false;
+
+  const warstwa = el("div", "warstwa-rysowania");
+  warstwa.setAttribute("aria-hidden", "true");
+  scena.append(warstwa);
+  const punkt = (e) => {
+    const r = warstwa.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  warstwa.addEventListener("pointerdown", (e) => {
+    if (!wlaczona) return;
+    e.preventDefault();
+    warstwa.setPointerCapture?.(e.pointerId);
+    rysowany = { narzedzie, kolor: KOLORY_RYSOWNIKA[kolor].kolor, punkty: [punkt(e)] };
+  });
+  warstwa.addEventListener("pointermove", (e) => {
+    if (!rysowany) return;
+    const p = punkt(e);
+    if (rysowany.narzedzie === "reka") rysowany.punkty.push(p);
+    else rysowany.punkty[1] = p;
+    odswiez();
+  });
+  const koniec = () => {
+    if (!rysowany) return;
+    const [a, b] = [rysowany.punkty[0], rysowany.punkty.at(-1)];
+    if (rysowany.punkty.length > 1 && Math.hypot(b.x - a.x, b.y - a.y) > 0.01) ksztalty.push(rysowany);
+    rysowany = null;
+    odswiez();
+    stanPrzyciskow();
+  };
+  warstwa.addEventListener("pointerup", koniec);
+  warstwa.addEventListener("pointercancel", koniec);
+
+  // Pasek: kolory, narzędzia, cofnij, wyczyść, zapisz klatkę.
+  const przycisk = (tekst, klasa = "") => {
+    const b = el("button", klasa, tekst);
+    b.type = "button";
+    return b;
+  };
+  const grupaKolorow = el("div", "rysownik-grupa");
+  const przyciskiKolorow = Object.entries(KOLORY_RYSOWNIKA).map(([id, k]) => {
+    const b = przycisk(k.opis, `rysownik-kolor kolor-${id}`);
+    b.style.setProperty("--kolor", k.kolor);
+    b.dataset.id = id;
+    b.onclick = () => { kolor = id; zaznacz(); };
+    return b;
+  });
+  grupaKolorow.append(...przyciskiKolorow);
+  const grupaNarzedzi = el("div", "rysownik-grupa");
+  const przyciskiNarzedzi = NARZEDZIA_RYSOWNIKA.map(([id, opis]) => {
+    const b = przycisk(opis, "rysownik-narzedzie");
+    b.dataset.id = id;
+    b.onclick = () => { narzedzie = id; zaznacz(); };
+    return b;
+  });
+  grupaNarzedzi.append(...przyciskiNarzedzi);
+  const cofnij = przycisk("↶ cofnij");
+  cofnij.title = "Cofnij ostatnią kreskę (Ctrl+Z)";
+  cofnij.onclick = () => { ksztalty.pop(); odswiez(); stanPrzyciskow(); };
+  const wyczysc = przycisk("wyczyść", "link");
+  wyczysc.onclick = () => wyczyscWszystko();
+  const grupaEdycji = el("div", "rysownik-grupa");
+  grupaEdycji.append(cofnij, wyczysc);
+  if (zapiszKlatke) {
+    const zapisz = przycisk("📷 Zapisz klatkę");
+    zapisz.title = "Klatka z kreskami — pobierz albo wyślij klientowi";
+    zapisz.onclick = zapiszKlatke;
+    grupaEdycji.append(zapisz);
+  }
+  const wskazowka = el("span", "wskazowka", "Rysuj po filmie — ▶︎, klatki i tempo działają dalej.");
+  pasek.replaceChildren(grupaKolorow, grupaNarzedzi, grupaEdycji, wskazowka);
+  const zaznacz = () => {
+    for (const b of przyciskiKolorow) b.classList.toggle("wybrany", b.dataset.id === kolor);
+    for (const b of przyciskiNarzedzi) b.classList.toggle("wybrany", b.dataset.id === narzedzie);
+  };
+  const stanPrzyciskow = () => {
+    cofnij.disabled = !ksztalty.length;
+    wyczysc.disabled = !ksztalty.length;
+  };
+  function wyczyscWszystko() {
+    ksztalty.length = 0;
+    rysowany = null;
+    odswiez();
+    stanPrzyciskow();
+  }
+  zaznacz();
+  stanPrzyciskow();
+
+  document.addEventListener("keydown", (e) => {
+    if (wlaczona && (e.ctrlKey || e.metaKey) && e.key === "z" && !document.querySelector(".rysownik")) {
+      e.preventDefault();
+      cofnij.click();
+    }
+  });
+
+  return {
+    wlacz(tak) {
+      wlaczona = tak;
+      warstwa.classList.toggle("aktywna", tak);
+      scena.classList.toggle("rysuje", tak);
+      pasek.classList.toggle("ukryty", !tak);
+      if (!tak) rysowany = null;
+    },
+    wlaczona: () => wlaczona,
+    liczba: () => ksztalty.length,
+    wyczysc: wyczyscWszystko,
+    /** Kreski na płótnie `w` × `h` (piksele płótna). */
+    rysuj(ctx, w, h) {
+      const grubosc = Math.max(3, Math.round(Math.max(w, h) / 160));
+      const wPikselach = (k) => ({ ...k, punkty: k.punkty.map((p) => ({ x: p.x * w, y: p.y * h })) });
+      for (const k of ksztalty) rysujKsztalt(ctx, wPikselach(k), grubosc);
+      if (rysowany && rysowany.punkty.length > 1) rysujKsztalt(ctx, wPikselach(rysowany), grubosc);
+    },
+  };
+}

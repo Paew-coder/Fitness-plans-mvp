@@ -122,12 +122,11 @@ export function ustawDlaKlienta(e) {
     });
   };
   $("#zrzut-klatki").addEventListener("click", otworzZrzut);
-  $("#rysuj-na-klatce").addEventListener("click", otworzZrzut);
 
   /* ── film z kątami ──────────────────────────────────────────── */
   const pokazStan = (nagrywa) => {
     $("#stan-filmu").classList.toggle("ukryty", !nagrywa);
-    for (const id of ["#nagraj-caly-film", "#nagraj-sterujac", "#zrzut-klatki", "#rysuj-na-klatce", "#z-glosem"]) $(id).disabled = nagrywa;
+    for (const id of ["#nagraj-caly-film", "#nagraj-sterujac", "#zrzut-klatki", "#z-glosem"]) $(id).disabled = nagrywa;
   };
   const sprzatnij = () => {
     if (stan.petla) cancelAnimationFrame(stan.petla);

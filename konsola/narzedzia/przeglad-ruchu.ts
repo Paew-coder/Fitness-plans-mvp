@@ -455,14 +455,14 @@ await zSerwerem(4231, async ({ adres }) => {
       await s.mouse.up();
     };
     await kreska(0.1, 0.1, 0.4, 0.3);
-    await s.locator(".rysownik-kolor.kolor-dobrze").click();
+    await s.locator(".rysownik .rysownik-kolor.kolor-dobrze").click();
     await kreska(0.6, 0.8, 0.9, 0.6);
     const zrzutPo = await pikseleRysownika();
     sprawdz("czerwona linia (źle) i zielona (dobrze) na klatce",
       zrzutPo.czerwone > zrzutPrzed.czerwone + 100 && zrzutPo.zielone > zrzutPrzed.zielone + 100,
       `czerwone +${zrzutPo.czerwone - zrzutPrzed.czerwone}, zielone +${zrzutPo.zielone - zrzutPrzed.zielone} px`);
     await zrzut(s, "ruch-rysownik", ".rysownik");
-    await s.click(".rysownik-grupa button:has-text('cofnij')");
+    await s.click(".rysownik .rysownik-grupa button:has-text('cofnij')");
     sprawdz("„cofnij” zdejmuje ostatnią kreskę", (await pikseleRysownika()).zielone < zrzutPo.zielone - 100);
     sprawdz("bez nagrania klienta — „Pobierz”, bez „Wyślij klientowi”",
       await s.locator(".rysownik button:has-text('Wyślij klientowi')").count() === 0);
@@ -472,6 +472,35 @@ await zSerwerem(4231, async ({ adres }) => {
     sprawdz("…zrzut pobiera się jako JPG", plikZrzutu.endsWith("-klatka.jpg"), plikZrzutu);
     await s.keyboard.press("Escape");
     sprawdz("Esc zamyka rysownik", await s.locator(".rysownik").count() === 0);
+    // Rysowanie na żywym filmie (12.12.2026) — kreski zostają, klatki przeskakują dalej.
+    const czerwoneNaFilmie = () => s.evaluate(() => {
+      const c = document.querySelector("#nakladka") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90 && d[i + 3] > 200) n++;
+      return n;
+    });
+    const kreskiPrzed = await czerwoneNaFilmie();
+    await s.click("#rysuj-na-klatce");
+    await s.locator("#scena").scrollIntoViewIfNeeded();
+    const scenaRys = (await s.locator("#scena").boundingBox())!;
+    await s.mouse.move(scenaRys.x + scenaRys.width * 0.2, scenaRys.y + scenaRys.height * 0.3);
+    await s.mouse.down();
+    await s.mouse.move(scenaRys.x + scenaRys.width * 0.7, scenaRys.y + scenaRys.height * 0.5, { steps: 6 });
+    await s.mouse.up();
+    const kreskiPo = await czerwoneNaFilmie();
+    const klatkaRys = await s.evaluate(() => (window as any).__analizaRuchu.stan().biezaca);
+    await s.click("#klatka-dalej");
+    await s.waitForTimeout(200);
+    sprawdz("„✏️ Rysuj” — kreska na filmie, „klatka ▶︎” działa dalej, kreska zostaje",
+      kreskiPo > kreskiPrzed + 300
+        && await s.evaluate(() => (window as any).__analizaRuchu.stan().biezaca) === klatkaRys + 1
+        && await czerwoneNaFilmie() > kreskiPrzed + 300, `${kreskiPrzed} → ${kreskiPo}`);
+    const wyczyscRys = s.locator("#pasek-rysowania button:has-text('wyczyść')");
+    if (await wyczyscRys.isEnabled()) await wyczyscRys.click();
+    await s.click("#rysuj-na-klatce");
+    sprawdz("…„wyczyść” zdejmuje kreski, drugi klik wyłącza rysowanie",
+      await czerwoneNaFilmie() < kreskiPrzed + 50 && !(await s.locator("#pasek-rysowania").isVisible()));
     await s.click("#nagraj-caly-film");
     sprawdz("„Nagraj cały film” bez filmu — wyjaśnienie zamiast nagrywania",
       (await s.textContent("#komunikat-filmu"))!.includes("potrzebuje filmu") && await s.locator("#stan-filmu.ukryty").count() === 1);

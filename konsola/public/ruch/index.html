@@ -147,10 +147,13 @@
             <option value="0.5" selected>0,5×</option>
             <option value="1">1×</option>
           </select>
-          <button id="rysuj-na-klatce" type="button" title="Rysuj na tej klatce: czerwone (źle) i zielone (dobrze) linie, strzałki, okręgi — pobierz albo wyślij klientowi">✏️ Rysuj</button>
+          <button id="rysuj-na-klatce" type="button" aria-pressed="false"
+            title="Rysuj po filmie: czerwone (źle) i zielone (dobrze) linie, strzałki, okręgi — ▶︎, klatki i tempo działają dalej">✏️ Rysuj</button>
           <button id="powieksz" type="button" title="Powiększ na cały ekran (F) — klatka po klatce, ▶︎ i tempo działają dalej"
             aria-label="Powiększ" aria-pressed="false">⛶ Powiększ</button>
         </div>
+        <!-- Rysowanie na żywym filmie (12.12.2026) — przyciski wstawia rysownik.js. -->
+        <div class="pasek-rysowania ukryty" id="pasek-rysowania"></div>
         </div>
         <div class="przelaczniki">
           <label><input type="checkbox" id="pokaz-katy" checked> kąty na obrazie</label>

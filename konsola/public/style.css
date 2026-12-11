@@ -1194,3 +1194,11 @@ label.pole-resetu {
 .formularz-info { display: grid; gap: .35rem; padding: .55rem .7rem; border-radius: 6px; background: var(--panel); }
 .formularz-info p { margin: 0; }
 .formularz-przywroc { margin-right: auto; }
+
+/* Rysowanie na żywym filmie (12.12.2026) — warstwa na dotyk nad obrazem i pasek przycisków. */
+.warstwa-rysowania { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.warstwa-rysowania.aktywna { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.pasek-rysowania { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; margin: 0 0 .5rem;
+  padding: .45rem .6rem; border-radius: 10px; background: var(--plaszczyzna); border: 1px solid var(--linia, rgba(127,127,127,.3));
+  box-sizing: border-box; max-width: 100%; }
+.pasek-rysowania .wskazowka { font-size: .8rem; color: var(--tekst-slaby); }

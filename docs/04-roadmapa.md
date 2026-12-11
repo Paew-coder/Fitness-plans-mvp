@@ -1761,6 +1761,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **174. Bieg: środek ciężkości bez pasa śródstopia — 12.12.2026.** W trybie „Bieg (bieżnia)” środek ciężkości to sam punkt z rzutem na podłoże: bez zielonego pasa śródstopia na obrazie, na wykresie i w legendzie, a pola ustawień pasa są ukryte (także po wczytaniu zapisanej analizy biegu). Przysiad i inne ćwiczenia bez zmian.
 
+**175. Rysowanie na żywym filmie w analizie ruchu i biegu — 12.12.2026.** „✏️ Rysuj” przełącza kursor w tryb rysowania po filmie (czerwone/zielone linie, strzałki, okręgi, odręcznie, cofnij, wyczyść), a ▶︎, klatki, suwak, tempo i klawisze ← → spacja działają dalej — także na powiększonym odtwarzaczu. Kreski zostają na obrazie, aż się je wyczyści; rysują się na płótnie z kątami, więc trafiają do zrzutu klatki („📷 Zapisz klatkę”: pobierz / wyślij klientowi) i do nagrywanego filmu. Nowy film czyści kreski.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
