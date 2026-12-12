@@ -86,7 +86,8 @@ label.przycisk.glowny { background: var(--akcent); border-color: var(--akcent); 
   .kolumna-glowna, .kolumna-boczna { display: contents; }
   /* min-width 0 — bez tego szeroka tabela powtórzeń rozpychała stronę w bok (iPad w pionie). */
   .kolumna-glowna > *, .kolumna-boczna > * { order: 3; min-width: 0; max-width: 100%; }
-  .kolumna-glowna > .scena, .kolumna-glowna > .sterowanie, .kolumna-glowna > .odtwarzacz, .kolumna-glowna > .przelaczniki { order: 1; }
+  .kolumna-glowna > .scena, .kolumna-glowna > .sterowanie, .kolumna-glowna > .odtwarzacz, .kolumna-glowna > .przelaczniki,
+  .kolumna-glowna > .punkty-obrazu { order: 1; }
   #panel-srodka { order: 2; }
 }
 
