@@ -722,8 +722,10 @@ await zSerwerem(4231, async ({ adres }) => {
       const przelaczniki = await ramka(".przelaczniki");
       const panelSrodka = await ramka("#panel-srodka");
       const punktyObrazu = await ramka("#punkty-obrazu");
-      sprawdz(`${nazwa}: środek ciężkości zaraz pod filmem i przełącznikami`,
-        panelSrodka.top >= przelaczniki.bottom && panelSrodka.bottom <= punktyObrazu.top,
+      // 12.12.2026: „Punkty na obrazie” zaraz pod filmem, środek ciężkości pod nimi.
+      sprawdz(`${nazwa}: „Punkty na obrazie” zaraz pod filmem, środek ciężkości pod nimi`,
+        punktyObrazu.top >= przelaczniki.bottom && punktyObrazu.top - przelaczniki.bottom < 60
+          && panelSrodka.top >= punktyObrazu.bottom,
         `przełączniki do ${Math.round(przelaczniki.bottom)}, panel ${Math.round(panelSrodka.top)}–${Math.round(panelSrodka.bottom)}, punkty od ${Math.round(punktyObrazu.top)}`);
       await zrzut(s, `ruch-srodek-${nazwa}`, "#panel-srodka");
     }
