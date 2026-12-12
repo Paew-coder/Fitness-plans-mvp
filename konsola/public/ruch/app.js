@@ -96,6 +96,7 @@ const stan = {
   trybSztangi: false,             // „Popraw sztangę”: dotyk przesuwa punkt sztangi
   przeciaganieSztangi: false,
   lupa: null,                     // { x, y } w 0–1 — powiększenie przy przeciąganiu
+  wszystkieKaty: false,           // pokaż też kąty do innego ujęcia (12.12.2026)
   sledzenie: null,                // { przerwij } — ponowne śledzenie w trakcie
   pokazWyniki: { cialo: true, sztanga: true, uklad: true },
   drogi: null,                    // drogi trzech wyników na obrazie (0–1)
@@ -697,11 +698,17 @@ function rysujTabeleKatow(k) {
     return;
   }
   const grupy = [...new Set(KATY.map((d) => d.grupa))];
+  let dodatkowych = 0;
   for (const g of grupy) {
     const defs = KATY.filter((d) => d.grupa === g);
-    const w = el("tr");
+    // Kąt do innego ujęcia (przechył barków / bioder przy filmie z boku) — schowany pod „＋ …”.
+    const innegoUjecia = defs[0].widacZ === "przodu" && stan.ujecie === "bok";
+    if (innegoUjecia) dodatkowych++;
+    const w = el("tr", innegoUjecia ? "kat-dodatkowy" : "");
     const nazwa = el("td");
-    nazwa.append(defs[0].nazwa.replace(/ [LP]$/, ""), el("span", "opis-kata", defs[0].opis));
+    // Opis w dymku (i w „Co oznaczają kąty”) — tabela bez drugiej linijki pod każdą nazwą.
+    nazwa.append(defs[0].nazwa.replace(/ [LP]$/, ""));
+    nazwa.title = defs[0].opis;
     w.append(nazwa);
     const komorka = (d) => {
       const wynik = katy[d.id];
@@ -724,7 +731,20 @@ function rysujTabeleKatow(k) {
     wiersze.push(w);
   }
   tabela.replaceChildren(...wiersze);
+  tabela.classList.toggle("wszystkie-katy", stan.wszystkieKaty);
+  const wiecej = $("#wiecej-katow");
+  wiecej.classList.toggle("ukryty", !dodatkowych);
+  wiecej.textContent = stan.wszystkieKaty ? "− schowaj kąty do ujęcia z przodu"
+    : `＋ ${dodatkowych === 1 ? "1 kąt" : `${dodatkowych} kąty`} do ujęcia z przodu (przechył barków i bioder)`;
 }
+$("#wiecej-katow").addEventListener("click", () => {
+  stan.wszystkieKaty = !stan.wszystkieKaty;
+  if (stan.sesja) rysujTabeleKatow(stan.sesja.klatki[stan.biezaca]);
+});
+// „Co oznaczają kąty” — opisy, które wcześniej stały pod każdą nazwą w tabeli.
+$("#lista-opisow-katow").append(...[...new Map(KATY.map((d) => [d.grupa, d])).values()].flatMap((d) => [
+  el("dt", null, d.nazwa.replace(/ [LP]$/, "")), el("dd", null, d.opis),
+]));
 
 function rysujTabelePunktow(k) {
   const tabela = $("#tabela-punktow");
@@ -751,6 +771,9 @@ function rysujTabelePunktow(k) {
     wiersze.push(w);
   }
   tabela.replaceChildren(naglowek, ...wiersze);
+  // Współrzędne schowane pod rozwinięciem — w nagłówku liczba punktów i wybrany punkt.
+  $("#opis-punktow-klatki").textContent = `Współrzędne punktów (${punkty.length})`
+    + (stan.wybrany ? ` · wybrany: ${nazwaPunktu(stan.wybrany)}` : "");
 }
 
 function wybierzPunkt(id) {

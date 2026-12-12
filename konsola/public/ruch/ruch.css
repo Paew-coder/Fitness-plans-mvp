@@ -372,3 +372,31 @@ body.bez-przewijania { overflow: hidden; }
   padding: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; border: 1px solid #FFE234; font-size: .85rem; line-height: 1; }
 .lupa-zrodlo .lupa-zamknij { display: none; }
 #lupa-okno[aria-pressed="true"] { border-color: #C9A800; background: #FFF6C2; color: #5A4A00; font-weight: 600; }
+
+/* Uproszczony panel klatki (12.12.2026). */
+table.tabela-katow tr.kat-dodatkowy { display: none; }
+table.tabela-katow.wszystkie-katy tr.kat-dodatkowy { display: table-row; }
+table.tabela-katow td[title] { cursor: help; }
+#wiecej-katow { margin: .3rem 0 .2rem; font-size: .82rem; }
+.opisy-katow { margin: .4rem 0 0; font-size: .8rem; }
+.opisy-katow dt { font-weight: 600; margin-top: .45rem; }
+.opisy-katow dd { margin: .1rem 0 0; color: var(--tekst-slaby); }
+#punkty-klatki .wskazowka { margin-top: .4rem; }
+
+/* Uproszczony panel biegu (12.12.2026) — kafelki i krótsza tabela lewa/prawa. */
+.kafelki-biegu { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem; margin: .4rem 0 .9rem; }
+.kafelek-biegu { border: 1px solid var(--linia); border-radius: 8px; padding: .5rem .65rem; display: flex; flex-direction: column; gap: .2rem;
+  min-width: 0; cursor: help; }
+.kafelek-biegu .etykieta-kafelka { font-size: .74rem; color: var(--tekst-slaby); }
+.kafelek-biegu .wartosc-kafelka { font-family: var(--mono); font-size: 1.05rem; }
+.kafelek-biegu .ocena-normy { align-self: flex-start; }
+.kafelek-podskokow { grid-column: span 2; }
+.kafelek-podskokow .podskok { display: flex; align-items: center; gap: .5rem; font-size: .84rem; }
+.kafelek-podskokow .podskok span:first-child { flex: 1; color: var(--tekst-slaby); }
+.kafelek-podskokow .podskok strong { font-family: var(--mono); font-weight: 600; }
+@media (max-width: 420px) { .kafelek-podskokow { grid-column: 1 / -1; } }
+table.tabela-biegu-strony tr.wiersz-dodatkowy { display: none; }
+table.tabela-biegu-strony.wszystkie-wiersze tr.wiersz-dodatkowy { display: table-row; }
+table.tabela-biegu-strony .kroki-strony { display: block; font-size: .7rem; font-weight: 400; color: var(--tekst-slaby); }
+#strony-biegu .wiecej-wierszy { margin: .35rem 0 .2rem; font-size: .82rem; text-align: left; }
+#strony-biegu .uwaga-krokow { margin: .2rem 0 .5rem; color: var(--ostrzezenie, #c98a00); }

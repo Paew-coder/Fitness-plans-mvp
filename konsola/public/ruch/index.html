@@ -418,10 +418,18 @@
         <section class="panel">
           <h2 id="tytul-klatki">Klatka</h2>
           <h3>Kąty</h3>
+          <!-- Uproszczenie (12.12.2026): opisy kątów w dymku i pod „Co oznaczają kąty”, kąty do innego ujęcia schowane. -->
           <table class="tabela tabela-katow" id="tabela-katow"></table>
-          <h3>Punkty</h3>
-          <p class="wskazowka">Dotknij punktu na obrazie albo wiersza, żeby go wybrać. Współrzędne w pikselach filmu, od lewego górnego rogu.</p>
-          <div class="przewijana przewijana-punkty"><table class="tabela tabela-punktow" id="tabela-punktow"></table></div>
+          <button type="button" class="link ukryty" id="wiecej-katow"></button>
+          <details class="jak-liczone" id="opisy-katow">
+            <summary>Co oznaczają kąty</summary>
+            <dl class="opisy-katow" id="lista-opisow-katow"></dl>
+          </details>
+          <details class="jak-liczone" id="punkty-klatki">
+            <summary id="opis-punktow-klatki">Współrzędne punktów</summary>
+            <p class="wskazowka">Dotknij punktu na obrazie albo wiersza, żeby go wybrać. Współrzędne w pikselach filmu, od lewego górnego rogu.</p>
+            <div class="przewijana przewijana-punkty"><table class="tabela tabela-punktow" id="tabela-punktow"></table></div>
+          </details>
         </section>
 
         <section class="panel" id="panel-sugestii">

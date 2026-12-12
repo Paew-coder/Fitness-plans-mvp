@@ -1767,6 +1767,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **177. „Punkty na obrazie” tuż pod filmem — 12.12.2026.** Panel wyboru punktów przeniesiony zaraz pod przełączniki filmu (przed panel biegu i „Film i zrzut”), na laptopie, iPadzie i telefonie.
 
+**178. Prostsze panele „Bieg” i „Klatka” — 12.12.2026.** Bieg: podsumowanie w kafelkach (podskakiwanie bioder, środka ciężkości i głowy w jednym), tabela lewa/prawa z czterema najważniejszymi wierszami i „＋ więcej” na resztę, liczba kroków w nagłówku kolumn, a przy mniej niż 2 krokach na nogę różnice szare z uwagą „nagraj 10–20 s”. Klatka: opisy kątów w dymku i pod „Co oznaczają kąty”, przechył barków i bioder przy ujęciu z boku pod „＋ 2 kąty…”, współrzędne punktów zwinięte. Wszystkie dane zostają.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

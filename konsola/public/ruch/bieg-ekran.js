@@ -128,76 +128,118 @@ export function ustawBieg(e) {
     c.title = NORMY_BIEGU[klucz]?.opis ?? "";
     return c;
   };
-  const wierszTabeli = (etykieta, wartosc, ocena, info) => {
-    const w = el("tr");
-    const th = el("th", "", etykieta);
-    if (info) th.title = info;
-    const td = el("td", "liczba", wartosc);
-    const tdO = el("td", "");
-    if (ocena) tdO.append(ocena);
-    w.append(th, td, tdO);
-    return w;
+
+  /*
+   * Uproszczenie (12.12.2026). Trener: „tutaj się bardzo dużo dzieje — uprościć
+   * bez utraty funkcjonalności”. Podsumowanie — kafelki zamiast tabeli (trzy
+   * podskakiwania w jednym); lewa/prawa — cztery najważniejsze wiersze na
+   * wierzchu, reszta pod „＋ więcej”. Opisy i normy — w dymkach i w „Normy”.
+   */
+  const kafelek = (etykieta, wartosc, ocena, info) => {
+    const k = el("div", "kafelek-biegu");
+    if (info) k.title = info;
+    k.append(el("span", "etykieta-kafelka", etykieta), el("strong", "wartosc-kafelka", wartosc));
+    if (ocena) k.append(ocena);
+    return k;
   };
 
   function rysujWyniki() {
     const w = stan.wynik;
     const j = w.jednostka;
     const cm = j === "cm";
-    const t = el("table", "tabela tabela-biegu");
-    t.append(
-      wierszTabeli("Kadencja", w.kadencja ? `${w.kadencja} kroków/min` : "—", null, NORMY_BIEGU.kadencja.opis),
-      wierszTabeli("Długość kroku", w.dlugoscKrokuCm ? `${w.dlugoscKrokuCm} cm` : "— (wpisz prędkość bieżni)", null),
-      wierszTabeli("Podskakiwanie bioder", `${liczba(w.oscylacjaBioder)} ${j}`, cm ? chip("oscylacja", w.oscylacjaBioder) : null, NORMY_BIEGU.oscylacja.opis),
-      wierszTabeli("Podskakiwanie środka ciężkości", `${liczba(w.oscylacjaSrodka)} ${j}`, cm ? chip("oscylacja", w.oscylacjaSrodka) : null, NORMY_BIEGU.oscylacja.opis),
-      wierszTabeli("Podskakiwanie głowy", `${liczba(w.oscylacjaGlowy)} ${j}`, null, "Środek głowy (nos i uszy) — czubka głowy model nie ma; głowa jest sztywna, więc w pionie rusza się tak samo."),
-      wierszTabeli("Współczynnik pionowy", w.wspolczynnikPionowy !== null ? `${liczba(w.wspolczynnikPionowy)}%` : "— (wpisz wzrost i prędkość)",
-        chip("wspolczynnikPionowy", w.wspolczynnikPionowy), NORMY_BIEGU.wspolczynnikPionowy.opis),
-      wierszTabeli("Pochylenie tułowia", `${znak(w.pochylenieTulowia)}°`, null, "Do przodu dodatnie; linia biodra–bark od pionu, mediana z nagrania."),
+    const siatka = el("div", "kafelki-biegu");
+    const podskoki = el("div", "kafelek-biegu kafelek-podskokow");
+    podskoki.title = `${NORMY_BIEGU.oscylacja.opis} Głowa — środek głowy (nos i uszy); czubka głowy model nie ma.`;
+    podskoki.append(el("span", "etykieta-kafelka", "Podskakiwanie"));
+    for (const [nazwa, v, norma] of [["biodra", w.oscylacjaBioder, true], ["środek ciężkości", w.oscylacjaSrodka, true], ["głowa", w.oscylacjaGlowy, false]]) {
+      const r = el("div", "podskok");
+      r.append(el("span", "", nazwa), el("strong", "", `${liczba(v)} ${j}`));
+      const c = norma && cm ? chip("oscylacja", v) : null;
+      if (c) r.append(c);
+      podskoki.append(r);
+    }
+    siatka.append(
+      kafelek("Kadencja", w.kadencja ? `${w.kadencja} kroków/min` : "—", null, NORMY_BIEGU.kadencja.opis),
+      kafelek("Długość kroku", w.dlugoscKrokuCm ? `${w.dlugoscKrokuCm} cm` : "—", null,
+        w.dlugoscKrokuCm ? "Z prędkości bieżni i kadencji." : "Wpisz prędkość bieżni, żeby ją policzyć."),
+      kafelek("Współczynnik pionowy", w.wspolczynnikPionowy !== null ? `${liczba(w.wspolczynnikPionowy)}%` : "—",
+        chip("wspolczynnikPionowy", w.wspolczynnikPionowy),
+        `${NORMY_BIEGU.wspolczynnikPionowy.opis}${w.wspolczynnikPionowy === null ? " Wpisz wzrost i prędkość bieżni." : ""}`),
+      kafelek("Pochylenie tułowia", `${znak(w.pochylenieTulowia)}°`, null, "Do przodu dodatnie; linia biodra–bark od pionu, mediana z nagrania."),
+      podskoki,
     );
-    $("#wyniki-biegu").replaceChildren(t);
+    $("#wyniki-biegu").replaceChildren(siatka);
   }
+
+  const WIERSZE_STRON = [
+    // [klucz, etykieta, format, norma, zawsze widoczny]
+    ["pietaPrzedBiodrami", (j) => `Pięta przed linią bioder (${j})`, (v) => znak(v), "odlegloscPiety", true],
+    ["katGoleni", () => "Kąt goleni (+ kostka przed kolanem)", (v) => `${znak(v)}°`, "katGoleni", true],
+    ["kolanoWKontakcie", () => "Zgięcie kolana w kontakcie", (v) => `${liczba(v, 0)}°`, "kolanoWKontakcie", true],
+    ["czasKontaktuMs", () => "Czas kontaktu z podłożem", (v) => `${liczba(v, 0)} ms`, null, true],
+    ["katStopy", () => "Kąt stopy (+ palce w górę)", (v) => `${znak(v)}°`, "katStopy", false],
+    ["kolanoNajwyzej", () => "Największe zgięcie kolana w podporze", (v) => `${liczba(v, 0)}°`, "kolanoNajwyzej", false],
+    ["opadanieBioder", (j) => `Opadanie bioder po kontakcie (${j})`, (v) => liczba(v), null, false],
+    ["opadanieGlowy", (j) => `Opadanie głowy po kontakcie (${j})`, (v) => liczba(v), null, false],
+    ["opadanieSrodka", (j) => `Opadanie środka ciężkości (${j})`, (v) => liczba(v), null, false],
+  ];
+  let wszystkieWiersze = false;
 
   function rysujStrony() {
     const w = stan.wynik;
     const j = w.jednostka;
     const cm = j === "cm";
-    const t = el("table", "tabela tabela-biegu-strony");
+    const krokow = { L: w.strony.L.krokow ?? 0, P: w.strony.P.krokow ?? 0 };
+    // Z jednego kroku na nogę różnica L/P nic nie mówi — szara, z wyjaśnieniem.
+    const malo = Math.min(krokow.L, krokow.P) < 2;
+    const t = el("table", `tabela tabela-biegu-strony${wszystkieWiersze ? " wszystkie-wiersze" : ""}`);
     const g = el("tr");
-    for (const n of ["W pierwszym kontakcie i w podporze", "Lewa", "Prawa", "Różnica"]) g.append(el("th", n === "Lewa" || n === "Prawa" || n === "Różnica" ? "liczba" : "", n));
+    const krokiOpis = (n) => `${n} ${n === 1 ? "krok" : n >= 2 && n <= 4 ? "kroki" : "kroków"}`;
+    g.append(el("th", "", "W pierwszym kontakcie i w podporze"));
+    for (const [s, n] of [["L", "Lewa"], ["P", "Prawa"]]) {
+      const th = el("th", "liczba", n);
+      th.append(el("span", "kroki-strony", krokiOpis(krokow[s])));
+      g.append(th);
+    }
+    g.append(el("th", "liczba", "Różnica"));
     t.append(g);
-    const wiersze = [
-      ["krokow", "Kroków", (v) => String(v ?? 0), null],
-      ["pietaPrzedBiodrami", `Pięta przed linią bioder (${j})`, (v) => znak(v), cm ? "odlegloscPiety" : null],
-      ["katGoleni", "Kąt goleni (+ kostka przed kolanem)", (v) => `${znak(v)}°`, "katGoleni"],
-      ["katStopy", "Kąt stopy (+ palce w górę)", (v) => `${znak(v)}°`, "katStopy"],
-      ["kolanoWKontakcie", "Zgięcie kolana w kontakcie", (v) => `${liczba(v, 0)}°`, "kolanoWKontakcie"],
-      ["kolanoNajwyzej", "Największe zgięcie kolana w podporze", (v) => `${liczba(v, 0)}°`, "kolanoNajwyzej"],
-      ["czasKontaktuMs", "Czas kontaktu z podłożem", (v) => `${liczba(v, 0)} ms`, null],
-      ["opadanieBioder", `Opadanie bioder po kontakcie (${j})`, (v) => liczba(v), null],
-      ["opadanieGlowy", `Opadanie głowy po kontakcie (${j})`, (v) => liczba(v), null],
-      ["opadanieSrodka", `Opadanie środka ciężkości (${j})`, (v) => liczba(v), null],
-    ];
-    for (const [klucz, etykieta, format, norma] of wiersze) {
-      const r = el("tr");
-      const th = el("th", "", etykieta);
+    for (const [klucz, etykieta, format, norma, zawsze] of WIERSZE_STRON) {
+      const r = el("tr", zawsze ? "" : "wiersz-dodatkowy");
+      const th = el("th", "", etykieta(j));
       if (norma) th.title = NORMY_BIEGU[norma].opis;
       r.append(th);
+      const normaWartosci = norma === "odlegloscPiety" && !cm ? null : norma;
       for (const s of ["L", "P"]) {
         const v = w.strony[s][klucz];
         const td = el("td", "liczba", format(v));
-        const o = norma ? ocenaNormy(norma, v) : null;
+        const o = normaWartosci ? ocenaNormy(normaWartosci, v) : null;
         if (o) td.classList.add(`wartosc-${o}`);
         r.append(td);
       }
-      const roznica = klucz === "krokow" ? null : w.asymetria[klucz];
+      const roznica = w.asymetria[klucz];
       const tdR = el("td", "liczba", roznica ? `${roznica.jednostka === "°" ? liczba(roznica.wartosc) : roznica.wartosc}${roznica.jednostka}` : "—");
-      const o = roznica ? ocenaNormy(roznica.norma, roznica.wartosc) : null;
-      if (o && o !== "dobrze") tdR.classList.add(`wartosc-${o}`);
-      tdR.title = NORMY_BIEGU[roznica?.norma ?? "asymetria"].opis;
+      if (malo) {
+        tdR.classList.add("niepewny");
+        tdR.title = "Za mało kroków na jedną z nóg, żeby porównać — nagraj dłużej (10–20 s biegu).";
+      } else {
+        const o = roznica ? ocenaNormy(roznica.norma, roznica.wartosc) : null;
+        if (o && o !== "dobrze") tdR.classList.add(`wartosc-${o}`);
+        tdR.title = NORMY_BIEGU[roznica?.norma ?? "asymetria"].opis;
+      }
       r.append(tdR);
       t.append(r);
     }
-    $("#strony-biegu").replaceChildren(t);
+    const ileDodatkowych = WIERSZE_STRON.filter((x) => !x[4]).length;
+    const wiecej = el("button", "link wiecej-wierszy", wszystkieWiersze ? "− mniej"
+      : `＋ więcej (${ileDodatkowych}): kąt stopy, największe zgięcie kolana, opadanie bioder, głowy i środka ciężkości`);
+    wiecej.type = "button";
+    wiecej.onclick = () => { wszystkieWiersze = !wszystkieWiersze; rysujStrony(); };
+    const czesci = [t, wiecej];
+    if (malo) {
+      czesci.unshift(el("p", "wskazowka uwaga-krokow",
+        `Za mało kroków (lewa ${krokiOpis(krokow.L)}, prawa ${krokiOpis(krokow.P)}) — różnice między nogami są orientacyjne. Nagraj 10–20 s biegu.`));
+    }
+    $("#strony-biegu").replaceChildren(...czesci);
   }
 
   function rysujKroki() {
