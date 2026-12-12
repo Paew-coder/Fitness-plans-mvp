@@ -4783,12 +4783,30 @@ function rysujAnalizyBiegu(lista) {
       k.append(el("p", "wskazowka", "Wyniki nie zostały zapisane — otwórz w analizie i zapisz."));
     }
     if (a.notatka) k.append(el("p", "tresc-notatki", a.notatka));
-    if (a.przygotowywane) k.append(el("p", "opis-bloku", "⏳ Serwer przerabia film na format, który pokaże każda przeglądarka — odśwież za minutę."));
     const wideo = el("video");
     wideo.controls = true;
     wideo.preload = "metadata";
     wideo.playsInline = true;
     wideo.src = `/api/analizy-biegu/${encodeURIComponent(a.id)}/film`;
+    if (a.przygotowywane) {
+      /*
+       * Film z iPhone'a (HEVC) — do końca przeróbki Edge pokazuje czarny obraz
+       * (12.12.2026). Zamiast „odśwież za minutę” — karta sama sprawdza co 15 s
+       * i po przeróbce podmienia film.
+       */
+      const info = el("p", "opis-bloku", "⏳ Serwer przerabia film na format, który pokaże każda przeglądarka (z iPhone'a przychodzi w HEVC) — film pokaże się sam, gdy skończy.");
+      k.append(info);
+      const sprawdzaj = setInterval(async () => {
+        if (!k.isConnected) return clearInterval(sprawdzaj);
+        try {
+          const b = await api(`/api/analizy-biegu/${encodeURIComponent(a.id)}`);
+          if (b.przygotowywane) return;
+          clearInterval(sprawdzaj);
+          info.remove();
+          wideo.src = `/api/analizy-biegu/${encodeURIComponent(a.id)}/film?v=${Date.now()}`;
+        } catch { /* spróbuje za chwilę */ }
+      }, 15_000);
+    }
     const otworz = el("a", "przycisk", "🔬 Otwórz w analizie biegu");
     otworz.href = `/ruch/?tryb=bieg&bieg=${encodeURIComponent(a.id)}`;
     const usun = el("button", "link", "usuń analizę");

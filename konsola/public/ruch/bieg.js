@@ -271,37 +271,51 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
    * i wychodziło „pięta −30 cm za biodrami, goleń −50°”.
    */
   const okno = Math.max(2, Math.round(0.12 * fps));
-  const odstep = Math.round(0.4 * fps);   // ta sama noga nie stawia stopy częściej niż co 0,4 s
-  for (const s of ["L", "P"]) {
-    const wzgledem = (rdzen) => gladz(punkty.map((_, i) => {
-      const q = pt(i, s, rdzen);
-      return q && biodra[i] ? (q.x - biodra[i].x) * kierunek : null;
-    }));
-    const pieta = wzgledem("heel");
-    const palce = wzgledem("foot_index");
-    const srodekPiety = mediana(pieta);
-    const szczyty = [];
-    for (let i = okno; i < n - okno; i++) {
-      const v = pieta[i];
-      if (v === null || srodekPiety === null || v <= srodekPiety) continue;
-      let maks = true;
-      for (let j = i - okno; j <= i + okno && maks; j++) if (j !== i && pieta[j] !== null && pieta[j] > v) maks = false;
-      if (!maks) continue;
-      const ostatni = szczyty.at(-1);
-      if (ostatni !== undefined && i - ostatni < odstep) {
-        if (v > pieta[ostatni]) szczyty[szczyty.length - 1] = i;
-        continue;
-      }
-      szczyty.push(i);
+  /*
+   * Kontakty z PRZEDNIEJ pięty (12.12.2026). Na prawdziwym filmie (26 s, iPhone)
+   * szukanie szczytów osobno dla każdej nogi gubiło ~⅔ kroków (MediaPipe myli
+   * nogi, gdy się mijają) i wychodziła kadencja 64. Teraz: pięta, która jest
+   * bardziej z przodu — każdy krok to jeden szczyt, niezależnie od tego, czy
+   * model dobrze nazwał nogę; strona — ta pięta, która jest z przodu w szczycie.
+   */
+  const wzgledem = (s, rdzen) => gladz(punkty.map((_, i) => {
+    const q = pt(i, s, rdzen);
+    return q && biodra[i] ? (q.x - biodra[i].x) * kierunek : null;
+  }));
+  const piety = { L: wzgledem("L", "heel"), P: wzgledem("P", "heel") };
+  const palceStron = { L: wzgledem("L", "foot_index"), P: wzgledem("P", "foot_index") };
+  const przednia = piety.L.map((l, i) => {
+    const p = piety.P[i];
+    if (l === null && p === null) return null;
+    return Math.max(l ?? -Infinity, p ?? -Infinity);
+  });
+  const srodekPrzedniej = mediana(przednia);
+  const odstepKroku = Math.max(2, Math.round(0.22 * fps));   // krok nie częściej niż co 0,22 s (kadencja < 270)
+  const szczyty = [];
+  for (let i = okno; i < n - okno; i++) {
+    const v = przednia[i];
+    if (v === null || srodekPrzedniej === null || v <= srodekPrzedniej) continue;
+    let maks = true;
+    for (let j = i - okno; j <= i + okno && maks; j++) if (j !== i && przednia[j] !== null && przednia[j] > v) maks = false;
+    if (!maks) continue;
+    const ostatni = szczyty.at(-1);
+    if (ostatni !== undefined && i - ostatni < odstepKroku) {
+      if (v > przednia[ostatni]) szczyty[szczyty.length - 1] = i;
+      continue;
     }
-    for (const [k, ic] of szczyty.entries()) {
-      // Oderwanie: palce najdalej za biodrami przed następnym kontaktem tej nogi.
-      const granica = Math.min(n - 1, szczyty[k + 1] ?? ic + Math.round(0.6 * fps));
-      let to = null;
-      for (let j = ic + 1; j <= granica; j++) if (palce[j] !== null && (to === null || palce[j] < palce[to])) to = j;
-      const otwarty = to === null || to >= n - 1 || (szczyty[k + 1] === undefined && to === granica);
-      strony[s].odcinki.push({ od: ic, do: to ?? ic, ...(otwarty ? { otwarty: true } : {}) });
-    }
+    szczyty.push(i);
+  }
+  const stronaKontaktu = (i) => ((piety.P[i] ?? -Infinity) > (piety.L[i] ?? -Infinity) ? "P" : "L");
+  const kontakty = szczyty.map((i) => ({ i, s: stronaKontaktu(i) }));
+  for (const [k, { i: ic, s }] of kontakty.entries()) {
+    // Oderwanie: palce tej nogi najdalej za biodrami przed następnym kontaktem (dowolnej nogi).
+    const palce = palceStron[s];
+    const nastepny = kontakty[k + 1]?.i;
+    const granica = Math.min(n - 1, nastepny ?? ic + Math.round(0.45 * fps));
+    let to = null;
+    for (let j = ic + 1; j <= granica; j++) if (palce[j] !== null && (to === null || palce[j] < palce[to])) to = j;
+    const otwarty = to === null || to >= n - 1 || (nastepny === undefined && to === granica);
+    strony[s].odcinki.push({ od: ic, do: to ?? ic, ...(otwarty ? { otwarty: true } : {}) });
   }
 
   // Kroki: każdy pełny kontakt (bez urwanego na początku i końcu nagrania).
@@ -357,8 +371,21 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
     }
     return w.length ? naCm(srednia(w)) : null;
   };
-  const czasKrokow = kroki.length > 1 ? (kroki.at(-1).t - kroki[0].t) / 1000 : null;
-  const kadencja = czasKrokow ? ((kroki.length - 1) / czasKrokow) * 60 : null;
+  // Kadencja z typowego odstępu między kontaktami (mediana) — jeden zgubiony
+  // krok (podwójny odstęp) jej nie zaniża, jak przy „kroki ÷ czas” (12.12.2026).
+  const odstepy = [];
+  for (let k = 1; k < kontakty.length; k++) odstepy.push((czas[kontakty[k].i] - czas[kontakty[k - 1].i]) / 1000);
+  const typowy = mediana(odstepy);
+  const kadencjaZKontaktow = typowy ? 60 / typowy : null;
+  /*
+   * Kadencja z podskakiwania bioder (12.12.2026): biodra opadają i wznoszą się
+   * raz na każdy krok, a MediaPipe trzyma biodra pewnie — w przeciwieństwie do
+   * stóp, gdy nogi się mijają (punkty obu nóg potrafią „usiąść” na bliższej
+   * nodze i kontakty drugiej giną). Okres z autokorelacji, kontakty — kontrolnie.
+   */
+  const kadencjaZBioder = okresKroku(yBioder, fps);
+  const kadencja = kadencjaZBioder ?? kadencjaZKontaktow;
+  const niezgodne = kadencjaZBioder && kadencjaZKontaktow && Math.abs(kadencjaZKontaktow - kadencjaZBioder) / kadencjaZBioder > 0.15;
   const dlugoscKrokuCm = predkoscKmh && kadencja ? ((predkoscKmh / 3.6) / (kadencja / 60)) * 100 : null;
   const oscylacjaBioder = wahanie(yBioder);
   const oscylacjaSrodka = wahanie(ySrodka);
@@ -401,9 +428,53 @@ export function analizaBiegu(sesja, { wzrostCm = null, predkoscKmh = null, model
       ...(kroki.length < 6 ? ["Mało kroków w nagraniu — średnie będą niepewne (najlepiej ≥ 7 kroków każdą nogą)."] : []),
       ...(fps < 50 ? [`Film ma ${zaokr(fps, 0)} kl./s — moment kontaktu jest przybliżony (zalecane 120, najmniej 60).`] : []),
       ...(!cmNaPx ? ["Bez wzrostu biegacza odległości są w % długości nogi, nie w centymetrach."] : []),
+      ...(niezgodne ? [`Kadencja z ruchu bioder (${zaokr(kadencjaZBioder, 0)}/min) — kontakty stóp wykryte niepełnie (${kroki.length} kroków), więc wartości lewej i prawej nogi są z mniejszej liczby kroków.`] : []),
       ...(zamian > 0 ? [`Poprawiono ${zamian} ${zamian === 1 ? "klatkę" : "klatek"}, w których model zamienił lewą nogę z prawą.`] : []),
     ],
   };
+}
+
+/**
+ * Kadencja (kroki/min) z okresu podskakiwania bioder — autokorelacja w oknie
+ * 100–260 kroków/min, z interpolacją szczytu między klatkami. `null`, gdy ruch
+ * nie jest wyraźnie okresowy (współczynnik < 0,3).
+ */
+export function okresKroku(y, fps) {
+  const n = y.length;
+  if (!fps || n < fps * 1.5) return null;
+  // Bez wolnego dryfu (kamera, zmiana tempa): odjęta średnia krocząca ~1 s.
+  const pol = Math.max(2, Math.round(fps / 2));
+  const r = y.map((v, i) => {
+    if (v === null) return null;
+    let suma = 0, ile = 0;
+    for (let j = Math.max(0, i - pol); j <= Math.min(n - 1, i + pol); j++) if (y[j] !== null) { suma += y[j]; ile++; }
+    return v - suma / ile;
+  });
+  const wariancja = (() => { let s = 0, k = 0; for (const v of r) if (v !== null) { s += v * v; k++; } return k ? s / k : 0; })();
+  if (!wariancja) return null;
+  const korelacja = (lag) => {
+    let s = 0, k = 0;
+    for (let i = 0; i + lag < n; i++) if (r[i] !== null && r[i + lag] !== null) { s += r[i] * r[i + lag]; k++; }
+    return k > fps ? s / k / wariancja : null;
+  };
+  const od = Math.max(1, Math.floor((fps * 60) / 260));
+  const doL = Math.ceil((fps * 60) / 100);
+  const c = [];
+  for (let lag = od - 1; lag <= doL + 1; lag++) c[lag] = korelacja(lag);
+  let najlepszy = null;
+  for (let lag = od; lag <= doL; lag++) {
+    const v = c[lag];
+    if (v === null || c[lag - 1] === null || c[lag + 1] === null) continue;
+    if (v >= c[lag - 1] && v >= c[lag + 1] && (najlepszy === null || v > c[najlepszy])) najlepszy = lag;
+  }
+  if (najlepszy === null || c[najlepszy] < 0.3) return null;
+  // Szczyt w połowie okresu prawie tak samo wysoki — to był podwójny okres.
+  const pol2 = Math.round(najlepszy / 2);
+  if (pol2 >= od && c[pol2] !== null && c[pol2] > 0.8 * c[najlepszy]) najlepszy = pol2;
+  const [a, b, d] = [c[najlepszy - 1] ?? c[najlepszy], c[najlepszy], c[najlepszy + 1] ?? c[najlepszy]];
+  const mian = a - 2 * b + d;
+  const przes = mian ? Math.max(-0.5, Math.min(0.5, (0.5 * (a - d)) / mian)) : 0;
+  return (fps * 60) / (najlepszy + przes);
 }
 
 /** Ocena wartości wg normy: „dobrze”, „uwaga”, „poza” albo `null` (bez normy). */

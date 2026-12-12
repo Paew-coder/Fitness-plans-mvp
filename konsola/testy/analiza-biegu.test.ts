@@ -4,7 +4,8 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { analizaBiegu, kontaktyStopy, NOGA_DO_WZROSTU, NORMY_BIEGU, ocenaNormy, podsumowanieBiegu } from "../public/ruch/bieg.js";
+import { analizaBiegu, kontaktyStopy, NOGA_DO_WZROSTU, NORMY_BIEGU, ocenaNormy, okresKroku, podsumowanieBiegu } from "../public/ruch/bieg.js";
+import { INDEKS } from "../public/ruch/szkielet.js";
 import { sztucznyBieg, UDO, PODUDZIE } from "../narzedzia/sztuczny-bieg.ts";
 
 const WZROST = 180;
@@ -107,5 +108,33 @@ describe("analiza biegu", () => {
   test("kontakty: odcinki na ziemi, krótsze niż 2 klatki pominięte", () => {
     assert.deepEqual(kontaktyStopy([0, 10, 10, 0, 10, 0, 10, 10, 10], 5),
       [{ od: 1, do: 2 }, { od: 6, do: 8, otwarty: true }]);
+  });
+
+  test("prawdziwe nagranie: 30 kl./s, 26 s, nogi zamienione długo i zgubione klatki — kadencja dalej dobra", () => {
+    // 12.12.2026: na filmie z iPhone'a (26 s) wyszła kadencja 64 i 11 kroków —
+    // szukanie szczytów osobno dla każdej nogi gubiło kroki, gdy model mylił nogi.
+    const fps = 30;
+    const zamienione = Array.from({ length: 26 * fps }, (_, i) => i).filter((i) => (i >= 120 && i < 420) || (i >= 560 && i < 600));
+    const sesja = sztucznyBieg({ fps, sekundy: 26, kadencja: 160, zamienione });
+    // Co 37. klatka bez sylwetki (rozmazanie).
+    for (let i = 5; i < sesja.klatki.length; i += 37) (sesja.klatki[i] as { p: unknown }).p = null;
+    const r = analizaBiegu(sesja, { wzrostCm: WZROST, predkoscKmh: 10 });
+    blisko(r.kadencja, 160, 5, "kadencja");
+    const oczekiwane = (26 * 160) / 60;
+    assert.ok(r.kroki.length >= oczekiwane * 0.8, `${r.kroki.length} kroków z ok. ${Math.round(oczekiwane)}`);
+  });
+
+  test("punkty obu nóg na jednej nodze (MediaPipe przy mijaniu nóg) — kadencja z ruchu bioder", () => {
+    const fps = 30;
+    const sesja = sztucznyBieg({ fps, sekundy: 26, kadencja: 160 });
+    // Lewa noga „siada” na prawej przez większość nagrania — kontakty lewej giną.
+    const pary = ["hip", "knee", "ankle", "heel", "foot_index"].map((r) => [INDEKS[`left_${r}`], INDEKS[`right_${r}`]]);
+    sesja.klatki.forEach((k: { p: number[][] | null }, i: number) => {
+      if (!k.p || i < 60 || i > 700) return;
+      for (const [l, p] of pary) k.p[l!] = [...k.p[p!]!];
+    });
+    const r = analizaBiegu(sesja, { wzrostCm: WZROST, predkoscKmh: 10 });
+    blisko(r.kadencja, 160, 5, "kadencja");
+    blisko(okresKroku(r.serie.biodra, fps), 160, 5, "okres z bioder");
   });
 });
