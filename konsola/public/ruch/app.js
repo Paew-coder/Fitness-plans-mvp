@@ -2091,7 +2091,8 @@ function rysujZapis() {
     if (!perspektywaZUstawien(u.perspektywa)) doSprawdzenia.push("włącz poprawkę perspektywy (odległość kamery)");
   }
   const kod = s.badanie?.kodOsoby ?? "";
-  if (!kod || !s.badanie?.warunek) doSprawdzenia.push("wpisz kod osoby i warunek");
+  // Kod osoby i warunek — tylko badanie przysiadu; w biegu pól nie ma (12.12.2026).
+  if (!bezPasma() && (!kod || !s.badanie?.warunek)) doSprawdzenia.push("wpisz kod osoby i warunek");
   // Kod, nie imię — imię i nazwisko nie mają trafić do plików badania.
   const jakImie = /^[\p{Lu}][\p{Ll}]{2,}$/u.test(kod) || /\s/.test(kod);
   $("#nazwa-pliku").replaceChildren(

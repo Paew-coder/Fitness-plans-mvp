@@ -402,4 +402,4 @@ table.tabela-biegu-strony .kroki-strony { display: block; font-size: .7rem; font
 #strony-biegu .uwaga-krokow { margin: .2rem 0 .5rem; color: var(--ostrzezenie, #c98a00); }
 
 /* Bieg bez sztangi (12.12.2026) — zaznaczanie końca gryfu tylko przy przysiadzie. */
-body.tryb-bieg .tylko-sztanga { display: none !important; }
+body.tryb-bieg .tylko-sztanga, body.tryb-bieg .tylko-przysiad { display: none !important; }
