@@ -67,7 +67,18 @@ export function ustawBieg(e) {
     $(".przelacznik-sztangi").classList.toggle("ukryty", bieg);
     // W biegu bez pasa śródstopia — sam środek ciężkości i jego rzut na podłoże.
     $("#ustawienia-pasma")?.classList.toggle("ukryty", bieg);
-    if (bieg) $("#ze-sztanga").checked = false;
+    // Sztanga (koniec gryfu, śledzenie, perspektywa) — tylko przy przysiadzie (12.12.2026).
+    document.body.classList.toggle("tryb-bieg", bieg);
+    // Safari nie chowa opcji listy przez CSS — wyłączona i ukryta wprost.
+    const opcjaSztangi = $('#miejsce-obciazenia option[value="sztanga"]');
+    if (opcjaSztangi) { opcjaSztangi.hidden = bieg; opcjaSztangi.disabled = bieg; }
+    if (bieg) {
+      $("#ze-sztanga").checked = false;
+      if ($("#miejsce-obciazenia").value === "sztanga") {
+        $("#miejsce-obciazenia").value = "barki";
+        $("#miejsce-obciazenia").dispatchEvent(new Event("change"));
+      }
+    }
   };
   $("#cwiczenie").addEventListener("change", pokazUstawienia);
   pokazUstawienia();

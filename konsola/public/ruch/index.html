@@ -320,7 +320,7 @@
             </label>
             <label>Gdzie
               <select id="miejsce-obciazenia">
-                <option value="sztanga">sztanga — punkt na obrazie (koniec gryfu)</option>
+                <option value="sztanga" class="tylko-sztanga">sztanga — punkt na obrazie (koniec gryfu)</option>
                 <option value="barki" selected>na barkach (punkt barku)</option>
                 <option value="dlonie">w dłoniach (hantle, kettlebell)</option>
               </select>
@@ -329,16 +329,17 @@
               <input id="masa-ciala" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="przy obciążeniu">
             </label>
           </div>
-          <p class="wskazowka">Kilogramy — wszystko na gryfie: gryf i talerze.</p>
+          <p class="wskazowka tylko-sztanga">Kilogramy — wszystko na gryfie: gryf i talerze.</p>
           </details>
-          <div class="pasek-sztangi" id="pasek-sztangi">
+          <!-- Sztanga tylko przy przysiadzie (12.12.2026) — w biegu `.tylko-sztanga` się chowa. -->
+          <div class="pasek-sztangi tylko-sztanga" id="pasek-sztangi">
             <span id="opis-sztangi">Sztanga: nie zaznaczona</span>
             <button id="zaznacz-sztange" type="button">Zaznacz koniec gryfu</button>
             <button id="nastepna-niepewna" type="button" class="link ukryty">następna klatka „?” →</button>
             <button id="cofnij-korekte" type="button" class="link ukryty">cofnij poprawkę w tej klatce</button>
           </div>
-          <p class="wskazowka ukryty" id="instrukcja-sztangi"></p>
-          <details class="obciazenie-srodka ukryty" id="ustawienia-sledzenia">
+          <p class="wskazowka ukryty tylko-sztanga" id="instrukcja-sztangi"></p>
+          <details class="obciazenie-srodka ukryty tylko-sztanga" id="ustawienia-sledzenia">
             <summary>Śledzenie sztangi: <span id="opis-trybu-sledzenia">wzór obrazu</span></summary>
             <div class="rzad-zrodla ustawienia-srodka">
               <label>Sposób
@@ -352,7 +353,7 @@
             <p class="wskazowka">„Śledź od nowa” liczy sztangę w całym filmie jeszcze raz, od każdego punktu kontrolnego
               (pierwsze zaznaczenie i Twoje poprawki zostają). Potrzebny film.</p>
           </details>
-          <details class="obciazenie-srodka ukryty" id="ustawienia-perspektywy">
+          <details class="obciazenie-srodka ukryty tylko-sztanga" id="ustawienia-perspektywy">
             <summary>Perspektywa: <span id="opis-perspektywy">bez poprawki</span></summary>
             <label class="przelacznik-srodka"><input type="checkbox" id="perspektywa-wlaczona"> poprawka perspektywy końca gryfu</label>
             <div class="rzad-zrodla ustawienia-srodka">
@@ -387,7 +388,7 @@
               % stopy
             </span>
           </div>
-          <details class="jak-liczone" id="jak-nagrac">
+          <details class="jak-liczone tylko-sztanga" id="jak-nagrac">
             <summary>Jak nagrać i zaznaczyć sztangę</summary>
             <ol class="kroki-sztangi">
               <li><strong>Kamera z boku</strong>, prostopadle do gryfu (patrzy wzdłuż gryfu, na jego koniec), 3–4 m od osoby,

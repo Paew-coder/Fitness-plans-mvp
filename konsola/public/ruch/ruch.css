@@ -400,3 +400,6 @@ table.tabela-biegu-strony.wszystkie-wiersze tr.wiersz-dodatkowy { display: table
 table.tabela-biegu-strony .kroki-strony { display: block; font-size: .7rem; font-weight: 400; color: var(--tekst-slaby); }
 #strony-biegu .wiecej-wierszy { margin: .35rem 0 .2rem; font-size: .82rem; text-align: left; }
 #strony-biegu .uwaga-krokow { margin: .2rem 0 .5rem; color: var(--ostrzezenie, #c98a00); }
+
+/* Bieg bez sztangi (12.12.2026) — zaznaczanie końca gryfu tylko przy przysiadzie. */
+body.tryb-bieg .tylko-sztanga { display: none !important; }
