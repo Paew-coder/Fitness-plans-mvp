@@ -1773,6 +1773,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **180. Bieg bez pól badania przysiadu — 12.12.2026.** W „Zapisie” trybu biegu nie ma „Kod osoby” i „Warunek” (high bar / low bar) ani przypomnienia o nich; pobieranie .json i .csv zostaje. Przy przysiadzie bez zmian.
 
+**181. Trajektorie: pięty i palce stóp do wyboru — 12.12.2026.** Profil biegu rysował drogę pięty domyślnie, ale pięty nie było na liście, więc nie dało się jej odznaczyć. Na liście są teraz pięty L/P i palce stóp L/P, a każdy wybrany punkt spoza listy też się na niej pokazuje.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -1958,9 +1958,20 @@ function dodajTrajektorie(id) {
   stan.trajektorie.set(id, KOLORY_TRAJEKTORII.find((k) => !zajete.has(k)));
 }
 
+/*
+ * Punkty do wyboru (12.12.2026). Trener: „dlaczego zaznaczona jest pięta P i nie
+ * da się jej odznaczyć? Daj pięty jako opcje”. Profil biegu rysuje drogę pięty
+ * domyślnie, a na liście były tylko główne punkty. Teraz są też pięty i palce
+ * stóp — i każdy wybrany punkt, którego nie ma na liście, żeby dało się go odznaczyć.
+ */
+const PUNKTY_STOPY = ["left_heel", "right_heel", "left_foot_index", "right_foot_index"];
+function punktyTrajektorii() {
+  return [...new Set([...GLOWNE_PUNKTY, ...PUNKTY_STOPY, ...stan.trajektorie.keys()])];
+}
+
 function rysujWyborTrajektorii() {
   const lista = $("#wybor-trajektorii");
-  lista.replaceChildren(...GLOWNE_PUNKTY.map((id) => {
+  lista.replaceChildren(...punktyTrajektorii().map((id) => {
     const etykieta = el("label");
     const pole = el("input");
     pole.type = "checkbox";
