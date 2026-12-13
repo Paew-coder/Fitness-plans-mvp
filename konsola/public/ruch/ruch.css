@@ -403,3 +403,11 @@ table.tabela-biegu-strony .kroki-strony { display: block; font-size: .7rem; font
 
 /* Bieg bez sztangi (12.12.2026) — zaznaczanie końca gryfu tylko przy przysiadzie. */
 body.tryb-bieg .tylko-sztanga, body.tryb-bieg .tylko-przysiad { display: none !important; }
+
+/* Widełki norm pod tabelą lewa/prawa (13.12.2026). */
+.widelki-biegu { display: flex; flex-direction: column; gap: .35rem; margin: .5rem 0 .3rem; padding: .5rem .65rem;
+  border: 1px solid var(--linia); border-radius: 8px; font-size: .82rem; }
+.wiersz-widelek { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; cursor: help; }
+.wiersz-widelek .nazwa-widelek { min-width: 12rem; color: var(--tekst-slaby); }
+.wiersz-widelek .wskazowka { margin: 0; }
+@media (max-width: 480px) { .wiersz-widelek .nazwa-widelek { min-width: 0; flex-basis: 100%; } }

@@ -196,6 +196,31 @@ export function ustawBieg(e) {
   ];
   let wszystkieWiersze = false;
 
+  /*
+   * Widełki (13.12.2026): zielone / pomarańczowe / czerwone dla pięty przed
+   * linią bioder i kąta goleni — te same progi, którymi barwią się liczby
+   * i napis na filmie. Progi są stałe (nie zależą od wzrostu ani prędkości).
+   */
+  function widelki(cm) {
+    const blok = el("div", "widelki-biegu");
+    const fmt = (v) => String(v).replace(".", ",");
+    for (const [klucz, nazwa, jedn] of [["odlegloscPiety", "Pięta przed linią bioder", " cm"], ["katGoleni", "Kąt goleni", "°"]]) {
+      const [a, b] = NORMY_BIEGU[klucz].progi;
+      const w = el("div", "wiersz-widelek");
+      w.title = NORMY_BIEGU[klucz].opis;
+      w.append(el("span", "nazwa-widelek", nazwa));
+      if (klucz === "odlegloscPiety" && !cm) {
+        w.append(el("span", "wskazowka", "w centymetrach po wpisaniu wzrostu"));
+      } else {
+        w.append(el("span", "ocena-normy dobrze", `≤ ${fmt(a)}${jedn}`),
+          el("span", "ocena-normy uwaga", `${fmt(a)}–${fmt(b)}${jedn}`),
+          el("span", "ocena-normy poza", `> ${fmt(b)}${jedn}`));
+      }
+      blok.append(w);
+    }
+    return blok;
+  }
+
   function rysujStrony() {
     const w = stan.wynik;
     const j = w.jednostka;
@@ -245,7 +270,7 @@ export function ustawBieg(e) {
       : `＋ więcej (${ileDodatkowych}): kąt stopy, największe zgięcie kolana, opadanie bioder, głowy i środka ciężkości`);
     wiecej.type = "button";
     wiecej.onclick = () => { wszystkieWiersze = !wszystkieWiersze; rysujStrony(); };
-    const czesci = [t, wiecej];
+    const czesci = [t, wiecej, widelki(cm)];
     if (malo) {
       czesci.unshift(el("p", "wskazowka uwaga-krokow",
         `Za mało kroków (lewa ${krokiOpis(krokow.L)}, prawa ${krokiOpis(krokow.P)}) — różnice między nogami są orientacyjne. Nagraj 10–20 s biegu.`));
@@ -385,13 +410,28 @@ export function ustawBieg(e) {
       ctx.moveTo(bx, py - grubosc * 4);
       ctx.lineTo(px, py - grubosc * 4);
       ctx.stroke();
-      const opis = `${krok.strona === "L" ? "lewa" : "prawa"}: ${znak(krok.pietaPrzedBiodrami)} ${stan.wynik.jednostka} · goleń ${znak(krok.katGoleni, 0)}°`;
+      /*
+       * Osobne kolory (13.12.2026): odległość pięty — wg progów odległości,
+       * kąt goleni — wg progów goleni. Wcześniej cały napis miał kolor odległości.
+       */
+      const kolorOceny = (o) => (o === "poza" ? "#ff4d4d" : o === "uwaga" ? "#ffb020" : o === "dobrze" ? "#3fdc7c" : "#ffffff");
+      const czesci = [
+        [`${krok.strona === "L" ? "lewa" : "prawa"}: `, "#ffffff"],
+        [`${znak(krok.pietaPrzedBiodrami)} ${stan.wynik.jednostka}`, kolorOceny(norma)],
+        [" · goleń ", "#ffffff"],
+        [`${znak(krok.katGoleni, 0)}°`, kolorOceny(ocenaNormy("katGoleni", krok.katGoleni))],
+      ];
       ctx.font = `600 ${Math.max(12, w / 60)}px system-ui, sans-serif`;
       ctx.lineWidth = grubosc * 1.5;
       ctx.strokeStyle = "rgba(0,0,0,.75)";
-      const tx = Math.min(Math.max(8, Math.min(bx, px)), w - ctx.measureText(opis).width - 8);
-      ctx.strokeText(opis, tx, py - grubosc * 8);
-      ctx.fillText(opis, tx, py - grubosc * 8);
+      const szerokosc = czesci.reduce((a, [t]) => a + ctx.measureText(t).width, 0);
+      let tx = Math.min(Math.max(8, Math.min(bx, px)), w - szerokosc - 8);
+      for (const [tekst, kolorCzesci] of czesci) {
+        ctx.strokeText(tekst, tx, py - grubosc * 8);
+        ctx.fillStyle = kolorCzesci;
+        ctx.fillText(tekst, tx, py - grubosc * 8);
+        tx += ctx.measureText(tekst).width;
+      }
     }
     ctx.restore();
     stan.kursor?.(i);

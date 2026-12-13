@@ -285,6 +285,7 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
    */
   const historia = [];   // { typ: "dodaj" } | { typ: "przesun", ksztalt, punkty }
   let chwyt = null;      // { ksztalt, tryb: "calosc" | 0 | "koniec", start, punkty }
+  let wybrany = null;    // kreska zaznaczona dotknięciem — do usunięcia (13.12.2026)
   const wPx = (p, r) => ({ x: p.x * r.width, y: p.y * r.height });
   const doOdcinka = (p, a, b) => {
     const dx = b.x - a.x, dy = b.y - a.y;
@@ -334,6 +335,8 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
       warstwa.style.cursor = "grabbing";
       return;
     }
+    wybrany = null;
+    stanPrzyciskow();
     rysowany = { narzedzie, kolor: KOLORY_RYSOWNIKA[kolor].kolor, punkty: [p] };
   });
   warstwa.addEventListener("pointermove", (e) => {
@@ -365,6 +368,8 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
     if (chwyt) {
       const ruszony = chwyt.ksztalt.punkty.some((x, n) => Math.hypot(x.x - chwyt.punkty[n].x, x.y - chwyt.punkty[n].y) > 0.002);
       if (ruszony) historia.push({ typ: "przesun", ksztalt: chwyt.ksztalt, punkty: chwyt.punkty });
+      // Dotknięcie bez ruchu zaznacza kreskę (drugie — odznacza); przesunięta też zostaje zaznaczona.
+      wybrany = ruszony || wybrany !== chwyt.ksztalt ? chwyt.ksztalt : null;
       chwyt = null;
       warstwa.style.cursor = "";
       odswiez();
@@ -413,20 +418,37 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
     const ostatni = historia.pop();
     if (ostatni?.typ === "przesun") ostatni.ksztalt.punkty = ostatni.punkty;
     else if (ostatni?.typ === "dodaj") ksztalty.splice(ksztalty.indexOf(ostatni.ksztalt), 1);
+    else if (ostatni?.typ === "usun") ksztalty.splice(Math.min(ostatni.indeks, ksztalty.length), 0, ostatni.ksztalt);
+    if (wybrany && !ksztalty.includes(wybrany)) wybrany = null;
     odswiez();
     stanPrzyciskow();
   };
   const wyczysc = przycisk("wyczyść", "link");
   wyczysc.onclick = () => wyczyscWszystko();
+  const usun = przycisk("🗑 usuń zaznaczoną");
+  usun.title = "Usuń zaznaczoną kreskę (dotknij kreski, potem tu — albo klawisz Delete)";
+  usun.onclick = () => usunWybrany();
+  function usunWybrany() {
+    if (!wybrany) return;
+    const indeks = ksztalty.indexOf(wybrany);
+    if (indeks >= 0) {
+      ksztalty.splice(indeks, 1);
+      historia.push({ typ: "usun", ksztalt: wybrany, indeks });
+    }
+    wybrany = null;
+    odswiez();
+    stanPrzyciskow();
+  }
   const grupaEdycji = el("div", "rysownik-grupa");
-  grupaEdycji.append(cofnij, wyczysc);
+  grupaEdycji.append(usun, cofnij, wyczysc);
   if (zapiszKlatke) {
     const zapisz = przycisk("📷 Zapisz klatkę");
     zapisz.title = "Klatka z kreskami — pobierz albo wyślij klientowi";
-    zapisz.onclick = zapiszKlatke;
+    // Bez białej poświaty zaznaczenia na zapisanej klatce.
+    zapisz.onclick = () => { wybrany = null; odswiez(); stanPrzyciskow(); zapiszKlatke(); };
     grupaEdycji.append(zapisz);
   }
-  const wskazowka = el("span", "wskazowka", "Rysuj po filmie — ▶︎, klatki i tempo działają dalej. Przeciągnij kreskę, żeby ją przesunąć, a jej koniec — żeby zmienić kierunek.");
+  const wskazowka = el("span", "wskazowka", "Rysuj po filmie — ▶︎, klatki i tempo działają dalej. Przeciągnij kreskę, żeby ją przesunąć, a jej koniec — żeby zmienić kierunek. Dotknij kreski i „🗑”, żeby ją usunąć.");
   pasek.replaceChildren(grupaKolorow, grupaNarzedzi, grupaEdycji, wskazowka);
   const zaznacz = () => {
     for (const b of przyciskiKolorow) b.classList.toggle("wybrany", b.dataset.id === kolor);
@@ -435,12 +457,14 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
   const stanPrzyciskow = () => {
     cofnij.disabled = !historia.length;
     wyczysc.disabled = !ksztalty.length;
+    usun.disabled = !wybrany;
   };
   function wyczyscWszystko() {
     ksztalty.length = 0;
     historia.length = 0;
     rysowany = null;
     chwyt = null;
+    wybrany = null;
     odswiez();
     stanPrzyciskow();
   }
@@ -448,9 +472,14 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
   stanPrzyciskow();
 
   document.addEventListener("keydown", (e) => {
-    if (wlaczona && (e.ctrlKey || e.metaKey) && e.key === "z" && !document.querySelector(".rysownik")) {
+    if (!wlaczona || document.querySelector(".rysownik")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === "z") {
       e.preventDefault();
       cofnij.click();
+    } else if ((e.key === "Delete" || e.key === "Backspace") && wybrany
+      && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      usunWybrany();
     }
   });
 
@@ -460,7 +489,7 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
       warstwa.classList.toggle("aktywna", tak);
       scena.classList.toggle("rysuje", tak);
       pasek.classList.toggle("ukryty", !tak);
-      if (!tak) rysowany = null;
+      if (!tak) { rysowany = null; wybrany = null; stanPrzyciskow(); odswiez(); }
     },
     wlaczona: () => wlaczona,
     liczba: () => ksztalty.length,
@@ -469,6 +498,13 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
     rysuj(ctx, w, h) {
       const grubosc = Math.max(3, Math.round(Math.max(w, h) / 160));
       const wPikselach = (k) => ({ ...k, punkty: k.punkty.map((p) => ({ x: p.x * w, y: p.y * h })) });
+      // Zaznaczona kreska — biała poświata pod spodem.
+      if (wybrany && ksztalty.includes(wybrany)) {
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        rysujKsztalt(ctx, { ...wPikselach(wybrany), kolor: "#FFFFFF" }, grubosc * 2.6);
+        ctx.restore();
+      }
       for (const k of ksztalty) rysujKsztalt(ctx, wPikselach(k), grubosc);
       if (rysowany && rysowany.punkty.length > 1) rysujKsztalt(ctx, wPikselach(rysowany), grubosc);
     },

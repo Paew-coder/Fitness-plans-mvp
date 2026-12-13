@@ -1779,6 +1779,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **183. Przesuwanie narysowanych kresek na filmie — 13.12.2026.** W trybie „✏️ Rysuj” chwyt za narysowaną kreskę, strzałkę, okrąg albo odręczny kształt przesuwa go w całości; chwyt za koniec linii lub strzałki zmienia tylko ten koniec (kierunek i długość). Kursor „rączka” nad kreską. „Cofnij” cofa też przesunięcia.
 
+**184. Usuwanie pojedynczej kreski, dwukolorowy napis kontaktu i widełki norm — 13.12.2026.** Rysowanie na filmie: dotknięcie kreski zaznacza ją (biała poświata), „🗑 usuń zaznaczoną” albo Delete ją usuwa, „cofnij” przywraca. Napis przy pierwszym kontakcie: odległość pięty i kąt goleni mają osobne kolory, każdy wg swoich progów. Panel biegu: widełki zielone / pomarańczowe / czerwone dla pięty przed linią bioder (≤ 15 / 15–25 / > 25 cm) i kąta goleni (≤ 7 / 7–10 / > 10°). Progi stałe — nie zależą od wzrostu ani prędkości.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

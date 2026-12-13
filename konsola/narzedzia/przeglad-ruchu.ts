@@ -515,6 +515,24 @@ await zSerwerem(4231, async ({ adres }) => {
     sprawdz("…kreskę da się przesunąć, „cofnij” wraca ją na miejsce",
       yPrzed !== null && yPo !== null && yCofniete !== null && yPo - yPrzed > 0.15 && Math.abs(yCofniete - yPrzed) < 0.01,
       `środek ${yPrzed?.toFixed(2)} → ${yPo?.toFixed(2)} → ${yCofniete?.toFixed(2)}`);
+    // Usuwanie pojedynczej kreski (13.12.2026): dotknięcie zaznacza, „🗑” usuwa, „cofnij” przywraca.
+    const czerwoneTeraz = await czerwoneNaFilmie();
+    await s.mouse.move(scenaRys.x + scenaRys.width * 0.45, scenaRys.y + scenaRys.height * 0.4);
+    await s.mouse.down();
+    await s.mouse.up();
+    const usunRys = s.locator("#pasek-rysowania button:has-text('usuń zaznaczoną')");
+    // Kreska mogła być zaznaczona po przesunięciu — wtedy dotknięcie odznacza; drugie zaznacza.
+    if (!await usunRys.isEnabled()) {
+      await s.mouse.down();
+      await s.mouse.up();
+    }
+    const zaznaczona = await usunRys.isEnabled();
+    if (zaznaczona) await usunRys.click();
+    const poUsunieciu = await czerwoneNaFilmie();
+    await s.click("#pasek-rysowania button:has-text('cofnij')");
+    sprawdz("…dotknięcie zaznacza kreskę, „🗑 usuń zaznaczoną” ją zdejmuje, „cofnij” przywraca",
+      zaznaczona && poUsunieciu < kreskiPrzed + 50 && await czerwoneNaFilmie() > czerwoneTeraz - 50,
+      `${czerwoneTeraz} → ${poUsunieciu} px`);
     const wyczyscRys = s.locator("#pasek-rysowania button:has-text('wyczyść')");
     if (await wyczyscRys.isEnabled()) await wyczyscRys.click();
     await s.click("#rysuj-na-klatce");
