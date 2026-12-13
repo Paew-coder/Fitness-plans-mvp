@@ -276,23 +276,107 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
     const r = warstwa.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
+  /*
+   * Przesuwanie narysowanych kresek (13.12.2026). Trener: „daj mi możliwość
+   * przesuwania już narysowanych kresek / strzałek”. Chwyt za kreskę — cała
+   * jedzie; chwyt za koniec linii albo strzałki — zmienia się tylko ten koniec
+   * (kierunek i długość). Gdzie indziej — rysuje się nowa. „Cofnij” cofa też
+   * przesunięcie.
+   */
+  const historia = [];   // { typ: "dodaj" } | { typ: "przesun", ksztalt, punkty }
+  let chwyt = null;      // { ksztalt, tryb: "calosc" | 0 | "koniec", start, punkty }
+  const wPx = (p, r) => ({ x: p.x * r.width, y: p.y * r.height });
+  const doOdcinka = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy;
+    const t = d2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / d2)) : 0;
+    return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+  };
+  const odleglosc = (k, p, r) => {
+    const q = wPx(p, r);
+    const pts = k.punkty.map((x) => wPx(x, r));
+    const [a, b] = [pts[0], pts.at(-1)];
+    if (k.narzedzie === "okrag") {
+      const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const rx = Math.max(1, Math.abs(b.x - a.x) / 2), ry = Math.max(1, Math.abs(b.y - a.y) / 2);
+      const kat = Math.atan2((q.y - c.y) / ry, (q.x - c.x) / rx);
+      return Math.hypot(q.x - (c.x + rx * Math.cos(kat)), q.y - (c.y + ry * Math.sin(kat)));
+    }
+    if (k.narzedzie === "reka") {
+      let min = Infinity;
+      for (let n = 1; n < pts.length; n++) min = Math.min(min, doOdcinka(q, pts[n - 1], pts[n]));
+      return min;
+    }
+    return doOdcinka(q, a, b);
+  };
+  const trafienie = (p, e) => {
+    const r = warstwa.getBoundingClientRect();
+    const tol = e.pointerType === "mouse" ? 10 : 22;
+    for (let n = ksztalty.length - 1; n >= 0; n--) {
+      const k = ksztalty[n];
+      if (k.narzedzie === "linia" || k.narzedzie === "strzalka") {
+        const q = wPx(p, r);
+        if (Math.hypot(q.x - wPx(k.punkty.at(-1), r).x, q.y - wPx(k.punkty.at(-1), r).y) <= tol) return { ksztalt: k, tryb: "koniec" };
+        if (Math.hypot(q.x - wPx(k.punkty[0], r).x, q.y - wPx(k.punkty[0], r).y) <= tol) return { ksztalt: k, tryb: 0 };
+      }
+      if (odleglosc(k, p, r) <= tol) return { ksztalt: k, tryb: "calosc" };
+    }
+    return null;
+  };
   warstwa.addEventListener("pointerdown", (e) => {
     if (!wlaczona) return;
     e.preventDefault();
     warstwa.setPointerCapture?.(e.pointerId);
-    rysowany = { narzedzie, kolor: KOLORY_RYSOWNIKA[kolor].kolor, punkty: [punkt(e)] };
+    const p = punkt(e);
+    const t = trafienie(p, e);
+    if (t) {
+      chwyt = { ...t, start: p, punkty: t.ksztalt.punkty.map((x) => ({ ...x })) };
+      warstwa.style.cursor = "grabbing";
+      return;
+    }
+    rysowany = { narzedzie, kolor: KOLORY_RYSOWNIKA[kolor].kolor, punkty: [p] };
   });
   warstwa.addEventListener("pointermove", (e) => {
-    if (!rysowany) return;
     const p = punkt(e);
+    if (chwyt) {
+      const { ksztalt, tryb, start, punkty } = chwyt;
+      if (tryb === "calosc") {
+        const [dx, dy] = [p.x - start.x, p.y - start.y];
+        ksztalt.punkty = punkty.map((x) => ({ x: x.x + dx, y: x.y + dy }));
+      } else if (tryb === "koniec") ksztalt.punkty[ksztalt.punkty.length - 1] = p;
+      else ksztalt.punkty[0] = p;
+      odswiez();
+      return;
+    }
+    if (!rysowany) {
+      // Kursor: „rączka” nad kreską, krzyżyk w pustym miejscu.
+      if (wlaczona && e.pointerType === "mouse") {
+        const t = trafienie(p, e);
+        warstwa.style.cursor = !t ? "" : t.tryb === "calosc" ? "grab" : "crosshair";
+        warstwa.title = t ? (t.tryb === "calosc" ? "Przeciągnij, żeby przesunąć" : "Przeciągnij koniec, żeby zmienić kierunek") : "";
+      }
+      return;
+    }
     if (rysowany.narzedzie === "reka") rysowany.punkty.push(p);
     else rysowany.punkty[1] = p;
     odswiez();
   });
   const koniec = () => {
+    if (chwyt) {
+      const ruszony = chwyt.ksztalt.punkty.some((x, n) => Math.hypot(x.x - chwyt.punkty[n].x, x.y - chwyt.punkty[n].y) > 0.002);
+      if (ruszony) historia.push({ typ: "przesun", ksztalt: chwyt.ksztalt, punkty: chwyt.punkty });
+      chwyt = null;
+      warstwa.style.cursor = "";
+      odswiez();
+      stanPrzyciskow();
+      return;
+    }
     if (!rysowany) return;
     const [a, b] = [rysowany.punkty[0], rysowany.punkty.at(-1)];
-    if (rysowany.punkty.length > 1 && Math.hypot(b.x - a.x, b.y - a.y) > 0.01) ksztalty.push(rysowany);
+    if (rysowany.punkty.length > 1 && Math.hypot(b.x - a.x, b.y - a.y) > 0.01) {
+      ksztalty.push(rysowany);
+      historia.push({ typ: "dodaj", ksztalt: rysowany });
+    }
     rysowany = null;
     odswiez();
     stanPrzyciskow();
@@ -324,8 +408,14 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
   });
   grupaNarzedzi.append(...przyciskiNarzedzi);
   const cofnij = przycisk("↶ cofnij");
-  cofnij.title = "Cofnij ostatnią kreskę (Ctrl+Z)";
-  cofnij.onclick = () => { ksztalty.pop(); odswiez(); stanPrzyciskow(); };
+  cofnij.title = "Cofnij ostatnią kreskę albo przesunięcie (Ctrl+Z)";
+  cofnij.onclick = () => {
+    const ostatni = historia.pop();
+    if (ostatni?.typ === "przesun") ostatni.ksztalt.punkty = ostatni.punkty;
+    else if (ostatni?.typ === "dodaj") ksztalty.splice(ksztalty.indexOf(ostatni.ksztalt), 1);
+    odswiez();
+    stanPrzyciskow();
+  };
   const wyczysc = przycisk("wyczyść", "link");
   wyczysc.onclick = () => wyczyscWszystko();
   const grupaEdycji = el("div", "rysownik-grupa");
@@ -336,19 +426,21 @@ export function warstwaRysowania({ scena, pasek, odswiez, zapiszKlatke = null })
     zapisz.onclick = zapiszKlatke;
     grupaEdycji.append(zapisz);
   }
-  const wskazowka = el("span", "wskazowka", "Rysuj po filmie — ▶︎, klatki i tempo działają dalej.");
+  const wskazowka = el("span", "wskazowka", "Rysuj po filmie — ▶︎, klatki i tempo działają dalej. Przeciągnij kreskę, żeby ją przesunąć, a jej koniec — żeby zmienić kierunek.");
   pasek.replaceChildren(grupaKolorow, grupaNarzedzi, grupaEdycji, wskazowka);
   const zaznacz = () => {
     for (const b of przyciskiKolorow) b.classList.toggle("wybrany", b.dataset.id === kolor);
     for (const b of przyciskiNarzedzi) b.classList.toggle("wybrany", b.dataset.id === narzedzie);
   };
   const stanPrzyciskow = () => {
-    cofnij.disabled = !ksztalty.length;
+    cofnij.disabled = !historia.length;
     wyczysc.disabled = !ksztalty.length;
   };
   function wyczyscWszystko() {
     ksztalty.length = 0;
+    historia.length = 0;
     rysowany = null;
+    chwyt = null;
     odswiez();
     stanPrzyciskow();
   }

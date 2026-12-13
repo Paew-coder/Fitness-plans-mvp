@@ -496,6 +496,25 @@ await zSerwerem(4231, async ({ adres }) => {
       kreskiPo > kreskiPrzed + 300
         && await s.evaluate(() => (window as any).__analizaRuchu.stan().biezaca) === klatkaRys + 1
         && await czerwoneNaFilmie() > kreskiPrzed + 300, `${kreskiPrzed} → ${kreskiPo}`);
+    // Przesuwanie narysowanej kreski (13.12.2026) — chwyt za środek, kreska jedzie w dół.
+    const srodekCzerwonych = () => s.evaluate(() => {
+      const c = document.querySelector("#nakladka") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0, sy = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 90 && d[i + 2] < 90 && d[i + 3] > 200) { n++; sy += Math.floor(i / 4 / c.width); }
+      return n ? sy / n / c.height : null;
+    });
+    const yPrzed = await srodekCzerwonych();
+    await s.mouse.move(scenaRys.x + scenaRys.width * 0.45, scenaRys.y + scenaRys.height * 0.4);
+    await s.mouse.down();
+    await s.mouse.move(scenaRys.x + scenaRys.width * 0.45, scenaRys.y + scenaRys.height * 0.6, { steps: 6 });
+    await s.mouse.up();
+    const yPo = await srodekCzerwonych();
+    await s.click("#pasek-rysowania button:has-text('cofnij')");
+    const yCofniete = await srodekCzerwonych();
+    sprawdz("…kreskę da się przesunąć, „cofnij” wraca ją na miejsce",
+      yPrzed !== null && yPo !== null && yCofniete !== null && yPo - yPrzed > 0.15 && Math.abs(yCofniete - yPrzed) < 0.01,
+      `środek ${yPrzed?.toFixed(2)} → ${yPo?.toFixed(2)} → ${yCofniete?.toFixed(2)}`);
     const wyczyscRys = s.locator("#pasek-rysowania button:has-text('wyczyść')");
     if (await wyczyscRys.isEnabled()) await wyczyscRys.click();
     await s.click("#rysuj-na-klatce");
