@@ -128,6 +128,9 @@ const SLOWNIK = new Map([
   ["Jak trenować", "How to train"],
   ["▶ Prowadź mnie seria po serii", "▶ Guide me set by set"],
   ["Zakończ trening", "Finish workout"],
+  ["⏹ Zakończ trening", "⏹ Finish workout"],
+  ["Zakończyć trening?", "Finish the workout?"],
+  ["Wracam do serii", "Back to my sets"],
   ["Ćwiczenia bez oceny zapiszą się jako „OK\".", "Exercises without a rating will be saved as “OK”."],
   ["Jedna seria do odmowy. Wpisz ciężar i ile powtórzeń wyszło.",
     "One set to failure. Enter the weight and how many reps you got."],
@@ -491,6 +494,11 @@ const oIle = (t) => t.replace(/^o /, "");
  * (nazwę dnia, ocenę, opis serii).
  */
 const WZORY = [
+  // „Zakończ trening” w panelu prowadzenia (18.12.2026).
+  [/^Zostało serii: (\d+)\. Trening zapisze się z tym, co już wpisałeś\.$/,
+    (_, n) => `Sets left: ${n}. The workout will be saved with what you have entered.`],
+  [/^Ćwiczenia bez oceny \((\d+)\) zapiszą się jako „OK”\.$/,
+    (_, n) => `Exercises without a rating (${n}) will be saved as “OK”.`],
   // Notatka i nagrania klienta (29.11.2026).
   [/^Twoja notatka z tygodnia (\d+): $/, "Your note from week $1: "],
   [/^Najwyżej (\d+) s\. Najlepiej z boku, cała sylwetka w kadrze\.$/, "Up to $1 s. Best from the side, whole body in frame."],

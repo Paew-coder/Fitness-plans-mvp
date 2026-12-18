@@ -2991,7 +2991,7 @@ function rysujPanel() {
 
   const k = kroki[prowadzenie.krok];
   if (prowadzenie.doKiedy) {
-    panel.append(panelPrzerwy(k, d));
+    panel.append(panelPrzerwy(k, d), zakonczWczesniej(d, kroki, zrobione));
     uruchomOdliczanie();
     return;
   }
@@ -3002,6 +3002,38 @@ function rysujPanel() {
   }
   if (zrobione.has(k.klucz)) panel.append(przegladZrobionej(k, kroki, zrobione, d));
   panel.append(k.typ === "topset" ? panelTopSetu(k, kroki) : panelSerii(k, kroki, d));
+  panel.append(zakonczWczesniej(d, kroki, zrobione));
+}
+
+/*
+ * „Zakończ trening” w panelu prowadzenia (18.12.2026). Trener: „dodajmy
+ * możliwość kończenia treningu z tego panelu, który liczy też przerwy — teraz
+ * trzeba się cofnąć do poprzedniego”. Pod serią i pod przerwą; gdy zostały
+ * serie — najpierw pytanie, co się z nimi stanie.
+ */
+function zakonczWczesniej(d, kroki, zrobione) {
+  const stopka = el("div", "zakoncz-z-panelu");
+  if (d.ukonczony) return stopka;
+  const przycisk = el("button", "poboczny szeroki", "⏹ Zakończ trening");
+  przycisk.onclick = async () => {
+    const zostalo = kroki.filter((k) => !zrobione.has(k.klucz)).length;
+    if (zostalo > 0) {
+      const bezOceny = d.cwiczenia.filter((c) => !c.feedback && !c.maks).length;
+      const tak = await okienko({
+        tytul: "Zakończyć trening?",
+        akapity: [
+          `Zostało serii: ${zostalo}. Trening zapisze się z tym, co już wpisałeś.`,
+          ...(bezOceny > 0 ? [`Ćwiczenia bez oceny (${bezOceny}) zapiszą się jako „OK”.`] : []),
+        ],
+        tak: "Zakończ trening",
+        nie: "Wracam do serii",
+      });
+      if (!tak) return;
+    }
+    zakonczTrening();
+  };
+  stopka.append(przycisk);
+  return stopka;
 }
 
 /**

@@ -1445,10 +1445,21 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     `B2 ${poSkoku} → ${await panel.locator(".panel-gora .nazwa").innerText()} ${await seriaNaPanelu()} · `
       + `${await kafel("B1").innerText()} / ${await kafel("B2").innerText()}`);
 
+  // „⏹ Zakończ trening” pod panelem serii i pod przerwą (18.12.2026) — z pytaniem.
+  sprawdz("„⏹ Zakończ trening” w panelu prowadzenia (pod serią albo przerwą)",
+    await panel.locator(".zakoncz-z-panelu button").count() === 1);
+  await panel.locator(".zakoncz-z-panelu button").click();
+  await s.waitForSelector(".okienko");
+  const pytanieKonca = await s.locator(".okienko").innerText();
+  await s.locator(".okienko button", { hasText: "Wracam do serii" }).click();
+  sprawdz("…pyta, ile serii zostało; „Wracam do serii” zostaje w prowadzeniu",
+    /Zostało serii: \d+/.test(pytanieKonca) && await s.locator("#ekran-seria:not(.ukryty)").count() === 1,
+    pytanieKonca.replace(/\n+/g, " | ").slice(0, 90));
+
   // Do końca dnia — ostatni panel domyka trening tak samo, jak przycisk
   // na liście.
   for (let i = 0; i < 20; i++) {
-    if (await panel.getByRole("button", { name: "Zakończ trening" }).count() > 0) break;
+    if (await panel.getByRole("button", { name: "Zakończ trening", exact: true }).count() > 0) break;
     if (await s.locator("#licznik").count() > 0) {
       await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
     } else {
@@ -1457,11 +1468,12 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     await s.waitForTimeout(120);
   }
   sprawdz("ostatni panel domyka trening",
-    await panel.getByRole("button", { name: "Zakończ trening" }).count() === 1);
+    await panel.getByRole("button", { name: "Zakończ trening", exact: true }).count() === 1
+      && await panel.locator(".zakoncz-z-panelu").count() === 0);
   sprawdz("po ostatniej serii nie ma już przerwy",
     await s.locator("#licznik").count() === 0);
 
-  await panel.getByRole("button", { name: "Zakończ trening" }).click();
+  await panel.getByRole("button", { name: "Zakończ trening", exact: true }).click();
   await s.waitForSelector("#ekran-tygodnie:not(.ukryty)");
   await s.waitForTimeout(500);
   const poProwadzeniu = await api(`/api/klient/${golySciezka.replace("/k/", "")}`);

@@ -1789,6 +1789,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **188. Sygnał z ciężaru: cięższa seria z mniejszą liczbą powtórzeń — 18.12.2026.** Liczy się jak „za łatwe” także wtedy, gdy powtórzeń jest mniej niż w planie, ale seria przeliczona na powtórzenia z planu (tabela RPE, RPE planu) daje więcej niż ciężar planu — np. 120 × 4 zamiast 100 × 5. Słabsza po przeliczeniu — nic.
 
+**189. „⏹ Zakończ trening” w panelu prowadzenia — 18.12.2026.** Trener: kończenie treningu wymagało cofnięcia się z panelu, który liczy przerwy, do listy dnia. Przycisk stoi teraz pod panelem serii i pod przerwą; gdy zostały serie, okienko mówi ile i że ćwiczenia bez oceny zapiszą się jako „OK” („Zakończ trening” / „Wracam do serii”). Po wszystkich seriach — jak dotąd panel końca. Wersja angielska, SW `trening-v113`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
