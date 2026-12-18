@@ -519,6 +519,7 @@ function rysujHistorieCwiczenia(h) {
       el("span", `odznaka ${c.status === "wysłany" ? "wyslany" : c.status === "szkic" ? "szkic" : ""}`, c.status));
     karta.append(naglowek);
     if (c.dataStartu) karta.append(el("p", "wskazowka", `start ${dataKrotko(c.dataStartu)}`));
+    if (c.status !== "zakończony") karta.append(panelZmiany1RM(c, h.cwiczenieId));
     for (const poz of c.pozycje) {
       karta.append(el("h4", "", `Dzień ${RZYMSKIE[poz.dzien - 1] ?? poz.dzien} · ${poz.lp}`));
       const tabela = el("table", "tabela-historii-cwiczenia");
@@ -572,6 +573,99 @@ function rysujHistorieCwiczenia(h) {
     siatka.append(karta);
   }
   kontener.append(siatka);
+}
+
+/*
+ * Zmiana ciężarów od następnego treningu (18.12.2026). Trener: „jak widzę coś
+ * takiego w historii ćwiczenia i chciałbym zwiększyć mu ciężary w obecnym
+ * planie — np. wszystkie dni w 9.0 o 2,5 kg”. „+2,5 kg” liczy serwer: najmniejsze
+ * 1RM, przy którym każdy niezrobiony tydzień idzie co najmniej o 2,5 kg w górę.
+ * Podgląd „było → będzie”, zrobione tygodnie bez zmian.
+ */
+function panelZmiany1RM(c, cwiczenieId) {
+  const blok = el("details", "zmien-ciezary");
+  blok.append(el("summary", "", `⬆⬇ Zmień ciężary od następnego treningu${c.oneRMPlanu ? ` · 1RM ${kgKrotko(c.oneRMPlanu)} kg` : ""}`));
+  const przyciski = el("div", "przyciski-zmiany-1rm");
+  const pole = el("input");
+  pole.type = "number"; pole.step = "0.1"; pole.min = "1"; pole.inputMode = "decimal";
+  pole.placeholder = "1RM"; pole.setAttribute("aria-label", "Nowe 1RM w kg");
+  if (c.oneRMPlanu) pole.value = String(c.oneRMPlanu);
+  const podglad = el("div", "podglad-zmiany-1rm");
+  const stan = el("p", "wskazowka", "Wybierz, o ile zmienić ciężary, albo wpisz nowe 1RM.");
+  const zatwierdzEtykieta = el("label", "zatwierdz-1rm");
+  const zatwierdz = el("input");
+  zatwierdz.type = "checkbox"; zatwierdz.checked = true;
+  zatwierdzEtykieta.append(zatwierdz, " klient zobaczy od razu");
+  const zapisz = el("button", "glowny", "Zapisz nowe ciężary");
+  zapisz.disabled = true;
+  let biezace = null;
+  const pokaz = async (cialo) => {
+    stan.textContent = "Liczę…";
+    try {
+      const p = await api(`/api/plany/${c.planId}/1rm-podglad`, { method: "POST", body: { cwiczenieId, ...cialo } });
+      biezace = p.oneRM;
+      pole.value = String(p.oneRM);
+      podglad.replaceChildren();
+      const tabela = el("table", "tabela-historii-cwiczenia");
+      const gl = el("tr");
+      for (const n of ["T", "Gdzie", "Było", "Będzie"]) gl.append(el("th", "", n));
+      tabela.append(gl);
+      for (const w of p.wiersze) {
+        const r = el("tr", w.zrobiony ? "bez-wpisu" : "");
+        const roznica = w.przed !== null && w.po !== null ? w.po - w.przed : 0;
+        r.append(el("td", "tydzien", `T${w.tydzien}${w.zrobiony ? " ✓" : ""}`),
+          el("td", "", `Dzień ${RZYMSKIE[w.dzien - 1] ?? w.dzien} · ${w.lp}`),
+          el("td", "mono", w.przed !== null ? `${kgKrotko(w.przed)} kg` : "—"),
+          el("td", `mono ${roznica > 0 ? "wzrost" : roznica < 0 ? "spadek" : ""}`,
+            w.zrobiony ? "zrobione — bez zmian" : w.po !== null ? `${kgKrotko(w.po)} kg${roznica ? ` (${roznica > 0 ? "+" : ""}${kgKrotko(roznica)})` : ""}` : "—"));
+        tabela.append(r);
+      }
+      podglad.append(tabela);
+      stan.textContent = `1RM ${kgKrotko(p.oneRMTeraz)} → ${kgKrotko(p.oneRM)} kg. Zrobione tygodnie zostają przy starym 1RM.`
+        + (p.czekajaInneZmiany ? " W tym planie czekają już inne Twoje zmiany — tę zatwierdzisz razem z nimi w planie." : "");
+      zatwierdzEtykieta.classList.toggle("ukryty", !!p.czekajaInneZmiany || c.status === "szkic");
+      zapisz.disabled = !(p.oneRM > 0) || p.oneRM === p.oneRMTeraz;
+    } catch (err) {
+      stan.textContent = err.message;
+      zapisz.disabled = true;
+    }
+  };
+  for (const kg of [-2.5, 2.5, 5]) {
+    const b = el("button", "", `${kg > 0 ? "+" : "−"}${kgKrotko(Math.abs(kg))} kg`);
+    b.type = "button";
+    b.title = `Każdy niezrobiony tydzień ${kg > 0 ? "co najmniej o" : "o"} ${kgKrotko(Math.abs(kg))} kg ${kg > 0 ? "w górę" : "w dół"}`;
+    b.onclick = () => pokaz({ kg });
+    przyciski.append(b);
+  }
+  const pokazPole = el("button", "link", "pokaż dla tego 1RM");
+  pokazPole.type = "button";
+  pokazPole.onclick = () => pokaz({ oneRM: Number(String(pole.value).replace(",", ".")) });
+  pole.onkeydown = (e) => { if (e.key === "Enter") pokazPole.click(); };
+  const wpis = el("label", "wpis-1rm");
+  wpis.append("albo 1RM ", pole, " kg ", pokazPole);
+  przyciski.append(wpis);
+  zapisz.onclick = async () => {
+    if (!biezace) return;
+    zapisz.disabled = true;
+    try {
+      const r = await api(`/api/plany/${c.planId}/1rm-od-teraz`, { method: "POST",
+        body: { cwiczenieId, oneRM: biezace, zatwierdz: zatwierdz.checked } });
+      const info = r.zatwierdzone ? "Zapisane — klient widzi nowe ciężary."
+        : r.czeka ? "Zapisane — zmiana czeka na zatwierdzenie w planie (klient widzi jeszcze stare ciężary)."
+          : "Zapisane.";
+      await pokazHistorieCwiczenia();
+      const nowy = document.querySelector(".zmien-ciezary > .wskazowka");
+      if (nowy) nowy.textContent = info;
+      document.querySelector(".zmien-ciezary")?.setAttribute("open", "");
+    } catch (err) {
+      stan.textContent = err.message;
+      zapisz.disabled = false;
+    }
+  };
+  const akcje = el("div", "akcje-zmiany-1rm");
+  akcje.append(zatwierdzEtykieta, zapisz);
+  blok.append(przyciski, stan, podglad, akcje);
+  return blok;
 }
 
 /** Wykres 1RM ćwiczenia: z planu (schodki), szacunek bez RPE i z RPE — trening po treningu. */

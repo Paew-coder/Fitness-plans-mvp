@@ -48,6 +48,7 @@ import { TABELA_RPE } from "../silnik/src/dane/tabele.ts";
 import { filmyCwiczenia, idZLinkuYoutube, kartaDlaKlienta, kartaPodgladu, kartaRozgrzewki } from "../silnik/src/wideo.ts";
 import { BOJE, bojGlownySlotu, DWUBOJ, PAUZOWANE } from "../silnik/src/szablon-boju.ts";
 import { ciezarPlanuTreningu, kierunekZmiany1RM, skalibruj, sygnalZSerii } from "./kalibracja.ts";
+import { noweSerieMaksymalne, oneRMNaZmiane, podglad1RM } from "./zmiana-1rm.ts";
 import { dodajWlasne, wczytajWlasne, zarejestrujWlasne, zmienWlasne } from "./cwiczenia-wlasne.ts";
 import { poprawCwiczenie, przywrocCwiczenie, uzycieCwiczenia, zarejestrujPoprawki } from "./poprawki-cwiczen.ts";
 import { zastosujSzablon } from "../silnik/src/szablony-planow.ts";
@@ -2449,6 +2450,36 @@ const serwer = createServer(async (req, res) => {
       // przy jednym powtórzeniu do odmowy %1RM wynosi 100, więc taki wpis
       // znaczy dokładnie „tyle wynosi 1RM" i przechodzi tą samą drogą,
       // co seria maksymalna z arkusza.
+      /*
+       * Zmiana ciężarów od następnego treningu (18.12.2026) — z „Historii
+       * ćwiczenia”. Podgląd: o ile kg (najmniejsze 1RM, przy którym każdy
+       * niezrobiony tydzień zmienia się co najmniej o tyle) albo wprost 1RM.
+       * Zapis: zrobione tygodnie zostają przy starym 1RM. „zatwierdz” — klient
+       * widzi od razu, chyba że czekają inne zmiany trenera (wtedy nie ruszamy).
+       */
+      if (akcja === "/1rm-podglad" && req.method === "POST") {
+        const { cwiczenieId, oneRM, kg } = await cialo(req);
+        if (!cwiczenieId) return blad(res, "Brakuje ćwiczenia");
+        const wykonania = zapisany.wykonania ?? [];
+        const docelowe = Number(kg) ? oneRMNaZmiane(zapisany.plan, wykonania, cwiczenieId, Number(kg)) : Number(oneRM);
+        if (!(docelowe! > 0)) return blad(res, Number(kg)
+          ? "Tak się nie da — ćwiczenie nie liczy ciężaru z 1RM albo wszystkie tygodnie są już zrobione."
+          : "Podaj 1RM w kilogramach.");
+        return json(res, { ...podglad1RM(zapisany.plan, wykonania, cwiczenieId, docelowe!),
+          czekajaInneZmiany: Boolean(zapisany.wersjaKlienta) });
+      }
+      if (akcja === "/1rm-od-teraz" && req.method === "POST") {
+        const { cwiczenieId, oneRM, zatwierdz } = await cialo(req);
+        if (!cwiczenieId || !(Number(oneRM) > 0) || Number(oneRM) > 1000) return blad(res, "Brakuje ćwiczenia albo 1RM");
+        const czekalyInne = Boolean(zapisany.wersjaKlienta);
+        const plan = structuredClone(zapisany.plan);
+        plan.serieMaksymalne = noweSerieMaksymalne(plan, zapisany.wykonania ?? [], cwiczenieId, Number(oneRM));
+        let wynik = magazyn.zapisz({ ...zapisany, plan });
+        const zatwierdzone = Boolean(zatwierdz) && !czekalyInne && Boolean(wynik.wersjaKlienta);
+        if (zatwierdzone) wynik = magazyn.zatwierdzZmiany(wynik);
+        return json(res, { zatwierdzone, czeka: Boolean(wynik.wersjaKlienta), czekalyInne });
+      }
+
       if (akcja === "/1rm" && req.method === "POST") {
         const { cwiczenieId, oneRM } = await cialo(req);
         if (!cwiczenieId || !(oneRM > 0)) return blad(res, "Brakuje ćwiczenia albo wartości");

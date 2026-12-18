@@ -1240,3 +1240,15 @@ table.tabela-historii-cwiczenia td.tydzien { white-space: nowrap; font-weight: 6
 table.tabela-historii-cwiczenia tr.bez-wpisu td.plan { opacity: .75; }
 table.tabela-historii-cwiczenia .skad-ciezar { font-size: .72rem; color: var(--tekst-slaby); margin-top: .1rem; }
 table.tabela-historii-cwiczenia .znacznik-roznicy { margin-left: 0; }
+
+/* Zmiana ciężarów od następnego treningu (18.12.2026). */
+.zmien-ciezary { margin: .5rem 0 .3rem; padding: .45rem .6rem; border: 1px dashed var(--akcent, #3b6fe0); border-radius: 8px; }
+.zmien-ciezary summary { cursor: pointer; font-weight: 600; font-size: .88rem; color: var(--akcent, #3b6fe0); }
+.przyciski-zmiany-1rm { display: flex; flex-wrap: wrap; gap: .4rem .5rem; align-items: center; margin: .5rem 0 .3rem; }
+.przyciski-zmiany-1rm input { width: 5.5rem; }
+.zmien-ciezary label.wpis-1rm, .zmien-ciezary label.zatwierdz-1rm { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: center;
+  gap: .35rem; font-size: .84rem; font-family: inherit; text-transform: none; letter-spacing: normal; color: var(--tekst); }
+.zmien-ciezary > .wskazowka { margin: .2rem 0 .4rem; font-size: .8rem; }
+.podglad-zmiany-1rm td.wzrost { color: var(--dobrze, #1f9d55); font-weight: 600; }
+.podglad-zmiany-1rm td.spadek { color: var(--zle, #d64545); font-weight: 600; }
+.akcje-zmiany-1rm { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: flex-end; margin-top: .5rem; }
