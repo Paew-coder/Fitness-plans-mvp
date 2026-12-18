@@ -1787,6 +1787,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **187. Dwubój: inny ciężar w środku cyklu zmienia 1RM — 18.12.2026.** Trener: Clean w T1 6 × 2 po 43 kg przy planie 39 kg, a T2 dalej 40 kg. Dwubój był wyłączony z przeliczania 1RM serią roboczą; teraz w środku cyklu działa jak przy innych bojach (pierwsza kalibracja bez 1RM — nadal tylko próbą pojedynczego). 1RM dokładnie z ciężaru i procentu (bez proporcji do zaokrąglonego ciężaru planu). Sygnał z ciężaru działa też przy dwuboju. Treningi zapisane wcześniej — bez zmian (trener ustawia 1RM ręcznie albo klient zapisuje serie ponownie).
 
+**188. Sygnał z ciężaru: cięższa seria z mniejszą liczbą powtórzeń — 18.12.2026.** Liczy się jak „za łatwe” także wtedy, gdy powtórzeń jest mniej niż w planie, ale seria przeliczona na powtórzenia z planu (tabela RPE, RPE planu) daje więcej niż ciężar planu — np. 120 × 4 zamiast 100 × 5. Słabsza po przeliczeniu — nic.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

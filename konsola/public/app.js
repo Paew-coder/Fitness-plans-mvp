@@ -505,7 +505,7 @@ function rysujHistorieCwiczenia(h) {
   kontener.append(el("p", "opis-bloku",
     "Plan — tak, jak stoi teraz (po ocenach i zmianach). Pod ciężarem: skąd się wziął — 1RM tego tygodnia × % z tabeli RPE "
     + "× mnożnik z ocen klienta (każde „za łatwe” +5%, „za trudne” −5%, w cyklu), potem zaokrąglenie do skoku. "
-    + "Bez oceny liczy się zmiana ciężaru: seria cięższa z pełnymi powtórzeniami ≈ „za łatwe”, lżejsza ≈ „za trudne” — "
+    + "Bez oceny liczy się zmiana ciężaru: seria cięższa z pełnymi powtórzeniami (albo mocniejsza po przeliczeniu na powtórzenia z planu, np. 120 × 4 zamiast 100 × 5) ≈ „za łatwe”, lżejsza ≈ „za trudne” — "
     + "jeden sygnał na trening; gdy trening już zmienił 1RM w tę stronę („w 1RM”), mnożnik go nie dokłada. "
     + "Szacunek 1RM z treningu: bez RPE (seria jak do upadku, jak „Progress 1RM”) / z RPE planu przesuniętym oceną "
     + "(jak propozycja 1RM do następnego cyklu)."));
@@ -555,7 +555,7 @@ function rysujHistorieCwiczenia(h) {
         const ocena = el("td", `ocena-dziennika ${odczucie === "za trudne" ? "trudne" : odczucie === "za łatwe" ? "latwe" : ""}`,
           fb ?? (t.sygnal ? `≈ ${t.sygnal}` : "—"));
         if (!fb && t.sygnal) {
-          ocena.title = t.sygnal === "za łatwe" ? "Bez oceny — seria cięższa niż w planie z pełnymi powtórzeniami; liczy się jak „za łatwe”."
+          ocena.title = t.sygnal === "za łatwe" ? "Bez oceny — seria cięższa niż w planie, z pełnymi powtórzeniami albo mocniejsza po przeliczeniu na powtórzenia z planu; liczy się jak „za łatwe”."
             : "Bez oceny — seria lżejsza niż w planie; liczy się jak „za trudne”.";
         }
         if (t.wliczoneW1RM && (fb ?? t.sygnal) === t.wliczoneW1RM) {

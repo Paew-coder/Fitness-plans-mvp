@@ -2854,7 +2854,7 @@ const serwer = createServer(async (req, res) => {
           if (cwId && ciezarPlanu !== null && wTygodniu) {
             slot.tygodnie ??= {};
             const p = (slot.tygodnie[tydzien as 1] ??= {});
-            const sygnal = sygnalZSerii(serieWpisu(wpis), ciezarPlanu, wTygodniu.powtorzenia);
+            const sygnal = sygnalZSerii(serieWpisu(wpis), ciezarPlanu, wTygodniu.powtorzenia, wTygodniu.rpe);
             if (sygnal) p.sygnalCiezaru = sygnal; else delete p.sygnalCiezaru;
             const w1RM = kierunekZmiany1RM(cel.plan, cwId, positionId, tydzien);
             if (w1RM) p.wliczoneW1RM = w1RM; else delete p.wliczoneW1RM;

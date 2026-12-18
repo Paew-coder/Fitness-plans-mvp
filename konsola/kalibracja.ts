@@ -208,19 +208,32 @@ export type Sygnal = "za łatwe" | "za trudne";
  * łatwo. Analogicznie, jeżeli ktoś np. na ostatnią serię zmniejszył ciężar —
  * było trochę za ciężko, mimo że to mogła być tylko ostatnia seria”.
  *
- * Cięższa seria liczy się, gdy powtórzeń jest co najmniej tyle, ile w planie;
- * lżejsza — zawsze. Gdy są i cięższe, i lżejsze — decyduje późniejsza.
+ * Cięższa seria liczy się, gdy powtórzeń jest co najmniej tyle, ile w planie
+ * — albo mniej, ale po przeliczeniu na powtórzenia z planu (tabela RPE, RPE
+ * planu) wychodzi więcej niż ciężar planu. Trener, 18.12.2026: „zamiast
+ * 100 kg × 5 ktoś zrobił 120 kg × 4 — z tej serii zmieni się 1RM, więc
+ * powinna wpłynąć na ciężary”. Lżejsza — zawsze. Gdy są i cięższe, i lżejsze
+ * — decyduje późniejsza.
  */
 export function sygnalZSerii(
   serie: readonly { ciezar: number | null; powtorzenia: number | null }[],
-  ciezarPlanu: number, powtorzeniaPlanu: number,
+  ciezarPlanu: number, powtorzeniaPlanu: number, rpePlanu?: number,
 ): Sygnal | undefined {
   if (!(ciezarPlanu > 0)) return undefined;
+  // Ciężar tej serii przeliczony na powtórzenia z planu (przy RPE planu).
+  const naPlan = (ciezar: number, powtorzenia: number) => {
+    if (!rpePlanu || !(powtorzenia > 0)) return null;
+    const p = procent1RM(powtorzenia, rpePlanu);
+    const pPlan = procent1RM(powtorzeniaPlanu, rpePlanu);
+    return p && pPlan ? (ciezar * pPlan) / p : null;
+  };
   let sygnal: Sygnal | undefined;
   for (const s of serie) {
     if (!s.ciezar) continue;
-    if (s.ciezar > ciezarPlanu + 0.01 && (s.powtorzenia ?? 0) >= powtorzeniaPlanu) sygnal = "za łatwe";
-    else if (s.ciezar < ciezarPlanu - 0.01) sygnal = "za trudne";
+    if (s.ciezar > ciezarPlanu + 0.01) {
+      const powt = s.powtorzenia ?? 0;
+      if (powt >= powtorzeniaPlanu || (naPlan(s.ciezar, powt) ?? 0) > ciezarPlanu + 0.01) sygnal = "za łatwe";
+    } else if (s.ciezar < ciezarPlanu - 0.01) sygnal = "za trudne";
   }
   return sygnal;
 }

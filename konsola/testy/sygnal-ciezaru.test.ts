@@ -22,7 +22,9 @@ import { sygnalZSerii } from "../kalibracja.ts";
 test("sygnał z serii: cięższa z pełnymi powtórzeniami — za łatwe; lżejsza — za trudne; późniejsza decyduje", () => {
   const s = (ciezar: number, powtorzenia: number) => ({ ciezar, powtorzenia });
   assert.equal(sygnalZSerii([s(60, 5), s(60, 5), s(62.5, 5)], 60, 5), "za łatwe");
-  assert.equal(sygnalZSerii([s(60, 5), s(62.5, 3)], 60, 5), undefined, "cięższa, ale bez założonych powtórzeń — nic");
+  assert.equal(sygnalZSerii([s(60, 5), s(62.5, 3)], 60, 5, 8), undefined, "cięższa, mniej powtórzeń, przeliczona słabsza niż plan — nic");
+  assert.equal(sygnalZSerii([s(100, 5), s(120, 4)], 100, 5, 8), "za łatwe", "120 × 4 zamiast 100 × 5 — więcej niż plan po przeliczeniu");
+  assert.equal(sygnalZSerii([s(100, 5), s(120, 4)], 100, 5), undefined, "bez RPE planu nie ma czym przeliczyć");
   assert.equal(sygnalZSerii([s(60, 5), s(60, 5), s(55, 5)], 60, 5), "za trudne", "zejście na ostatnią serię");
   assert.equal(sygnalZSerii([s(62.5, 5), s(57.5, 5)], 60, 5), "za trudne", "i cięższa, i lżejsza — późniejsza");
   assert.equal(sygnalZSerii([s(60, 5), s(60, 4)], 60, 5), undefined, "ciężar jak w planie — nic (od tego jest ocena)");
@@ -107,7 +109,14 @@ describe("sygnał z ciężaru — trasy serwera", () => {
     assert.equal((await slot(planId, 2)).mnoznik, 0.95);
   });
 
-  test("cięższa, ale bez założonych powtórzeń — nic", async () => {
+  test("cięższa z mniejszą liczbą powtórzeń, ale mocniejsza po przeliczeniu — w górę", async () => {
+    const { planId, token } = await nowyPlan();
+    const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
+    await zapisz(token, [[P, R], [P, R], [P * 1.2, R - 1]]);
+    assert.equal((await slot(planId, 2)).mnoznik, 1.05);
+  });
+
+  test("cięższa, ale bez założonych powtórzeń i słabsza po przeliczeniu — nic", async () => {
     const { planId, token } = await nowyPlan();
     const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
     await zapisz(token, [[P, R], [P + 2.5, R - 2]]);
