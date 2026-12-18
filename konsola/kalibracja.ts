@@ -188,3 +188,53 @@ function zalezyOd1RM(plan: Plan, slot: SlotWyliczony, tydzien: number, oneRM: nu
   const poProbie = proba.tygodnie.find((t) => t.tydzien === tydzien)?.sloty.find((s) => s.positionId === slot.positionId);
   return typeof poProbie?.ciezar === "number" && poProbie.ciezar !== slot.ciezar;
 }
+
+// ── sygnał z ciężaru (18.12.2026) ────────────────────────────────────
+
+export type Sygnal = "za łatwe" | "za trudne";
+
+/**
+ * Trener: „jak ktoś robi w planie dany ciężar na dany zakres powtórzeń i nagle
+ * w którejś serii zwiększy ciężar i zrobi założony zakres powtórzeń — to ma
+ * być informacją, żeby delikatnie zwiększyć obciążenia, bo było trochę za
+ * łatwo. Analogicznie, jeżeli ktoś np. na ostatnią serię zmniejszył ciężar —
+ * było trochę za ciężko, mimo że to mogła być tylko ostatnia seria”.
+ *
+ * Cięższa seria liczy się, gdy powtórzeń jest co najmniej tyle, ile w planie;
+ * lżejsza — zawsze. Gdy są i cięższe, i lżejsze — decyduje późniejsza.
+ */
+export function sygnalZSerii(
+  serie: readonly { ciezar: number | null; powtorzenia: number | null }[],
+  ciezarPlanu: number, powtorzeniaPlanu: number,
+): Sygnal | undefined {
+  if (!(ciezarPlanu > 0)) return undefined;
+  let sygnal: Sygnal | undefined;
+  for (const s of serie) {
+    if (!s.ciezar) continue;
+    if (s.ciezar > ciezarPlanu + 0.01 && (s.powtorzenia ?? 0) >= powtorzeniaPlanu) sygnal = "za łatwe";
+    else if (s.ciezar < ciezarPlanu - 0.01) sygnal = "za trudne";
+  }
+  return sygnal;
+}
+
+/**
+ * Ciężar z planu, od którego klient zaczynał ten trening: gdy seria z tego
+ * samego treningu już przeliczyła 1RM, plan pokazuje dziś ciężar po zmianie —
+ * porównujemy z tym sprzed niej.
+ */
+export function ciezarPlanuTreningu(plan: Plan, cwiczenieId: string, positionId: string, tydzien: number, obecny: unknown): number | null {
+  const k = plan.serieMaksymalne.find((s) => s.cwiczenieId === cwiczenieId && s.kalibracja
+    && s.kalibracja.positionId === positionId && s.kalibracja.tydzien === tydzien)?.kalibracja;
+  if (k?.ciezarPlanu !== undefined) return k.ciezarPlanu;
+  return typeof obecny === "number" ? obecny : null;
+}
+
+/** W którą stronę seria z tego treningu zmieniła 1RM — albo nic. */
+export function kierunekZmiany1RM(plan: Plan, cwiczenieId: string, positionId: string, tydzien: number): Sygnal | undefined {
+  const k = plan.serieMaksymalne.find((s) => s.cwiczenieId === cwiczenieId && s.kalibracja
+    && s.kalibracja.positionId === positionId && s.kalibracja.tydzien === tydzien);
+  const przed = k?.kalibracja?.oneRMPrzed;
+  if (!k || przed === undefined || !(przed > 0)) return undefined;
+  const po = k.ciezar;
+  return po > przed * 1.001 ? "za łatwe" : po < przed * 0.999 ? "za trudne" : undefined;
+}

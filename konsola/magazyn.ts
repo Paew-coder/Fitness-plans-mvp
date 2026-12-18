@@ -846,7 +846,7 @@ export function kopiaJakoNowaWersja(zrodlo: ZapisanyPlan, wersja: number): Zapis
         ...slot,
         tygodnie: Object.fromEntries(
           Object.entries(slot.tygodnie ?? {}).map(([tydzien, parametry]) => {
-            const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, ...reszta } = parametry ?? {};
+            const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, ...reszta } = parametry ?? {};
             return [tydzien, reszta];
           }),
         ),

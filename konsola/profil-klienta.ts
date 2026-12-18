@@ -453,7 +453,8 @@ export function historiaCwiczenia(plany: readonly ZapisanyPlan[], cwiczenieId: s
         if (idPlanu !== cwiczenieId && idZrobione !== cwiczenieId) continue;
         const poz = pozycje.get(s.positionId) ?? { positionId: s.positionId, dzien: s.dzien, lp: s.lp.replace(/\.$/, ""), tygodnie: [] };
         const ts = t.topSety?.find((x) => x.positionId === s.positionId && x.cwiczenie?.id === cwiczenieId);
-        const tsKlienta = z.plan.sloty.find((x) => x.positionId === s.positionId)?.tygodnie?.[klucz as 1]?.topSetKlienta;
+        const parametryKlienta = z.plan.sloty.find((x) => x.positionId === s.positionId)?.tygodnie?.[klucz as 1];
+        const tsKlienta = parametryKlienta?.topSetKlienta;
         const serie = w && idZrobione === cwiczenieId ? serieWpisu(w).filter((x) => x.ciezar || x.powtorzenia) : [];
         const tydzienEkran = numerTygodniaNaEkranie(z.plan, klucz);
         // Szacunki 1RM z każdej serii tego treningu — do wykresu najlepsza.
@@ -496,6 +497,9 @@ export function historiaCwiczenia(plany: readonly ZapisanyPlan[], cwiczenieId: s
             oneRM: najlepszy && najlepszy.data === w.data ? najlepszy.bezRPE : null,
             oneRMzRPE: najlepszy && najlepszy.data === w.data ? najlepszy.zRPE : null,
           } : null,
+          // Sygnał z ciężaru (18.12.2026) i czy ten kierunek już poszedł w 1RM.
+          sygnal: parametryKlienta?.sygnalCiezaru ?? null,
+          wliczoneW1RM: parametryKlienta?.wliczoneW1RM ?? null,
           topSet: ts ? { rpe: ts.rpe, ciezar: typeof ts.ciezar === "number" ? ts.ciezar : null,
             kg: tsKlienta?.kg ?? null, feedback: tsKlienta?.feedback ?? null } : null,
         });

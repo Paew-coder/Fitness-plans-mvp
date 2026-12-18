@@ -463,7 +463,7 @@ function skadCiezar(p) {
   if (p.ciezar === null || !p.oneRM || !p.procent1RM) return p.ciezarOpis || "";
   const surowy = p.oneRM * (p.procent1RM / 100) * (p.mnoznik ?? 1);
   return `${kgKrotko(p.oneRM)} × ${liczba(p.procent1RM, 1).replace(",0", "")}%`
-    + (p.mnoznik && p.mnoznik !== 1 ? ` × ${liczba(p.mnoznik, 2)} (oceny)` : "")
+    + (p.mnoznik && p.mnoznik !== 1 ? ` × ${liczba(p.mnoznik, 2)} (oceny i zmiany ciężaru)` : "")
     + ` = ${liczba(surowy, 1)} → ${kgKrotko(p.ciezar)}`
     + (p.zmianaPoOcenie ? " · krok po ocenie" : "")
     + (p.widocznyPostep ? " · +skok, bo zaokrąglenie zjadło postęp" : "");
@@ -505,6 +505,8 @@ function rysujHistorieCwiczenia(h) {
   kontener.append(el("p", "opis-bloku",
     "Plan — tak, jak stoi teraz (po ocenach i zmianach). Pod ciężarem: skąd się wziął — 1RM tego tygodnia × % z tabeli RPE "
     + "× mnożnik z ocen klienta (każde „za łatwe” +5%, „za trudne” −5%, w cyklu), potem zaokrąglenie do skoku. "
+    + "Bez oceny liczy się zmiana ciężaru: seria cięższa z pełnymi powtórzeniami ≈ „za łatwe”, lżejsza ≈ „za trudne” — "
+    + "jeden sygnał na trening; gdy trening już zmienił 1RM w tę stronę („w 1RM”), mnożnik go nie dokłada. "
     + "Szacunek 1RM z treningu: bez RPE (seria jak do upadku, jak „Progress 1RM”) / z RPE planu przesuniętym oceną "
     + "(jak propozycja 1RM do następnego cyklu)."));
 
@@ -548,7 +550,19 @@ function rysujHistorieCwiczenia(h) {
           zrobione.append(el("div", "wskazowka", `zrobił: ${t.inneZrobione}`));
         } else zrobione.append(el("span", "wskazowka", "—"));
         const fb = t.zrobione?.feedback ?? null;
-        w.append(plan, zrobione, el("td", `ocena-dziennika ${fb === "za trudne" ? "trudne" : fb === "za łatwe" ? "latwe" : ""}`, fb ?? "—"));
+        // Bez oceny klienta — sygnał z ciężaru (cięższa / lżejsza seria) liczy się jak ocena.
+        const odczucie = fb ?? t.sygnal ?? null;
+        const ocena = el("td", `ocena-dziennika ${odczucie === "za trudne" ? "trudne" : odczucie === "za łatwe" ? "latwe" : ""}`,
+          fb ?? (t.sygnal ? `≈ ${t.sygnal}` : "—"));
+        if (!fb && t.sygnal) {
+          ocena.title = t.sygnal === "za łatwe" ? "Bez oceny — seria cięższa niż w planie z pełnymi powtórzeniami; liczy się jak „za łatwe”."
+            : "Bez oceny — seria lżejsza niż w planie; liczy się jak „za trudne”.";
+        }
+        if (t.wliczoneW1RM && (fb ?? t.sygnal) === t.wliczoneW1RM) {
+          ocena.append(el("div", "skad-ciezar", "w 1RM"));
+          ocena.title = "Ten trening już zmienił 1RM w tę stronę — ocena nie dokłada drugi raz mnożnika.";
+        }
+        w.append(plan, zrobione, ocena);
         tabela.append(w);
       }
       const przewijanie = el("div", "przewijanie-tabeli");

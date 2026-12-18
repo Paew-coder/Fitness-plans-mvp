@@ -27,7 +27,8 @@ import { numerTygodniaNaEkranie } from "../silnik/src/plan.ts";
 import { kolejnosc } from "../silnik/src/tygodnie.ts";
 
 /** Pola, które w tygodniu slotu wpisuje klient, nie trener. */
-export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta"] as const;
+// Sygnał z ciężaru i „wliczone w 1RM” (18.12.2026) — z serii klienta, jak ocena.
+export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM"] as const;
 
 /** Mapa pozycji: positionId w planie trenera → positionId tej samej treści u klienta. */
 export type MapaPozycji = Record<string, string>;
@@ -124,7 +125,7 @@ export function bezWpisowKlienta(plan: Plan): Plan {
 
 /** Tydzień slotu bez wpisów klienta — to, co ustawia trener. */
 function parametryTrenera(tydzien: Record<string, unknown> | undefined): string {
-  const { feedback, ciezarKlienta, topSetKlienta, ...reszta } = tydzien ?? {};
+  const { feedback, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, ...reszta } = tydzien ?? {};
   return kanonicznie(reszta);
 }
 

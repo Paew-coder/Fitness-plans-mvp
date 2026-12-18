@@ -95,7 +95,32 @@ export type ParametryTygodnia = {
   topSetKlienta?: { feedback?: "za trudne" | "za łatwe"; kg?: number };
   /** Odczucie klienta po wykonaniu (kolumna H). */
   feedback?: Feedback;
+  /**
+   * Sygnał z ciężaru (18.12.2026). Trener: „jak ktoś w którejś serii zwiększy
+   * ciężar i zrobi założony zakres powtórzeń — informacja, żeby delikatnie
+   * zwiększyć obciążenia; jak zmniejszył ciężar, choćby w ostatniej serii —
+   * było trochę za ciężko”. Zapisuje serwer z serii klienta. Działa jak ocena,
+   * gdy klient sam nie ocenił — nigdy obok niej (`odczucieTygodnia`).
+   */
+  sygnalCiezaru?: "za łatwe" | "za trudne";
+  /**
+   * W tym tygodniu seria klienta już zmieniła 1RM w tę stronę (`kalibracja.ts`)
+   * — ocena albo sygnał w tym samym kierunku nie dokłada drugi raz mnożnika.
+   */
+  wliczoneW1RM?: "za łatwe" | "za trudne";
 };
+
+/**
+ * Odczucie tygodnia do mnożnika (18.12.2026): ocena klienta, a bez niej sygnał
+ * z ciężaru — jedno albo drugie, nigdy oba (większy ciężar w ostatniej serii
+ * i „za łatwe” to jedna informacja, nie dwie). Gdy ten sam kierunek już
+ * zmienił 1RM w tym tygodniu — nic, żeby wzrost się nie skumulował.
+ */
+export function odczucieTygodnia(p: ParametryTygodnia | undefined): Feedback | undefined {
+  const f = p?.feedback ?? p?.sygnalCiezaru;
+  if (f && f !== "OK" && f === p?.wliczoneW1RM) return undefined;
+  return f;
+}
 
 export type SlotPlanu = {
   /** D1-S01 … D5-S12 */
@@ -369,7 +394,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
 
     const bojGlowny = bojGlownySlotu(slot, cwiczenie);
     const odczucia = Object.fromEntries(
-      robocze.map((t) => [t, parametry(slot, t).feedback]),
+      robocze.map((t) => [t, odczucieTygodnia(parametry(slot, t))]),
     ) as Partial<Record<Tydzien, Feedback | undefined>>;
     const mnoznik = mnoznikNaTydzien(tydzien, odczucia);
 

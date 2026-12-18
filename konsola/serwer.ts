@@ -47,7 +47,7 @@ import { krokiRampy, potrzebaRampy, SCHEMAT_RAMPY } from "../silnik/src/rampa.ts
 import { TABELA_RPE } from "../silnik/src/dane/tabele.ts";
 import { filmyCwiczenia, idZLinkuYoutube, kartaDlaKlienta, kartaPodgladu, kartaRozgrzewki } from "../silnik/src/wideo.ts";
 import { BOJE, bojGlownySlotu, DWUBOJ, PAUZOWANE } from "../silnik/src/szablon-boju.ts";
-import { skalibruj } from "./kalibracja.ts";
+import { ciezarPlanuTreningu, kierunekZmiany1RM, skalibruj, sygnalZSerii } from "./kalibracja.ts";
 import { dodajWlasne, wczytajWlasne, zarejestrujWlasne, zmienWlasne } from "./cwiczenia-wlasne.ts";
 import { poprawCwiczenie, przywrocCwiczenie, uzycieCwiczenia, zarejestrujPoprawki } from "./poprawki-cwiczen.ts";
 import { zastosujSzablon } from "../silnik/src/szablony-planow.ts";
@@ -2835,11 +2835,30 @@ const serwer = createServer(async (req, res) => {
         // Z serii — ciężar, przy którym klient został (`seriaRobocza`), nie
         // najcięższa próba (12.11.2026).
         if ("serie" in cialoZadania || "ciezarWykonany" in cialoZadania) {
+          // Ciężar z planu sprzed ewentualnej zmiany 1RM w tym samym treningu.
+          const cwId = wTygodniu?.cwiczenie?.id ?? slot.cwiczenieId;
+          const ciezarPlanu = cwId && numerRoboczy(tydzien) !== null
+            ? ciezarPlanuTreningu(cel.plan, cwId, positionId, tydzien, wTygodniu?.ciezar) : null;
           const robocza = wpis.serie ? seriaRobocza(wpis.serie) : null;
           const skalibrowane = skalibruj(cel.plan, robocza
             ? { ...wpis, ciezarWykonany: robocza.ciezar ?? undefined, powtorzeniaWykonane: robocza.powtorzenia ?? undefined }
             : wpis, wpis.data);
           if (skalibrowane) cel.plan.serieMaksymalne = skalibrowane;
+
+          /*
+           * Sygnał z ciężaru (18.12.2026): cięższa seria z pełnymi powtórzeniami
+           * = „trochę za łatwo”, lżejsza = „trochę za ciężko”. Działa jak ocena,
+           * gdy klient sam nie ocenił; gdy ten sam kierunek już zmienił 1RM
+           * (`wliczoneW1RM`), mnożnik go nie dokłada — jeden wzrost, nie dwa.
+           */
+          if (cwId && ciezarPlanu !== null && wTygodniu && !wTygodniu.dwuboj) {
+            slot.tygodnie ??= {};
+            const p = (slot.tygodnie[tydzien as 1] ??= {});
+            const sygnal = sygnalZSerii(serieWpisu(wpis), ciezarPlanu, wTygodniu.powtorzenia);
+            if (sygnal) p.sygnalCiezaru = sygnal; else delete p.sygnalCiezaru;
+            const w1RM = kierunekZmiany1RM(cel.plan, cwId, positionId, tydzien);
+            if (w1RM) p.wliczoneW1RM = w1RM; else delete p.wliczoneW1RM;
+          }
         }
 
         return json(res, naEkran(magazyn.zapisz({ ...cel, wykonania })));
