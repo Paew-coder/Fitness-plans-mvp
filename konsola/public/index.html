@@ -105,12 +105,25 @@
   <nav class="taby zakladki-profilu" id="zakladki-profilu" role="tablist">
     <button type="button" role="tab" data-zakladka="plany">Plany</button>
     <button type="button" role="tab" data-zakladka="analiza">Analiza</button>
+    <button type="button" role="tab" data-zakladka="cwiczenie">Historia ćwiczenia</button>
   </nav>
 
   <div id="zakladka-plany" class="zakladka-profilu">
     <section class="panel">
       <h2>Cykle</h2>
       <div id="lista-cykli" class="lista"></div>
+    </section>
+  </div>
+
+  <!-- Historia jednego ćwiczenia przez cykle (18.12.2026). -->
+  <div id="zakladka-cwiczenie" class="zakladka-profilu ukryty">
+    <section class="panel">
+      <div class="naglowek-historii-cwiczenia">
+        <label>Ćwiczenie
+          <select id="wybor-cwiczenia-historii"></select>
+        </label>
+      </div>
+      <div id="historia-cwiczenia"></div>
     </section>
   </div>
 

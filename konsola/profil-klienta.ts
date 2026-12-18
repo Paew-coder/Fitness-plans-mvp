@@ -414,3 +414,121 @@ export function terazKlienta(z: ZapisanyPlan) {
     },
   };
 }
+
+/**
+ * Historia jednego ćwiczenia (18.12.2026). Trener: „żeby w konsoli była opcja
+ * sprawdzenia historii danego ćwiczenia — jak wyglądały powtórzenia / serie /
+ * ciężar w danym dniu treningowym, w danym planie, i łatwo porównać to
+ * z kolejnym planem, gdzie jest kontynuacja; do tego, jak zmieniał się 1RM”.
+ *
+ * Na cykl: pozycje, na których ćwiczenie stoi (albo które klient zrobił tym
+ * ćwiczeniem po podmianie), tydzień po tygodniu — plan (serie × powtórzenia
+ * @ RPE, ciężar i skąd: 1RM tego tygodnia × % z tabeli RPE × mnożnik z ocen)
+ * i to, co klient wpisał. 1RM: z planu (to, z którego liczą się ciężary)
+ * i szacunki z każdego treningu — bez RPE (jak „Progress 1RM”) i z RPE planu
+ * przesuniętym oceną (jak „propozycja 1RM z poprzedniego cyklu”).
+ *
+ * Plan jest liczony tak, jak stoi dziś — po zmianach trenera i ocenach.
+ */
+export function historiaCwiczenia(plany: readonly ZapisanyPlan[], cwiczenieId: string) {
+  const szacunki: {
+    wersja: number; tydzien: number; data: string; ciezar: number; powtorzenia: number;
+    bezRPE: number; zRPE: number | null; rpe: number | null;
+  }[] = [];
+  const cykle = [];
+  for (const z of [...plany].sort((a, b) => a.wersja - b.wersja)) {
+    const wynik = przeliczPlan(z.plan);
+    const wykonania = z.wykonania ?? [];
+    const pozycje = new Map<string, {
+      positionId: string; dzien: number; lp: string;
+      tygodnie: Record<string, unknown>[];
+    }>();
+    for (const klucz of tygodniePlanu(z.plan)) {
+      const t = tydzienWyniku(wynik, klucz);
+      if (!t) continue;
+      for (const s of t.sloty) {
+        const w = wykonania.find((x) => x.positionId === s.positionId && x.tydzien === klucz);
+        const idPlanu = s.cwiczenie?.id ?? null;
+        const idZrobione = w ? w.cwiczenieId ?? idPlanu : null;
+        if (idPlanu !== cwiczenieId && idZrobione !== cwiczenieId) continue;
+        const poz = pozycje.get(s.positionId) ?? { positionId: s.positionId, dzien: s.dzien, lp: s.lp.replace(/\.$/, ""), tygodnie: [] };
+        const ts = t.topSety?.find((x) => x.positionId === s.positionId && x.cwiczenie?.id === cwiczenieId);
+        const tsKlienta = z.plan.sloty.find((x) => x.positionId === s.positionId)?.tygodnie?.[klucz as 1]?.topSetKlienta;
+        const serie = w && idZrobione === cwiczenieId ? serieWpisu(w).filter((x) => x.ciezar || x.powtorzenia) : [];
+        const tydzienEkran = numerTygodniaNaEkranie(z.plan, klucz);
+        // Szacunki 1RM z każdej serii tego treningu — do wykresu najlepsza.
+        let najlepszy: (typeof szacunki)[number] | null = null;
+        for (const seria of serie) {
+          if (!seria.ciezar || !seria.powtorzenia) continue;
+          const p10 = procent1RM(seria.powtorzenia, 10);
+          if (!p10) continue;
+          const rpe = idPlanu === cwiczenieId && typeof s.rpe === "number" && klucz !== TYDZIEN_MAKSOW
+            ? Math.min(10, Math.max(6, s.rpe + PRZESUNIECIE_RPE[(w?.feedback ?? "OK") as "OK"])) : null;
+          const pR = rpe !== null ? procent1RM(seria.powtorzenia, rpe) : null;
+          const sz = {
+            wersja: z.wersja, tydzien: tydzienEkran, data: w!.data, ciezar: seria.ciezar, powtorzenia: seria.powtorzenia,
+            bezRPE: Math.round((seria.ciezar / (p10 / 100)) * 10) / 10,
+            zRPE: pR ? Math.round((seria.ciezar / (pR / 100)) * 10) / 10 : null, rpe,
+          };
+          if (!najlepszy || sz.bezRPE > najlepszy.bezRPE) najlepszy = sz;
+        }
+        if (tsKlienta?.kg && ts) {
+          const sz = { wersja: z.wersja, tydzien: tydzienEkran, data: w?.data ?? "", ciezar: tsKlienta.kg, powtorzenia: 1,
+            bezRPE: tsKlienta.kg, zRPE: null, rpe: null };
+          if (!najlepszy || sz.bezRPE > najlepszy.bezRPE) najlepszy = sz;
+        }
+        if (najlepszy && najlepszy.data) szacunki.push(najlepszy);
+        poz.tygodnie.push({
+          klucz, tydzien: tydzienEkran, rodzaj: "rodzaj" in t ? t.rodzaj ?? null : null,
+          plan: idPlanu === cwiczenieId ? {
+            serie: s.serie, powtorzenia: s.powtorzenia, rpe: s.rpe, procent1RM: s.procent1RM,
+            oneRM: s.oneRM ? Math.round(s.oneRM * 10) / 10 : null, mnoznik: s.mnoznik,
+            ciezar: typeof s.ciezar === "number" ? s.ciezar : null,
+            ciezarOpis: typeof s.ciezar === "number" ? null : String(s.ciezar ?? ""),
+            nadpisany: s.ciezarNadpisany || undefined, zrodlo: s.ciezarZrodlo ?? undefined,
+            zmianaPoOcenie: s.zmianaPoOcenie, widocznyPostep: s.widocznyPostep, dwuboj: s.dwuboj,
+          } : null,
+          // Podmiana w trakcie: w planie stało inne ćwiczenie albo klient zrobił inne.
+          innePlanu: idPlanu !== cwiczenieId ? nazwaCwiczenia(idPlanu) : null,
+          inneZrobione: w && idZrobione !== cwiczenieId ? nazwaCwiczenia(idZrobione) : null,
+          zrobione: w && idZrobione === cwiczenieId ? {
+            data: w.data, serie, feedback: w.feedback ?? null, roznica: roznicaCiezaru(serie, s.ciezar),
+            oneRM: najlepszy && najlepszy.data === w.data ? najlepszy.bezRPE : null,
+            oneRMzRPE: najlepszy && najlepszy.data === w.data ? najlepszy.zRPE : null,
+          } : null,
+          topSet: ts ? { rpe: ts.rpe, ciezar: typeof ts.ciezar === "number" ? ts.ciezar : null,
+            kg: tsKlienta?.kg ?? null, feedback: tsKlienta?.feedback ?? null } : null,
+        });
+        pozycje.set(s.positionId, poz);
+      }
+    }
+    if (!pozycje.size) continue;
+    const oneRMPlanu = rozwiaz1RM(cwiczenieId, z.plan.serieMaksymalne);
+    const zCyklu = szacunki.filter((x) => x.wersja === z.wersja);
+    cykle.push({
+      planId: z.id, wersja: z.wersja, status: z.status, tytul: z.plan.tytul?.trim() || null,
+      dataStartu: z.dataStartu ?? null,
+      oneRMPlanu: oneRMPlanu > 0 ? Math.round(oneRMPlanu * 10) / 10 : null,
+      najlepszyBezRPE: zCyklu.length ? Math.max(...zCyklu.map((x) => x.bezRPE)) : null,
+      pozycje: [...pozycje.values()].sort((a, b) => a.dzien - b.dzien || a.lp.localeCompare(b.lp)),
+    });
+  }
+  return { cwiczenieId, nazwa: nazwaCwiczenia(cwiczenieId), cykle, szacunki: szacunki.sort((a, b) => a.data.localeCompare(b.data)) };
+}
+
+/** Ćwiczenia z planów klienta do wyboru w „Historii ćwiczenia” — od najnowszego cyklu. */
+export function cwiczeniaPlanow(plany: readonly ZapisanyPlan[]) {
+  const m = new Map<string, { cwiczenieId: string; nazwa: string; cykle: number[] }>();
+  for (const z of [...plany].sort((a, b) => b.wersja - a.wersja)) {
+    const ids = new Set([
+      ...z.plan.sloty.map((s) => s.cwiczenieId).filter((x): x is string => Boolean(x)),
+      ...(z.wykonania ?? []).map((w) => w.cwiczenieId).filter((x): x is string => Boolean(x)),
+    ]);
+    for (const id of ids) {
+      const c = m.get(id) ?? { cwiczenieId: id, nazwa: nazwaCwiczenia(id), cykle: [] };
+      c.cykle.push(z.wersja);
+      m.set(id, c);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.cykle.length - a.cykle.length || a.nazwa.localeCompare(b.nazwa, "pl"));
+}

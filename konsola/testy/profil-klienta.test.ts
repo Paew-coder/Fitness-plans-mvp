@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import type { Plan } from "../../silnik/src/plan.ts";
 import { przeliczPlan } from "../../silnik/src/plan.ts";
 import type { ZapisanyPlan } from "../magazyn.ts";
-import { dziennikTreningow, roznicaCiezaru, terazKlienta } from "../profil-klienta.ts";
+import { cwiczeniaPlanow, dziennikTreningow, historiaCwiczenia, roznicaCiezaru, terazKlienta } from "../profil-klienta.ts";
 
 const plan = (): Plan => ({
   nazwa: "Klient Testowy", tytul: "Siła jesień", trybAkcesoriow: "trzymaj z bloku", czescPlanu: "objętość",
@@ -157,4 +157,21 @@ test("ćwiczenia, które klient robił: cykle, ostatni trening z seriami, najwy�
   assert.equal(wykrok.najwyzszy, null);
   // Rozpisywany plan pominięty — jego wpisy to nie „już robił”.
   assert.deepEqual(cwiczeniaKlienta([cykl1], "kt-1"), []);
+});
+
+test("historia ćwiczenia: cykle obok siebie, plan ze „skąd ciężar”, serie klienta i szacunki 1RM", () => {
+  const pierwszy = zapisany();
+  const drugi = { ...zapisany(), id: "kt-2", wersja: 2, wykonania: [], ukonczoneDni: [] } as ZapisanyPlan;
+  const h = historiaCwiczenia([drugi, pierwszy], "EX-0016");
+  assert.equal(h.nazwa, "Barbell row");
+  assert.deepEqual(h.cykle.map((c) => c.wersja), [1, 2], "od najstarszego cyklu");
+  assert.equal(h.cykle[0]!.oneRMPlanu, 90);
+  const t1 = h.cykle[0]!.pozycje[0]!.tygodnie[0]! as any;
+  assert.ok(t1.plan.ciezar > 0 && t1.plan.procent1RM > 0 && t1.plan.oneRM === 90, "plan: 1RM × % z RPE → ciężar");
+  assert.equal(t1.zrobione.serie.length, 2);
+  assert.equal(t1.zrobione.feedback, "za trudne");
+  assert.ok(t1.zrobione.oneRM > 0 && t1.zrobione.oneRMzRPE > t1.zrobione.oneRM, "szacunek z RPE wyższy niż jak do upadku");
+  assert.equal(h.szacunki.length, 2, "jeden punkt na trening z serią");
+  assert.equal(h.cykle[1]!.najlepszyBezRPE, null, "drugi cykl bez wpisów");
+  assert.deepEqual(cwiczeniaPlanow([pierwszy, drugi]).map((c) => c.nazwa).sort(), ["Alt. Drop Lunge - Low Impact", "Barbell row"]);
 });

@@ -60,7 +60,7 @@ import { zaokraglij } from "../silnik/src/pomocnicze.ts";
 import { PRZECIWWSKAZANIA, dawkaOddechowa, OBJASNIENIA_ODDECHU } from "../silnik/src/oddech.ts";
 import { planBiegowy, strefyTetna, tempaTreningowe, hrMax, tempoTestowe, tempoTekst } from "../silnik/src/bieg.ts";
 import { NORMY } from "../silnik/src/stres.ts";
-import { cwiczeniaKlienta, dziennikTreningow, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
+import { cwiczeniaKlienta, cwiczeniaPlanow, dziennikTreningow, historiaCwiczenia, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
 import * as odKlienta from "./od-klienta.ts";
 import * as powiadomienia from "./powiadomienia.ts";
 import * as konwersja from "./konwersja-nagran.ts";
@@ -1003,6 +1003,8 @@ function kartotekaKlienta(trenerId: number, klientId: string) {
     })(),
     // Ćwiczenia, które klient robił — z ostatnim ciężarem i 1RM (24.11.2026).
     cwiczeniaKlienta: cwiczeniaKlienta(plany),
+    // Do wyboru w „Historii ćwiczenia” (18.12.2026).
+    cwiczeniaPlanow: cwiczeniaPlanow(plany),
     // 1RM przez cykle z treningów, bez RPE — jak „Progress 1RM” (23.11.2026).
     sciezki1RM: oneRMPrzezCykle(plany),
     normy: NORMY,
@@ -1930,6 +1932,14 @@ const serwer = createServer(async (req, res) => {
         odKlienta.usunNagranie(trenerId, n.id);
         return json(res, { usuniete: n.id });
       }
+    }
+
+    // Historia jednego ćwiczenia przez wszystkie cykle klienta (18.12.2026).
+    const historiaCw = sciezka.match(/^\/api\/klienci\/([a-z0-9-]+)\/cwiczenie\/([A-Za-z0-9_.-]+)$/i);
+    if (historiaCw && req.method === "GET") {
+      const [, klientId, cwiczenieId] = historiaCw;
+      if (!magazyn.wczytajKlienta(trenerId, klientId!)) return blad(res, "Nie ma takiego klienta", 404);
+      return json(res, historiaCwiczenia(magazyn.planyKlienta(trenerId, klientId!), decodeURIComponent(cwiczenieId!)));
     }
 
     const klientTrenera = sciezka.match(/^\/api\/klienci\/([a-z0-9-]+)(\/[a-z-]+)?$/i);
