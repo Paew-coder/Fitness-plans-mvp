@@ -71,9 +71,10 @@ export function skalibruj(
   const slot = wynik.tygodnie.find((t) => t.tydzien === seria.tydzien)?.sloty
     .find((s) => s.positionId === seria.positionId);
   if (!slot?.cwiczenie || !(slot.rpe > 0)) return null;
-  // Dwubój (16.10.2026) nie liczy 1RM z serii roboczej — jego RPE to tylko
-  // odpowiednik procentu. Bez 1RM klient wpisuje próbę pojedynczego.
-  if (slot.dwuboj) return null;
+  // Dwubój (16.10.2026) nie kalibruje 1RM pierwszym treningiem — bez 1RM
+  // klient wpisuje próbę pojedynczego. W środku cyklu (18.12.2026) już tak:
+  // trener — Clean w T1 6 × 2 po 43 kg przy planie 39 kg (80%), a T2 dalej
+  // 40 kg (82% starego 1RM). Inny ciężar zmienia 1RM jak przy innych bojach.
   const id = slot.cwiczenie.id;
 
   const wpisy = plan.serieMaksymalne.filter((s) => s.cwiczenieId === id);
@@ -88,6 +89,7 @@ export function skalibruj(
   }
 
   if (slot.ciezar === "— brak 1RM" || poprawka) {
+    if (slot.dwuboj) return null;
     const oneRM = oneRMzKalibracji(ciezar, powtorzenia, slot.rpe);
     if (oneRM === null) return null;
     return [
@@ -153,7 +155,13 @@ function zmiana(
   const naPlan = procent1RM(slot.powtorzenia, slot.rpe);
   const zrobione = procent1RM(powtorzenia, slot.rpe);
   if (!naPlan || !zrobione || !(ciezarPlanu > 0)) return null;
-  const proporcja = (ciezar * naPlan / zrobione) / ciezarPlanu;
+  // Dwubój (18.12.2026): procent jest dany wprost — 1RM dokładnie z ciężaru
+  // klienta, nie z proporcji do zaokrąglonego ciężaru planu (34 zamiast 34,4
+  // dawało o skok za dużo).
+  const procentWprost = slot.dwuboj && slot.procent1RM ? (slot.procent1RM / 100) * (slot.mnoznik || 1) : null;
+  const proporcja = procentWprost
+    ? (ciezar * naPlan / zrobione) / procentWprost / oneRMPrzed
+    : (ciezar * naPlan / zrobione) / ciezarPlanu;
   if (Math.abs(proporcja - 1) > ZMIANA_MAX) return null;
   const oneRM = Math.abs(proporcja - 1) < ZMIANA_MIN ? oneRMPrzed : zaokraglij(oneRMPrzed * proporcja, 1);
   return {

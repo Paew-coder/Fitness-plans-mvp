@@ -2851,7 +2851,7 @@ const serwer = createServer(async (req, res) => {
            * gdy klient sam nie ocenił; gdy ten sam kierunek już zmienił 1RM
            * (`wliczoneW1RM`), mnożnik go nie dokłada — jeden wzrost, nie dwa.
            */
-          if (cwId && ciezarPlanu !== null && wTygodniu && !wTygodniu.dwuboj) {
+          if (cwId && ciezarPlanu !== null && wTygodniu) {
             slot.tygodnie ??= {};
             const p = (slot.tygodnie[tydzien as 1] ??= {});
             const sygnal = sygnalZSerii(serieWpisu(wpis), ciezarPlanu, wTygodniu.powtorzenia);

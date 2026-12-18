@@ -44,11 +44,11 @@ describe("sygnał z ciężaru — trasy serwera", () => {
 
   /** Nowy klient z przysiadem (1RM 100) w D1-S01 — każdy test na czystym planie. */
   let licznik = 0;
-  async function nowyPlan() {
+  async function nowyPlan(cwiczenieId = "EX-0010", oneRM = 100) {
     const planId = (await zapytaj("/api/plany", "POST", { klient: `Jan Przykładowy ${++licznik}`, wersja: 1 })).tresc.zapisany.id;
     const plan = (await zapytaj(`/api/plany/${planId}`)).tresc.zapisany.plan;
-    plan.sloty[0].cwiczenieId = "EX-0010";
-    plan.serieMaksymalne = [{ cwiczenieId: "EX-0010", ciezar: 100, powtorzenia: 1 }];
+    plan.sloty[0].cwiczenieId = cwiczenieId;
+    plan.serieMaksymalne = [{ cwiczenieId, ciezar: oneRM, powtorzenia: 1 }];
     assert.equal((await zapytaj(`/api/plany/${planId}`, "PUT", { plan, dataStartu: null, status: "wysłany" })).kod, 200);
     const token = (await zapytaj(`/api/plany/${planId}/link`, "POST")).tresc.token;
     return { planId, token };
@@ -148,5 +148,19 @@ describe("sygnał z ciężaru — trasy serwera", () => {
     assert.equal((await slot(planId, 2)).mnoznik, 0.95);
     await zapisz(token, [[P, R], [P, R], [P, R]]);
     assert.equal((await slot(planId, 2)).mnoznik, 1);
+  });
+
+  test("dwubój (Clean): 6 × 2 po 43 kg przy planie 39 kg — T2 cięższy niż zrobione w T1", async () => {
+    // Trener, 18.12.2026: „zrobił więcej w 1 tygodniu, a aplikacja pokazuje mu
+    // mniejszy ciężar w T2” — dwubój liczy ciężar z % 1RM i nie przeliczał 1RM.
+    const { planId, token } = await nowyPlan("EX-0046", 49.2);
+    const t1 = await slot(planId, 1);
+    assert.equal(t1.dwuboj, true);
+    const R = t1.powtorzenia;
+    assert.equal((await zapisz(token, Array.from({ length: 6 }, () => [43, R] as [number, number]))).kod, 200);
+    assert.equal((await slot(planId, 1)).ciezar, 43, "plan T1 to ciężar klienta");
+    const t2 = await slot(planId, 2);
+    assert.ok(t2.ciezar > 43, `T2 ${t2.ciezar} kg — ma być więcej niż 43`);
+    assert.equal(t2.mnoznik, 1, "wzrost już w 1RM — mnożnik nie dokłada");
   });
 });
