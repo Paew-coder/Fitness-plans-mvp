@@ -9,8 +9,17 @@
 #
 # Punkt 3 nie jest opcjonalny: bez hasła konsola odmawia połączeń z zewnątrz.
 
+# Logi kontenerów z limitem (21.12.2026) — bez niego rosną bez końca i potrafią
+# zapełnić dysk serwera.
+x-logi: &logi
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   konsola:
+    logging: *logi
     build:
       context: ..
       dockerfile: konsola/Dockerfile
@@ -35,6 +44,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    logging: *logi
     restart: unless-stopped
     ports:
       - "80:80"
@@ -51,6 +61,7 @@ services:
 
   # Kopia zapasowa raz na dobę. Trzyma 30 ostatnich.
   kopie:
+    logging: *logi
     build:
       context: ..
       dockerfile: konsola/Dockerfile

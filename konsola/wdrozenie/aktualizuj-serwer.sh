@@ -49,6 +49,30 @@ fi
 wymus=0
 [ "${1:-}" = "--wymus" ] && wymus=1
 
+# Miejsce na dysku (21.12.2026, trener: „konsola nie działa — link się nie
+# otwiera”). Każda przebudowa zostawiała stary obraz Dockera (~20 MB) i cache
+# budowania; przy ~150 aktualizacjach dysk małego serwera się zapełnia, a wtedy
+# nie wstaje ani baza, ani nowy obraz. Sprzątamy tylko nieużywane obrazy
+# i cache — nigdy woluminów (tam są dane klientów).
+sprzataj() {
+  docker image prune -f >> "$LOG" 2>&1 || true
+  docker builder prune -f --filter until=72h >> "$LOG" 2>&1 || true
+}
+wolne_mb() { df -Pm "$KATALOG" | awk 'NR==2 {print $4}'; }
+if [ "$(wolne_mb)" -lt 1500 ]; then
+  powiedz "UWAGA: mało miejsca na dysku ($(wolne_mb) MB) — usuwam nieużywane obrazy Dockera"
+  sprzataj
+  powiedz "po sprzątaniu: $(wolne_mb) MB wolne"
+fi
+
+# Strażnik: konsola nie działa (padła, serwer się zrestartował, zabrakło
+# miejsca) — podnosimy ją, także gdy nie ma nowej wersji. Dotąd stała, aż ktoś
+# zalogował się na serwer, a kolejne aktualizacje przerywał brak kopii bazy.
+if [ -z "$("${COMPOSE[@]}" ps --status running -q konsola 2>/dev/null)" ]; then
+  powiedz "UWAGA: konsola nie działa — uruchamiam ją"
+  "${COMPOSE[@]}" up -d >> "$LOG" 2>&1 || powiedz "UWAGA: nie udało się uruchomić konsoli (szczegóły wyżej w logu)"
+fi
+
 # Czy w ogóle jest co pobierać. `git fetch` nic nie zmienia w katalogu roboczym.
 git -C "$KATALOG" fetch origin "$GALAZ" --quiet
 przed="$(git -C "$KATALOG" rev-parse HEAD)"
@@ -68,6 +92,10 @@ powiedz "nowa wersja: $(echo "$przed" | cut -c1-7) → $(echo "$po" | cut -c1-7)
 # nie wypychają codziennych (te zostają na miesiąc).
 if "${COMPOSE[@]}" exec -T -e KOPIA_ETYKIETA=przed-aktualizacja konsola node --no-warnings narzedzia/kopia.ts >> "$LOG" 2>&1; then
   powiedz "kopia bazy zrobiona"
+# Konsola nie działa — kopia z osobnego, jednorazowego kontenera na tym samym
+# woluminie (bez tego padnięta konsola blokowała każdą poprawkę).
+elif "${COMPOSE[@]}" run --rm --no-deps -T -e KOPIA_ETYKIETA=przed-aktualizacja konsola node --no-warnings narzedzia/kopia.ts >> "$LOG" 2>&1; then
+  powiedz "kopia bazy zrobiona (z osobnego kontenera — konsola nie działała)"
 else
   powiedz "UWAGA: nie udało się zrobić kopii — przerywam, nic nie zmieniam"
   exit 1
@@ -96,6 +124,8 @@ powiedz "kod pobrany"
 git -C "$KATALOG" rev-parse --short=7 HEAD > "$KATALOG/konsola/wersja-commit.txt"
 "${COMPOSE[@]}" up -d --build >> "$LOG" 2>&1
 powiedz "konsola przebudowana i uruchomiona"
+# Stare obrazy po przebudowie — inaczej każda aktualizacja zostawia ~20 MB.
+sprzataj
 
 # Migracja bazy dzieje się przy starcie i wypisuje, co przenosi — warto mieć
 # to w logu obok reszty, a nie w osobnym miejscu.

@@ -1793,6 +1793,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **190. „Zmień ciężary od następnego treningu” w Historii ćwiczenia — 18.12.2026.** Przy każdym niezakończonym planie: −2,5 / +2,5 / +5 kg (najmniejsze 1RM, przy którym każdy niezrobiony tydzień zmienia się co najmniej o tyle) albo wpisane 1RM; podgląd „było → będzie” tydzień po tygodniu, zrobione tygodnie zostają przy starym 1RM (`wczesniej`). „Klient zobaczy od razu” zatwierdza zmianę — chyba że w planie czekają inne zmiany trenera (wtedy zatwierdza się w planie). `zmiana-1rm.ts`, `POST /api/plany/:id/1rm-podglad` i `/1rm-od-teraz`.
 
+**191. Serwer sam się podnosi i nie zapycha dysku — 21.12.2026.** Trener: „konsola nie działa — link się nie otwiera”. Automat aktualizacji (co minutę): gdy konsola nie działa — uruchamia ją, także bez nowej wersji; kopia przed aktualizacją z jednorazowego kontenera, gdy konsola leży (dotąd brak kopii blokował każdą poprawkę); po przebudowie i przy < 1,5 GB wolnego — usuwa nieużywane obrazy i cache Dockera (nigdy woluminów). Logi kontenerów z limitem 3 × 10 MB.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026.**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
