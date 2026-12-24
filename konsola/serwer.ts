@@ -1631,6 +1631,34 @@ function dlaKlienta(sciezka: string): boolean {
  */
 const PUBLICZNE = new Set(["/logowanie.html", "/style.css"]);
 
+/*
+ * Limit prób logowania (24.12.2026). W pamięci — po restarcie liczy się od
+ * nowa, co wystarcza: zgadywanie hasła wymaga tysięcy prób, a nie ośmiu.
+ * Za Caddym adres klienta jest w `x-forwarded-for` (Caddy go ustawia).
+ */
+const PROBY_LOGOWANIA = new Map<string, { ile: number; od: number }>();
+const MAKS_PROB = 8;
+const OKNO_PROB_MS = 15 * 60_000;
+function adresZadania(req: IncomingMessage): string {
+  const zaProxy = ZA_HTTPS ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim() : "";
+  return zaProxy || req.socket.remoteAddress || "?";
+}
+/** Minuty do końca blokady albo 0. */
+function blokadaLogowania(adres: string, teraz = Date.now()): number {
+  const p = PROBY_LOGOWANIA.get(adres);
+  if (!p) return 0;
+  if (teraz - p.od > OKNO_PROB_MS) { PROBY_LOGOWANIA.delete(adres); return 0; }
+  return p.ile >= MAKS_PROB ? Math.max(1, Math.ceil((p.od + OKNO_PROB_MS - teraz) / 60_000)) : 0;
+}
+function nieudaneLogowanie(adres: string, teraz = Date.now()): void {
+  const p = PROBY_LOGOWANIA.get(adres);
+  if (!p || teraz - p.od > OKNO_PROB_MS) PROBY_LOGOWANIA.set(adres, { ile: 1, od: teraz });
+  else p.ile++;
+  // Pamięć nie rośnie bez końca przy próbach z wielu adresów.
+  if (PROBY_LOGOWANIA.size > 10_000) PROBY_LOGOWANIA.clear();
+}
+function udaneLogowanie(adres: string): void { PROBY_LOGOWANIA.delete(adres); }
+
 const serwer = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
   const sciezka = url.pathname;
@@ -1644,14 +1672,22 @@ const serwer = createServer(async (req, res) => {
 
     // ── logowanie ────────────────────────────────────────────────────
     if (sciezka === "/api/logowanie" && req.method === "POST") {
+      // Limit prób (24.12.2026, trener: „czy ktoś z linkiem do planu mógłby
+      // z pomocą AI dostać się do konsoli?”). Bez limitu hasło dało się
+      // zgadywać bez końca; teraz 8 nieudanych prób z jednego adresu = 15 min przerwy.
+      const adres = adresZadania(req);
+      const blokada = blokadaLogowania(adres);
+      if (blokada) return blad(res, `Za dużo nieudanych prób logowania. Spróbuj ponownie za ${blokada} min.`, 429);
       const { email, haslo } = await cialo(req);
       const trener = auth.trenerPoEmailu(String(email ?? ""));
 
       // Ten sam komunikat przy złym mailu i przy złym haśle — inaczej dałoby
       // się sprawdzać, które konta istnieją.
       if (!trener?.hashHasla || !auth.pasuje(String(haslo ?? ""), trener.hashHasla)) {
+        nieudaneLogowanie(adres);
         return blad(res, "Nieprawidłowy e-mail albo hasło.", 401);
       }
+      udaneLogowanie(adres);
 
       const token = auth.zaloguj(trener.id);
       res.writeHead(200, {
