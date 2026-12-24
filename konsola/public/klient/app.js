@@ -2027,6 +2027,7 @@ function kartaCwiczenia(c, stan = null) {
       const nowa = c.feedback === wartosc ? null : wartosc;
       if (nowa === "za łatwe" && !(await czyNaPewnoLatwe(c, biezacy.tydzien))) return;
       korektaZListy(c, nowa);
+      oznaczWProwadzeniu(c, nowa);
       wyslij("/odczucie",
         { positionId: c.positionId, tydzien: biezacy.tydzien, feedback: nowa },
         () => { c.feedback = nowa; });
@@ -2430,6 +2431,44 @@ function korektaZListy(c, ocena) {
     prowadzenie.korekty[c.positionId] = { od: wpisane + 1, kierunek: ocena === "za trudne" ? -1 : 1 };
   } else {
     delete prowadzenie.korekty[c.positionId];
+  }
+  zapiszProwadzenie();
+}
+
+/*
+ * Ocena na liście odhacza ćwiczenie w prowadzeniu (24.12.2026). Trener:
+ * „jeżeli ktoś z widoku całego treningu na liście oznacza ćwiczenie jako
+ * OK / za lekkie / za trudne, to w panelach treningowych (tam, gdzie liczy się
+ * przerwa) ćwiczenie również odhacza się jako zakończone”. Wyjątek z 02.10:
+ * „za trudne / za łatwe” w połowie ćwiczenia (wpisane 3 z 6 serii) poprawia
+ * kolejne serie tego dnia — wtedy odhaczamy tylko serie już wpisane.
+ * Zdjęcie oceny zdejmuje to, co odhaczyła lista (`zListy`), i nic więcej.
+ */
+function oznaczWProwadzeniu(c, ocena) {
+  const d = dzienBiezacy();
+  if (!d) return;
+  wczytajProwadzenie(d);
+  const kroki = krokiDnia(d);
+  const wlasne = kroki.filter((k) => (k.typ === "seria" && k.positionId === c.positionId) || k.slotTopSetu === c.positionId);
+  prowadzenie.zListy ??= {};
+  const poprzednie = prowadzenie.zListy[c.positionId] ?? [];
+  const zrobione = new Set(prowadzenie.zrobione.filter((x) => !poprzednie.includes(x)));
+  delete prowadzenie.zListy[c.positionId];
+  if (ocena) {
+    const wpisane = listaSerii(serieWykonane(c)).length;
+    const wPolowie = ocena !== "OK" && wpisane > 0 && wpisane < (c.serie || 1);
+    const doOdhaczenia = wPolowie ? wlasne.filter((k) => k.typ === "topset" || k.seria <= wpisane) : wlasne;
+    const dodane = doOdhaczenia.filter((k) => !zrobione.has(k.klucz)).map((k) => k.klucz);
+    for (const klucz of dodane) zrobione.add(klucz);
+    if (dodane.length) prowadzenie.zListy[c.positionId] = dodane;
+  }
+  prowadzenie.zrobione = [...zrobione];
+  // Panel stał na odhaczonej serii — przechodzi do następnej niezrobionej.
+  const tu = kroki[prowadzenie.krok];
+  if (tu && zrobione.has(tu.klucz)) {
+    prowadzenie.krok = nastepnaNiezrobiona(kroki, zrobione, prowadzenie.krok);
+    prowadzenie.doKiedy = null;
+    prowadzenie.przerwa = 0;
   }
   zapiszProwadzenie();
 }
@@ -3517,6 +3556,17 @@ function dalej(k, kroki) {
   prowadzenie.doKiedy = zPrzerwa ? Date.now() + k.przerwa * 1000 : null;
   prowadzenie.przerwa = zPrzerwa ? k.przerwa : 0;
   zapiszProwadzenie();
+  // I w drugą stronę (24.12.2026): ostatnia seria ćwiczenia zrobiona w panelu,
+  // a oceny nie było — na liście ćwiczenie odhacza się jako „OK”. Ocena przy
+  // serii („za trudne / za łatwe”) zostaje, jak była.
+  if (k.typ === "seria") {
+    const c = dzienBiezacy()?.cwiczenia.find((x) => x.positionId === k.positionId);
+    const wszystkie = kroki.filter((x) => x.typ === "seria" && x.positionId === k.positionId).every((x) => zrobione.has(x.klucz));
+    if (c && !c.feedback && !c.maks && wszystkie) {
+      wyslij("/odczucie", { positionId: c.positionId, tydzien: biezacy.tydzien, feedback: "OK" },
+        () => { c.feedback = "OK"; }, { odswiez: false });
+    }
+  }
   rysujPanel();
 }
 

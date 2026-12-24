@@ -2320,8 +2320,11 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   await s.locator('#cwiczenia [data-position="D1-S02"]').getByRole("button", { name: /Zacznij to ćwiczenie|zaczęte/ }).click();
   await s.waitForSelector("#ekran-seria:not(.ukryty)");
   await s.waitForSelector("#panel .panel-pola");
-  // Seria 1 wpisana na liście, ale nie odhaczona w prowadzeniu — zamykamy ją.
-  await dalejPoSerii();
+  // Seria 1 wpisana na liście z oceną — od 24.12.2026 odhaczona też w prowadzeniu
+  // („za trudne” w połowie ćwiczenia: odhaczone tylko serie już wpisane).
+  sprawdz("ocena na liście w połowie ćwiczenia odhacza w panelu tylko wpisaną serię — panel stoi na serii 2",
+    (await panel.locator(".kolumna-seria .wartosc").innerText()).replace(/\s+/g, " ").trim().startsWith("2"),
+    (await panel.locator(".kolumna-seria .wartosc").innerText()).replace(/\s+/g, " "));
   const panelPowt = await panel.locator(".kolumna-powt").innerText();
   sprawdz("w panelu seria 2 ma 9 powtórzeń, z dopiskiem planu i zdaniem skąd",
     (await panel.locator('.panel-pola input[placeholder="powt."]').inputValue()) === "9"
@@ -2678,7 +2681,10 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     await s.waitForTimeout(400);
     sprawdz("po ocenie (lista przerysowana) uwaga dalej rozwinięta",
       await zUwaga.locator("details.uwaga-trenera").evaluate((d: any) => d.open));
-    await zUwaga.getByRole("button", { name: "▶ Zacznij to ćwiczenie" }).click();
+    // Od 24.12.2026 „OK” na liście odhacza ćwiczenie także w prowadzeniu.
+    sprawdz("„OK” na liście — ćwiczenie odhaczone też w prowadzeniu („✓ zrobione”)",
+      await zUwaga.getByRole("button", { name: "✓ zrobione" }).count() === 1);
+    await zUwaga.getByRole("button", { name: "✓ zrobione" }).click();
     await s.waitForSelector("#ekran-seria:not(.ukryty)");
     const uwagaWPanelu = s.locator("#panel details.uwaga-trenera");
     sprawdz("w panelu serii ta sama uwaga, pod nazwą ćwiczenia, tak jak klient ją zostawił",
