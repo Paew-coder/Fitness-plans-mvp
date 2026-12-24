@@ -1081,6 +1081,8 @@ async function przelaczPowiadomienia() {
   rysuj();
 }
 $("#pokaz-powiadomienia").onclick = () => przelaczPowiadomienia();
+// „Więcej” → „Licznik przerw”: włącza / wyłącza i przywraca ukryty przycisk w treningu.
+$("#ustaw-przerwy").onclick = () => { pisz(KLUCZ_PRZYCISKU_PRZERW, null); ustawLicznikPrzerw(!licznikPrzerw()); };
 
 function komunikatNagrania(p, tekst) {
   p.textContent = tekst;
@@ -2761,6 +2763,52 @@ function polaWykonania(c) {
 // bo to te same dane.
 
 const KLUCZ_PROWADZENIA = `prowadzenie-${TOKEN}`;
+
+/*
+ * Licznik przerw — domyślnie wyłączony (24.12.2026). Trener: „dodaj opcję
+ * wyłączenia licznika przerwy; wyjściowo wyłączony, ale z widocznym
+ * przyciskiem, który go włącza — i z możliwością schowania tego przycisku,
+ * jeżeli klient stwierdzi, że go nie potrzebuje”. Wybór zostaje w tym
+ * telefonie; w „Więcej” → „Licznik przerw” zawsze da się to zmienić.
+ */
+const KLUCZ_PRZERW = `przerwy-${TOKEN}`;
+const KLUCZ_PRZYCISKU_PRZERW = `przerwy-przycisk-${TOKEN}`;
+const czytaj = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const pisz = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* bez pamięci */ } };
+const licznikPrzerw = () => czytaj(KLUCZ_PRZERW) === "1";
+const przyciskPrzerwUkryty = () => czytaj(KLUCZ_PRZYCISKU_PRZERW) === "ukryty";
+function ustawLicznikPrzerw(wl) {
+  pisz(KLUCZ_PRZERW, wl ? "1" : null);
+  // Wyłączenie w trakcie przerwy — przerwa się kończy, następna seria od razu.
+  if (!wl && prowadzenie?.doKiedy) { prowadzenie.doKiedy = null; prowadzenie.przerwa = 0; zapiszProwadzenie(); }
+  opiszUstawieniePrzerw();
+}
+function opiszUstawieniePrzerw() {
+  const opis = $("#opis-przerw");
+  if (!opis) return;
+  opis.textContent = (licznikPrzerw() ? "Włączony — po serii odlicza przerwę" : "Wyłączony — dotknij, żeby włączyć")
+    + (przyciskPrzerwUkryty() ? " · przycisk w treningu ukryty" : "");
+}
+// Opis w „Więcej” od razu — tu, za definicjami (wcześniej stałe jeszcze nie istnieją).
+opiszUstawieniePrzerw();
+
+/** Przycisk pod serią w panelu prowadzenia — chyba że klient go ukrył. */
+function przelacznikPrzerw() {
+  const wiersz = el("div", "przelacznik-przerw");
+  if (przyciskPrzerwUkryty()) return wiersz;
+  const wl = licznikPrzerw();
+  const b = el("button", `poboczny przycisk-przerw${wl ? " wlaczony" : ""}`, wl ? "⏱ Licznik przerw: włączony" : "⏱ Włącz licznik przerw");
+  b.type = "button";
+  b.setAttribute("aria-pressed", String(wl));
+  b.title = wl ? "Dotknij, żeby wyłączyć odliczanie przerw" : "Po każdej serii odliczy przerwę z planu";
+  b.onclick = () => { ustawLicznikPrzerw(!wl); rysujPanel(); };
+  const ukryj = el("button", "link", "ukryj ten przycisk");
+  ukryj.type = "button";
+  ukryj.title = "Przywrócisz go w „Więcej” → „Licznik przerw”";
+  ukryj.onclick = () => { pisz(KLUCZ_PRZYCISKU_PRZERW, "ukryty"); opiszUstawieniePrzerw(); rysujPanel(); };
+  wiersz.append(b, ukryj);
+  return wiersz;
+}
 /** O ile jedno dotknięcie „+30 s" przedłuża przerwę. */
 const DOLOZ_SEKUND = 30;
 /**
@@ -3030,7 +3078,7 @@ function rysujPanel() {
 
   const k = kroki[prowadzenie.krok];
   if (prowadzenie.doKiedy) {
-    panel.append(panelPrzerwy(k, d), zakonczWczesniej(d, kroki, zrobione));
+    panel.append(panelPrzerwy(k, d), przelacznikPrzerw(), zakonczWczesniej(d, kroki, zrobione));
     uruchomOdliczanie();
     return;
   }
@@ -3041,7 +3089,7 @@ function rysujPanel() {
   }
   if (zrobione.has(k.klucz)) panel.append(przegladZrobionej(k, kroki, zrobione, d));
   panel.append(k.typ === "topset" ? panelTopSetu(k, kroki) : panelSerii(k, kroki, d));
-  panel.append(zakonczWczesniej(d, kroki, zrobione));
+  panel.append(przelacznikPrzerw(), zakonczWczesniej(d, kroki, zrobione));
 }
 
 /*
@@ -3540,7 +3588,19 @@ function zapiszSerie(k, c, ciezarTekst, powtTekst) {
   serie[k.seria - 1] = { ciezar, powtorzenia };
   const lista = listaSerii(serie);
   if (JSON.stringify(lista) === JSON.stringify(serieWykonane(c))) return;
-  wyslijSerie(c, lista);
+  // Po odpowiedzi serwera panel rysuje się od nowa (24.12.2026): bez licznika
+  // przerw następna seria wchodzi od razu, zanim serwer policzy ciężar z tej
+  // (pierwsza seria przy „dobierz”, inny ciężar niż w planie) — i zostawała
+  // przy „dobierz” albo starym ciężarze. Dotąd ten czas dawała przerwa.
+  wyslijSerie(c, lista).then(odswiezPanelPoZapisie);
+}
+
+function odswiezPanelPoZapisie() {
+  if ($("#ekran-seria")?.classList.contains("ukryty")) return;
+  const aktywny = document.activeElement;
+  // Pod palcem niczego nie podmieniamy — klient może właśnie wpisywać.
+  if (aktywny && $("#panel")?.contains(aktywny) && aktywny.tagName === "INPUT") return;
+  rysujPanel();
 }
 
 /** Krok do przodu. Przerwa wchodzi po rundzie — i nigdy po ostatniej serii dnia. */
@@ -3552,7 +3612,7 @@ function dalej(k, kroki) {
   const teraz = kroki.findIndex((x) => x.klucz === k.klucz);
   prowadzenie.krok = nastepnaNiezrobiona(kroki, zrobione, teraz);
   const koniecTreningu = prowadzenie.krok >= kroki.length;
-  const zPrzerwa = !poprawka && !koniecTreningu && k.koniecRundy && k.przerwa > 0;
+  const zPrzerwa = licznikPrzerw() && !poprawka && !koniecTreningu && k.koniecRundy && k.przerwa > 0;
   prowadzenie.doKiedy = zPrzerwa ? Date.now() + k.przerwa * 1000 : null;
   prowadzenie.przerwa = zPrzerwa ? k.przerwa : 0;
   zapiszProwadzenie();

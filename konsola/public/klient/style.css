@@ -958,3 +958,8 @@ button.film { background: none; border: none; padding: 0; font: inherit; cursor:
 
 /* „Zakończ trening” pod panelem prowadzenia (18.12.2026). */
 .zakoncz-z-panelu { margin-top: 1.4rem; padding-top: .9rem; border-top: 1px solid var(--linia, rgba(127,127,127,.25)); }
+
+/* Licznik przerw — przycisk pod serią (24.12.2026). */
+.przelacznik-przerw { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: 1rem; }
+.przelacznik-przerw:empty { display: none; }
+.przycisk-przerw.wlaczony { border-color: var(--akcent, #2246d9); color: var(--akcent, #2246d9); font-weight: 600; }

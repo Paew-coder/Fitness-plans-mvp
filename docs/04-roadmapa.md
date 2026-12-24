@@ -1803,6 +1803,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **196. Limit prób logowania do konsoli — 24.12.2026.** Trener zapytał, czy ktoś z linkiem do planu mógłby z pomocą AI dostać się do konsoli. Przegląd: link klienta (24 losowe bajty) otwiera tylko trasy `/api/klient/<token>` tego klienta; konsola wymaga sesji trenera (hasło scrypt, ciasteczko HttpOnly/SameSite/Secure); w publicznym repozytorium nie ma haseł ani danych. Luka: logowanie bez limitu prób — teraz 8 nieudanych prób z jednego adresu = 15 min przerwy (429), adres za Caddym z `x-forwarded-for`.
 
+**197. Licznik przerw domyślnie wyłączony — 24.12.2026.** Trener: „opcja wyłączenia licznika przerwy; wyjściowo wyłączony, ale z widocznym przyciskiem, który go włącza, i z możliwością schowania tego przycisku”. Po „Zakończ serię” panel przechodzi od razu do następnej serii; pod serią (i pod przerwą) „⏱ Włącz licznik przerw” / „⏱ Licznik przerw: włączony” i „ukryj ten przycisk”; „Więcej” → „Licznik przerw” włącza/wyłącza i przywraca ukryty przycisk. Wybór w pamięci telefonu, osobno dla każdego linku. Bez przerwy panel odświeża się po odpowiedzi serwera — inaczej druga seria po „dobierz” zostawała bez policzonego ciężaru. Wersja angielska, SW `trening-v116`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -1084,6 +1084,13 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   await s.waitForSelector("#ekran-seria:not(.ukryty)");
 
   const panel = s.locator("#panel");
+  // Licznik przerw domyślnie wyłączony (24.12.2026) — przycisk pod serią go włącza.
+  sprawdz("licznik przerw domyślnie wyłączony — pod serią przycisk „⏱ Włącz licznik przerw” i „ukryj ten przycisk”",
+    await panel.locator(".przycisk-przerw", { hasText: "Włącz licznik przerw" }).count() === 1
+      && await panel.locator(".przelacznik-przerw .link", { hasText: "ukryj ten przycisk" }).count() === 1);
+  await panel.locator(".przycisk-przerw").click();
+  sprawdz("…po dotknięciu: „⏱ Licznik przerw: włączony”",
+    (await panel.locator(".przycisk-przerw").innerText()).includes("włączony"));
   /** Numer serii z kolumny SERIA: „1 z 6". */
   const seriaNaPanelu = async () => (await panel.locator(".kolumna-seria .wartosc").innerText()
     .catch(() => "")).replace(/\s+/g, " ").trim();
@@ -1135,7 +1142,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     sekundy(await s.locator("#licznik").innerText()) - sekundy(przedDolozeniem) >= 29,
     `${przedDolozeniem} → ${await s.locator("#licznik").innerText()}`);
 
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
   await s.waitForSelector("#panel .panel-pola");
   sprawdz("po przerwie wchodzi pierwsza seria boju głównego",
     await seriaNaPanelu() === "1 z 6",
@@ -1163,7 +1170,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   sprawdz("przerwa po boju głównym jest dłuższa niż po akcesorium",
     wZakresie(await s.locator("#licznik").innerText(), 170, 180),
     await s.locator("#licznik").innerText());
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
   await s.waitForSelector("#panel .panel-pola");
 
   // Druga seria lżejsza od pierwszej. Do trenera ma iść najcięższa, bo to ona
@@ -1181,7 +1188,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     JSON.stringify(poDrugiej.serieWykonane)
       === JSON.stringify([{ ciezar: 100, powtorzenia: 6 }, { ciezar: 90, powtorzenia: 6 }]),
     JSON.stringify(poDrugiej.serieWykonane));
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
   await s.waitForSelector("#panel .panel-pola");
   // Ocena przy każdej serii (26.09.2026): przed ostatnią tylko „za trudne /
   // za łatwe", bez „OK", i zdanie, że nic nie trzeba klikać.
@@ -1297,7 +1304,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     await panel.getByRole("button", { name: "Zakończ serię" }).click();
     await s.waitForTimeout(150);
     if (await s.locator("#licznik").count() > 0) {
-      await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+      if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
     }
     if (i < 6) await s.waitForSelector("#panel .panel-pola");
   }
@@ -1312,7 +1319,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   sprawdz("TOP SET przy akcesorium odpoczywa jak akcesorium — 2 minuty",
     wZakresie(await s.locator("#licznik").innerText(), 110, 120),
     await s.locator("#licznik").innerText());
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
   await s.waitForSelector("#panel .panel-pola");
   sprawdz("po boju głównym wchodzi superseria",
     (await panel.innerText()).includes("superseria B"),
@@ -1436,7 +1443,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     && wZakresie(await s.locator("#licznik").innerText(), 100, 119),
     await s.locator("#licznik").innerText().catch(() => "brak licznika"));
 
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
 
   // Przeskok w superserii (06.11.2026). Trener: „na karcie B1 i B3 jest 1/3,
   // a w panelu raz seria 1 z 3, raz 2 z 3 — przy przeskakiwaniu po
@@ -1472,7 +1479,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   for (let i = 0; i < 20; i++) {
     if (await panel.getByRole("button", { name: "Zakończ trening", exact: true }).count() > 0) break;
     if (await s.locator("#licznik").count() > 0) {
-      await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+      if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
     } else {
       await panel.getByRole("button", { name: "Zakończ serię" }).click();
     }
@@ -1653,7 +1660,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     ciezaryCyklu.every((c: unknown) => typeof c === "number"),
     ciezaryCyklu.join(" · "));
 
-  await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+  if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
   await s.waitForSelector("#panel .panel-pola");
   const drugaSeria = await panel.innerText();
   sprawdz("druga seria ma już ciężar — ten, który klient podniósł",
@@ -2097,7 +2104,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     await panel.getByRole("button", { name: /Zakończ serię|Zapisz poprawkę/ }).click();
     await s.waitForTimeout(150);
     if (await s.locator("#licznik").count() > 0) {
-      await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
+      if (await s.locator("#licznik").count() > 0) await panel.getByRole("button", { name: "Pomiń przerwę" }).click();
     }
     await s.waitForSelector("#panel .panel-pola");
   };
@@ -2641,7 +2648,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
       await panelCzasu.locator(".korekta-serii").innerText());
     await panelCzasu.getByRole("button", { name: "Zakończ serię" }).click();
     await s.waitForTimeout(500);
-    await panelCzasu.getByRole("button", { name: "Pomiń przerwę" }).click();
+    if (await s.locator("#licznik").count() > 0) await panelCzasu.getByRole("button", { name: "Pomiń przerwę" }).click();
     await s.waitForTimeout(300);
     sprawdz("seria 2: w polu 40 s i zdanie, skąd się wzięło",
       await panelCzasu.locator(".panel-pola input").inputValue() === "40"
