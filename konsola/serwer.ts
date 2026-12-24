@@ -64,6 +64,7 @@ import { planBiegowy, strefyTetna, tempaTreningowe, hrMax, tempoTestowe, tempoTe
 import { NORMY } from "../silnik/src/stres.ts";
 import { cwiczeniaKlienta, cwiczeniaPlanow, dziennikTreningow, historiaCwiczenia, terazKlienta, oneRMPrzezCykle } from "./profil-klienta.ts";
 import * as odKlienta from "./od-klienta.ts";
+import { skrzynkaOdKlientow, type DaneKlienta } from "./skrzynka-od-klientow.ts";
 import * as powiadomienia from "./powiadomienia.ts";
 import * as konwersja from "./konwersja-nagran.ts";
 import * as analizyBiegu from "./analizy-biegu.ts";
@@ -703,6 +704,29 @@ function nazwaPlanu(zapisany: magazyn.ZapisanyPlan): string | null {
 
 /** Nazwa planu z konsoli: tekst do 60 znaków, pusta = bez nazwy. */
 const NAZWA_PLANU_MAKS = 60;
+
+/** Skrzynka „Od klientów” (24.12.2026) — dane z aktywnych planów; reguły w `skrzynka-od-klientow.ts`. */
+function skrzynka(trenerId: number) {
+  const dane: DaneKlienta[] = [];
+  for (const klient of magazyn.listaKlientow(trenerId)) {
+    const zapisany = magazyn.aktywnyPlan(trenerId, klient.id);
+    if (!zapisany || zapisany.status === "szkic") continue;
+    const { notatki, nagrania } = odKlientaPlanu(zapisany);
+    const slot = (positionId: string) => zapisany.plan.sloty.find((x) => x.positionId === positionId);
+    const zaTrudne = (zapisany.wykonania ?? []).filter((w) => w.feedback === "za trudne").map((w) => ({
+      positionId: w.positionId, tydzien: w.tydzien, data: w.data,
+      numer: numerTygodniaNaEkranie(zapisany.plan, w.tydzien),
+      nazwa: katalog.poId(w.cwiczenieId ?? slot(w.positionId)?.cwiczenieId ?? "")?.nazwa ?? "—",
+      lp: (slot(w.positionId)?.lp ?? "").replace(/\.$/, ""),
+    }));
+    dane.push({
+      klientId: klient.id, klient: klient.nazwa, nazwaPlanu: nazwaPlanu(zapisany), planId: zapisany.id,
+      przejrzane: odKlienta.przejrzaneOdKlienta(trenerId, klient.id),
+      notatki, nagrania, zaTrudne,
+    });
+  }
+  return skrzynkaOdKlientow(dane);
+}
 
 function wymagajaUwagi(trenerId: number) {
   const wynik: { id: string; klientId: string; klient: string; wersja: number; nazwaPlanu: string | null;
@@ -2098,6 +2122,9 @@ const serwer = createServer(async (req, res) => {
     /** Krótka lista tego, na co trener powinien dziś spojrzeć. */
     if (sciezka === "/api/uwaga" && req.method === "GET") {
       return json(res, wymagajaUwagi(trenerId));
+    }
+    if (sciezka === "/api/od-klientow" && req.method === "GET") {
+      return json(res, skrzynka(trenerId));
     }
 
     // ── nowy plan ────────────────────────────────────────────────────

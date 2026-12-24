@@ -249,6 +249,14 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
   await wiersz(0).locator("td.cwiczenie select").selectOption({ label: "Barbell bench press" });
   await zapisano();
 
+  // Zaawansowane (24.12.2026, „uprość konsolę”): rzadkie ustawienia zwinięte;
+  // nagłówek mówi, co z nich jest włączone. Rozwinięte zostaje rozwinięte.
+  sprawdz("rzadkie ustawienia planu schowane pod „⚙ Zaawansowane”",
+    !(await s.locator("#zaawansowane-ustawienia").evaluate((d: HTMLDetailsElement) => d.open))
+      && !(await s.locator("#progresja-szablonu").isVisible()),
+    await s.locator("#zaawansowane-ustawienia > summary").innerText());
+  await s.click("#zaawansowane-ustawienia > summary");
+
   pytania.length = 0;
   await s.click("#progresja-szablonu");
   await s.waitForTimeout(800);
@@ -2612,6 +2620,17 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
       && await s.locator("#zakladka-plany #lista-cykli").isVisible()
       && !(await s.locator("#zakladka-analiza").isVisible());
     await zakladka("analiza").click();
+    // Uproszczenie (24.12.2026): na wierzchu, rozwinięte i bez zwijania —
+    // realizacja, notatki i nagrania, oceny, skrót do historii ćwiczenia;
+    // reszta pod „Więcej analiz” (zwinięte).
+    const naWierzchu = await s.locator("#zakladka-analiza .uklad-najwazniejsze .stala").count();
+    const wierzchWidoczny = await s.locator("#teraz-realizacja").isVisible() && await s.locator("#teraz-oceny").isVisible()
+      && await s.locator("#do-historii-cwiczenia").isVisible();
+    const resztaSchowana = !(await s.locator("#panel-teraz-ciezary").isVisible())
+      && !(await s.locator("#wiecej-analiz").evaluate((d: HTMLDetailsElement) => d.open));
+    sprawdz("Analiza: na wierzchu 4 najważniejsze (realizacja, notatki i nagrania, oceny, historia ćwiczenia), reszta pod „Więcej analiz”",
+      naWierzchu === 4 && wierzchWidoczny && resztaSchowana, `${naWierzchu} na wierzchu · ${await s.locator("#wiecej-analiz > summary").innerText()}`);
+    await s.click("#wiecej-analiz > summary");
     // Zwijane panele (23.11.2026): wyjściowo wszystkie zwinięte, tytuł rozwija.
     const paneli = await s.locator("#zakladka-analiza .zwijany").count();
     const zwinietych = await s.locator("#zakladka-analiza .zwijany.zwiniety").count();
@@ -2622,7 +2641,7 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
     await s.locator("#panel-teraz-ciezary > h2").press("Enter");
     const enterZwija = !(await s.locator("#teraz-ciezary").isVisible());
     sprawdz("Analiza: panele wyjściowo zwinięte; tytuł „Progress 1RM w bieżącym cyklu” rozwija, Enter zwija",
-      paneli >= 10 && zwinietych === paneli && ciezaryUkryte && poKliknieciu && enterZwija,
+      paneli >= 8 && zwinietych === paneli && ciezaryUkryte && poKliknieciu && enterZwija,
       `${zwinietych}/${paneli} zwiniętych · klik ${poKliknieciu} · Enter ${enterZwija}`);
     // Rozwinięcie wszystkich — lista zwiniętych kurczy się z każdym kliknięciem.
     const zwiniete = s.locator("#zakladka-analiza .zwijany.zwiniety > :is(h2, h3)");

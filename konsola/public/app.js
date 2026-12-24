@@ -210,8 +210,8 @@ async function pokazListe() {
   // Najpierw dane, potem przełączenie ekranu — inaczej przez moment widać
   // poprzednią zawartość listy. Lokalnie to niewidoczne, przez wolne łącze
   // wyglądałoby jak „usunąłem, a dalej jest".
-  const [klienci, plany, uwaga] = await Promise.all([
-    api("/api/klienci"), api("/api/plany"), api("/api/uwaga"),
+  const [klienci, plany, uwaga, skrzynka] = await Promise.all([
+    api("/api/klienci"), api("/api/plany"), api("/api/uwaga"), api("/api/od-klientow"),
   ]);
 
   $("#ekran-plan").classList.add("ukryty");
@@ -219,7 +219,11 @@ async function pokazListe() {
   $("#ekran-baza").classList.add("ukryty");
   $("#ekran-lista").classList.remove("ukryty");
 
-  rysujUwage(uwaga);
+  rysujSkrzynke(skrzynka);
+  // Notatki i nagrania stoją w skrzynce „Od klientów” — w „Wymaga uwagi”
+  // zostaje to, co dotyczy treningów (bez dublowania tych samych rzeczy).
+  rysujUwage(uwaga.map((w) => ({ ...w, powody: w.powody.filter((p) => p.rodzaj !== "notatki" && p.rodzaj !== "nagrania") }))
+    .filter((w) => w.powody.length > 0));
   odswiezPasekKopii();
   rysujPodpowiedziKlientow(klienci);
   rysujWyborPoprzedniego(plany);
@@ -296,6 +300,104 @@ $("#form-nowy").onsubmit = async (e) => {
     alert(err.message);
   }
 };
+
+/**
+ * Skrzynka „Od klientów” (24.12.2026). Trener: „uprość konsolę” — notatki,
+ * nagrania i „za trudne” od wszystkich klientów w jednym miejscu, pogrupowane
+ * po kliencie. Na notatkę odpowiadasz od razu tutaj; „✓ Przeczytane” zdejmuje
+ * notatki i oceny klienta (to samo robi wejście w jego Analizę). Nagranie
+ * zostaje, dopóki go nie skomentujesz — „Otwórz” prowadzi prosto do niego.
+ */
+function rysujSkrzynke(grupy) {
+  const panel = $("#panel-skrzynka");
+  const lista = $("#skrzynka-lista");
+  lista.replaceChildren();
+  const ile = grupy.reduce((a, g) => a + g.wpisy.length, 0);
+  panel.classList.toggle("ukryty", ile === 0);
+  $("#skrzynka-licznik").textContent = String(ile);
+  if (!ile) return;
+
+  const kiedy = (iso) => {
+    const dzien = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+    const dni = Math.round((dzien(Date.now()) - dzien(iso)) / 86_400_000);
+    return dni <= 0 ? "dziś" : dni === 1 ? "wczoraj" : dni < 7 ? `${dni} dni temu` : dataKrotko(iso);
+  };
+  const otworzAnalize = async (klientId) => {
+    zakladkaProfilu = "analiza";
+    await otworzKlienta(klientId);
+    rozwinOdKlienta();
+  };
+
+  for (const g of grupy) {
+    const blok = el("div", "skrzynka-klient");
+    const naglowek = el("div", "skrzynka-naglowek");
+    naglowek.append(el("span", "nazwa", g.klient), el("span", "meta", g.nazwaPlanu ?? ""));
+    const akcje = el("span", "skrzynka-akcje");
+    const otworz = el("button", "", "Otwórz");
+    otworz.type = "button";
+    otworz.title = "Analiza klienta — notatki i nagrania na górze";
+    otworz.onclick = () => otworzAnalize(g.klientId);
+    akcje.append(otworz);
+    if (g.wpisy.some((w) => w.rodzaj !== "nagranie")) {
+      const przeczytane = el("button", "poboczny", "✓ Przeczytane");
+      przeczytane.type = "button";
+      przeczytane.title = "Zdejmuje notatki i oceny tego klienta ze skrzynki (nagrania zostają do komentarza)";
+      przeczytane.onclick = async () => {
+        przeczytane.disabled = true;
+        await api(`/api/klienci/${g.klientId}/przejrzane`, { method: "POST" });
+        rysujSkrzynke(await api("/api/od-klientow"));
+      };
+      akcje.append(przeczytane);
+    }
+    naglowek.append(akcje);
+    blok.append(naglowek);
+
+    for (const w of g.wpisy) {
+      const wiersz = el("div", `skrzynka-wpis rodzaj-${w.rodzaj.replace(" ", "-")}`);
+      const ikona = { "notatka": "📝", "nagranie": "🎥", "za trudne": "😣" }[w.rodzaj];
+      const co = { "notatka": "notatka", "nagranie": "nagranie czeka na komentarz", "za trudne": "„za trudne”" }[w.rodzaj];
+      wiersz.append(el("div", "skrzynka-opis",
+        `${ikona} ${co} · ${w.lp ? `${w.lp}. ` : ""}${w.nazwa} · T${w.numer} · ${kiedy(w.data)}`));
+      if (w.tekst) wiersz.append(el("div", "skrzynka-tekst", `„${w.tekst}”`));
+      if (w.rodzaj === "notatka") {
+        const odpowiedz = el("button", "link", "Odpowiedz");
+        odpowiedz.type = "button";
+        odpowiedz.onclick = () => {
+          odpowiedz.remove();
+          const pole = el("textarea", "skrzynka-odpowiedz");
+          pole.rows = 2;
+          pole.maxLength = 1000;
+          pole.placeholder = "Odpowiedź — klient zobaczy ją przy ćwiczeniu i dostanie powiadomienie";
+          const wyslij = el("button", "glowny", "Wyślij");
+          wyslij.type = "button";
+          wyslij.onclick = async () => {
+            const tekst = pole.value.trim();
+            if (!tekst) { pole.focus(); return; }
+            wyslij.disabled = true;
+            try {
+              await api("/api/notatki", { method: "PUT",
+                body: { planId: w.planId, positionId: w.positionId, tydzien: w.tydzien, odpowiedz: tekst } });
+              rysujSkrzynke(await api("/api/od-klientow"));
+            } catch (e) { wyslij.disabled = false; alert(e.message); }
+          };
+          const rzad = el("div", "skrzynka-rzad-odpowiedzi");
+          rzad.append(pole, wyslij);
+          wiersz.append(rzad);
+          pole.focus();
+        };
+        wiersz.append(odpowiedz);
+      }
+      if (w.rodzaj === "nagranie") {
+        const obejrzyj = el("button", "link", "Obejrzyj i skomentuj");
+        obejrzyj.type = "button";
+        obejrzyj.onclick = () => otworzAnalize(g.klientId);
+        wiersz.append(obejrzyj);
+      }
+      blok.append(wiersz);
+    }
+    lista.append(blok);
+  }
+}
 
 /**
  * Kto dziś wymaga uwagi. Przy kilkunastu klientach arkusz wymagał otwarcia
@@ -418,6 +520,15 @@ function rysujKartoteke() {
   rysujCwiczeniaKlienta(kartoteka.cwiczeniaKlienta);
   rysujOdKlienta(kartoteka.odKlienta);
   rysujAnalizyBiegu(kartoteka.analizyBiegu ?? []);
+  // „Więcej analiz” — w nagłówku to, co tam czeka, gdy jest czego szukać.
+  const ileBiegu = (kartoteka.analizyBiegu ?? []).length;
+  const ileTreningow = (kartoteka.dziennik ?? []).length;
+  $("#opis-wiecej-analiz").textContent = [
+    "progres 1RM, stres, skoki obciążenia",
+    ileTreningow ? `dziennik (${ileTreningow} ${odmiana(ileTreningow, ["trening", "treningi", "treningów"])})` : "dziennik treningów",
+    ileBiegu ? `analizy biegu (${ileBiegu})` : "analizy biegu",
+    "ćwiczenia, frekwencja, waga",
+  ].join(", ");
   // Włącznik nagrań od klienta (29.11.2026).
   const nagraniaWl = !!kartoteka.klient.nagrania;
   $("#nagrania-klienta").textContent = `🎥 Nagrania: ${nagraniaWl ? "wł." : "wył."}`;
@@ -451,7 +562,16 @@ function pokazZakladke(nazwa) {
     $(`#zakladka-${z}`).classList.toggle("ukryty", z !== nazwa);
   }
   if (nazwa === "cwiczenie") pokazHistorieCwiczenia();
+  // Notatki i nagrania stoją teraz rozwinięte na wierzchu Analizy (24.12.2026)
+  // — wejście w Analizę to ich przejrzenie (znika powód z „Wymaga uwagi”).
+  if (nazwa === "analiza" && kartoteka?.klient?.id) oznaczPrzejrzaneOdKlienta();
 }
+$("#do-historii-cwiczenia").onclick = () => otworzHistorieCwiczenia(cwiczenieHistorii);
+// „Więcej analiz” rozwinięte zostaje rozwinięte — w tej przeglądarce.
+try { if (localStorage.getItem("konsola-wiecej-analiz") === "1") $("#wiecej-analiz").open = true; } catch { /* bez pamięci */ }
+$("#wiecej-analiz").addEventListener("toggle", (e) => {
+  try { localStorage.setItem("konsola-wiecej-analiz", e.target.open ? "1" : "0"); } catch { /* bez pamięci */ }
+});
 
 /*
  * Historia ćwiczenia (18.12.2026). Trener: „opcja sprawdzenia historii danego
@@ -791,7 +911,8 @@ for (const b of document.querySelectorAll("#zakladki-profilu button")) {
  */
 for (const sekcja of document.querySelectorAll("#zakladka-analiza .panel, #zakladka-analiza .karta")) {
   const naglowek = sekcja.querySelector(":scope > h2, :scope > h3");
-  if (!naglowek) continue;
+  // Najważniejsze na wierzchu (24.12.2026) są zawsze rozwinięte — bez zwijania.
+  if (!naglowek || sekcja.classList.contains("stala")) continue;
   sekcja.classList.add("zwijany", "zwiniety");
   naglowek.setAttribute("role", "button");
   naglowek.tabIndex = 0;
@@ -1732,7 +1853,21 @@ function rysujTaby() {
     b.classList.toggle("aktywny", !!plan[pole]);
     b.textContent = plan[pole] ? `✓ ${nazwa}` : `+ ${nazwa}`;
   }
+  opiszZaawansowane(plan);
 }
+
+/** Co z „Zaawansowanych” jest włączone — w nagłówku, żeby nic ważnego się nie schowało. */
+function opiszZaawansowane(plan) {
+  const wlaczone = [plan.deload ? "deload" : null, plan.tydzienMaksow ? "maksy" : null,
+    plan.trybAkcesoriow && plan.trybAkcesoriow !== "trzymaj z bloku" ? `akcesoria: ${plan.trybAkcesoriow}` : null].filter(Boolean);
+  $("#stan-zaawansowanych").textContent = wlaczone.length ? `· ${wlaczone.join(" · ")}` : "· deload i maksy, akcesoria, wpisz progresję";
+  $("#stan-zaawansowanych").classList.toggle("wlaczone", wlaczone.length > 0);
+}
+// Rozwinięte zostaje rozwinięte (do kolejnego planu też) — w tej przeglądarce.
+try { if (localStorage.getItem("konsola-zaawansowane") === "1") $("#zaawansowane-ustawienia").open = true; } catch { /* bez pamięci */ }
+$("#zaawansowane-ustawienia").addEventListener("toggle", (e) => {
+  try { localStorage.setItem("konsola-zaawansowane", e.target.open ? "1" : "0"); } catch { /* bez pamięci */ }
+});
 
 /**
  * Włącza albo wyłącza tydzień po cyklu. Wyłączenie tygodnia, w którym klient

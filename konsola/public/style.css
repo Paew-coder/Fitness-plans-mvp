@@ -1261,3 +1261,42 @@ table.tabela-historii-cwiczenia .znacznik-roznicy { margin-left: 0; }
 .pasek-kopii .opis-kopii { flex: 1 1 22rem; }
 .przyciski-kopii { display: flex; flex-wrap: wrap; gap: .4rem; }
 .przyciski-kopii .przycisk { font-size: .84rem; white-space: nowrap; }
+
+/* Zaawansowane ustawienia planu (24.12.2026). */
+.zaawansowane-ustawienia { margin: .2rem 0 0; padding: .35rem .2rem 0; border-top: 1px dashed var(--linia); }
+.zaawansowane-ustawienia > summary { cursor: pointer; font-size: .82rem; color: var(--tekst-slaby); padding: .3rem 0; list-style: none; }
+.zaawansowane-ustawienia > summary::-webkit-details-marker { display: none; }
+.zaawansowane-ustawienia > summary::before { content: "▸ "; }
+.zaawansowane-ustawienia[open] > summary::before { content: "▾ "; }
+.zaawansowane-ustawienia > summary span:first-child { font-weight: 600; color: var(--tekst); }
+.stan-zaawansowanych.wlaczone { color: var(--akcent); font-weight: 600; }
+.zaawansowane-ustawienia > .pola-grupy { padding: .4rem 0 .6rem; }
+
+/* Analiza w profilu: najważniejsze na wierzchu, reszta pod „Więcej analiz” (24.12.2026). */
+.uklad-najwazniejsze { margin-bottom: 1rem; }
+.karta-skrot-historii button { width: 100%; }
+.wiecej-analiz { border: 1px solid var(--linia); border-radius: 10px; padding: .2rem .9rem; margin: 0 0 1.5rem; }
+.wiecej-analiz > summary { cursor: pointer; padding: .7rem 0; list-style: none; }
+.wiecej-analiz > summary::-webkit-details-marker { display: none; }
+.wiecej-analiz > summary::before { content: "▸ "; color: var(--tekst-slaby); }
+.wiecej-analiz[open] > summary::before { content: "▾ "; }
+.wiecej-analiz .tytul-wiecej { font-weight: 700; font-size: 1.02rem; }
+.wiecej-analiz .opis-wiecej { color: var(--tekst-slaby); font-size: .84rem; }
+.wiecej-analiz > .uklad { padding-bottom: .8rem; }
+
+/* Skrzynka „Od klientów” (24.12.2026). */
+#panel-skrzynka h2 .odznaka { font-size: .78rem; vertical-align: middle; }
+.skrzynka-klient { border-top: 1px solid var(--linia); padding: .7rem 0 .5rem; }
+.skrzynka-klient:first-child { border-top: 0; padding-top: .2rem; }
+.skrzynka-naglowek { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+.skrzynka-naglowek .nazwa { font-weight: 700; }
+.skrzynka-naglowek .meta { color: var(--tekst-slaby); font-size: .85rem; }
+.skrzynka-akcje { margin-left: auto; display: flex; gap: .4rem; flex-wrap: wrap; }
+.skrzynka-wpis { padding: .45rem 0 .2rem .9rem; border-left: 3px solid var(--linia); margin: .45rem 0 0 .2rem; }
+.skrzynka-wpis.rodzaj-nagranie { border-left-color: #c27a00; }
+.skrzynka-wpis.rodzaj-za-trudne { border-left-color: #c0392b; }
+.skrzynka-wpis.rodzaj-notatka { border-left-color: var(--akcent); }
+.skrzynka-opis { font-size: .88rem; color: var(--tekst-slaby); overflow-wrap: anywhere; }
+.skrzynka-tekst { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.skrzynka-rzad-odpowiedzi { display: flex; gap: .5rem; align-items: flex-end; margin-top: .3rem; }
+.skrzynka-odpowiedz { flex: 1; min-width: 0; font: inherit; padding: .45rem .55rem; border: 1px solid var(--linia); border-radius: 8px; }

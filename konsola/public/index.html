@@ -42,6 +42,13 @@
   <!-- Kopia poza serwerem (24.12.2026) — baza i nagrania na komputer trenera; przypomnienie po tygodniu. -->
   <section class="pasek-kopii ukryty" id="pasek-kopii" aria-live="polite"></section>
 
+  <!-- Skrzynka „Od klientów” (24.12.2026) — notatki, nagrania i „za trudne”
+       od wszystkich klientów w jednym miejscu; odpowiedź na notatkę od razu tutaj. -->
+  <section class="panel ukryty" id="panel-skrzynka">
+    <h2>Od klientów <span class="odznaka" id="skrzynka-licznik"></span></h2>
+    <div id="skrzynka-lista" class="skrzynka-lista"></div>
+  </section>
+
   <section class="panel ukryty" id="panel-uwaga">
     <h2>Wymaga uwagi</h2>
     <div id="uwaga-lista" class="lista"></div>
@@ -131,93 +138,108 @@
   </div>
 
   <div id="zakladka-analiza" class="zakladka-profilu ukryty">
-    <div class="uklad">
+    <!-- Uproszczenie (24.12.2026, trener: „uprość konsolę”): na wierzchu cztery
+         najważniejsze rzeczy, rozwinięte; reszta pod „Więcej analiz”. -->
+    <div class="uklad uklad-najwazniejsze">
       <main class="dni">
-        <section class="panel" id="panel-teraz-realizacja">
-          <h2 id="teraz-tytul">Bieżący cykl</h2>
-          <div id="teraz-realizacja"></div>
+        <section class="panel stala" id="panel-teraz-realizacja">
+        <h2 id="teraz-tytul">Bieżący cykl</h2>
+        <div id="teraz-realizacja"></div>
         </section>
 
-        <section class="panel" id="panel-teraz-ciezary">
-          <h2>Progress 1RM w bieżącym cyklu</h2>
-          <div id="teraz-ciezary"></div>
-        </section>
-
-        <!-- Więcej z liczenia stresu (23.11.2026). -->
-        <section class="panel" id="panel-teraz-stres-cwiczen">
-          <h2>Stres ćwiczeń w cyklu</h2>
-          <div id="teraz-stres-cwiczen"></div>
-        </section>
-
-        <section class="panel" id="panel-teraz-skoki">
-          <h2>Skoki obciążenia</h2>
-          <div id="teraz-skoki"></div>
-        </section>
-
-        <section class="panel">
-          <h2>Dziennik treningów</h2>
-          <div id="dziennik-treningow"></div>
-        </section>
-
-        <section class="panel" id="panel-od-klienta">
-          <h2>Notatki i nagrania klienta</h2>
-          <div id="od-klienta"></div>
-        </section>
-
-        <!-- Analizy biegu zapisane u klienta (05.12.2026). -->
-        <section class="panel" id="panel-analizy-biegu">
-          <h2>Analizy biegu</h2>
-          <div id="analizy-biegu"></div>
-        </section>
-
-        <section class="panel" id="panel-cwiczenia-klienta">
-          <h2>Ćwiczenia, które robił</h2>
-          <div id="cwiczenia-klienta"></div>
-        </section>
-
-        <section class="panel">
-          <h2>1RM przez cykle</h2>
-          <div id="sciezki-1rm"></div>
+        <section class="panel stala" id="panel-od-klienta">
+        <h2>Notatki i nagrania klienta</h2>
+        <div id="od-klienta"></div>
         </section>
       </main>
-
       <aside class="bok">
-        <section class="karta">
-          <h3>Oceny klienta</h3>
-          <div id="teraz-oceny"></div>
+        <section class="karta stala">
+        <h3>Oceny klienta</h3>
+        <div id="teraz-oceny"></div>
         </section>
 
-        <section class="karta">
-          <h3>Stres w bieżącym cyklu</h3>
-          <div id="teraz-stres"></div>
-        </section>
-
-        <section class="karta">
-          <h3>Uwagi do ćwiczeń</h3>
-          <div id="teraz-uwagi"></div>
-        </section>
-
-        <section class="karta">
-          <h3>Obciążenie cykl po cyklu</h3>
-          <div id="historia-obciazenia"></div>
-        </section>
-
-        <section class="karta">
-          <h3>Wzorce ruchu</h3>
-          <div id="historia-wzorcow"></div>
-        </section>
-
-        <section class="karta">
-          <h3>Frekwencja</h3>
-          <div id="historia-frekwencji"></div>
-        </section>
-
-        <section class="karta">
-          <h3>Waga ciała</h3>
-          <div id="historia-wagi"></div>
+        <section class="karta stala karta-skrot-historii">
+          <h3>Historia ćwiczenia</h3>
+          <p class="opis-bloku">Serie, ciężary i 1RM jednego ćwiczenia przez wszystkie cykle — i zmiana ciężarów od następnego treningu.</p>
+          <button type="button" id="do-historii-cwiczenia">📈 Otwórz historię ćwiczenia</button>
         </section>
       </aside>
     </div>
+
+    <details class="wiecej-analiz" id="wiecej-analiz">
+      <summary><span class="tytul-wiecej">Więcej analiz</span> <span class="opis-wiecej" id="opis-wiecej-analiz">progres 1RM, stres, skoki obciążenia, dziennik treningów, analizy biegu, ćwiczenia, frekwencja, waga</span></summary>
+      <div class="uklad">
+        <main class="dni">
+          <section class="panel" id="panel-teraz-ciezary">
+          <h2>Progress 1RM w bieżącym cyklu</h2>
+          <div id="teraz-ciezary"></div>
+          </section>
+
+          <section class="panel" id="panel-teraz-stres-cwiczen">
+          <h2>Stres ćwiczeń w cyklu</h2>
+          <div id="teraz-stres-cwiczen"></div>
+          </section>
+
+          <section class="panel" id="panel-teraz-skoki">
+          <h2>Skoki obciążenia</h2>
+          <div id="teraz-skoki"></div>
+          </section>
+
+          <section class="panel">
+          <h2>Dziennik treningów</h2>
+          <div id="dziennik-treningow"></div>
+          </section>
+
+          <section class="panel" id="panel-analizy-biegu">
+          <h2>Analizy biegu</h2>
+          <div id="analizy-biegu"></div>
+          </section>
+
+          <section class="panel" id="panel-cwiczenia-klienta">
+          <h2>Ćwiczenia, które robił</h2>
+          <div id="cwiczenia-klienta"></div>
+          </section>
+
+          <section class="panel">
+          <h2>1RM przez cykle</h2>
+          <div id="sciezki-1rm"></div>
+          </section>
+
+        </main>
+        <aside class="bok">
+          <section class="karta">
+          <h3>Stres w bieżącym cyklu</h3>
+          <div id="teraz-stres"></div>
+          </section>
+
+          <section class="karta">
+          <h3>Uwagi do ćwiczeń</h3>
+          <div id="teraz-uwagi"></div>
+          </section>
+
+          <section class="karta">
+          <h3>Obciążenie cykl po cyklu</h3>
+          <div id="historia-obciazenia"></div>
+          </section>
+
+          <section class="karta">
+          <h3>Wzorce ruchu</h3>
+          <div id="historia-wzorcow"></div>
+          </section>
+
+          <section class="karta">
+          <h3>Frekwencja</h3>
+          <div id="historia-frekwencji"></div>
+          </section>
+
+          <section class="karta">
+          <h3>Waga ciała</h3>
+          <div id="historia-wagi"></div>
+          </section>
+
+        </aside>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -334,14 +356,6 @@
               <option value="zakończony">zakończony</option>
             </select>
           </label>
-          <div class="pole">
-            <span class="etykieta-pola">Po cyklu</span>
-            <span class="taby przyciski-pola">
-              <button type="button" id="przelacz-deload">+ deload</button>
-              <button type="button" id="przelacz-maksy">+ maksy</button>
-            </span>
-            <small class="podpowiedz-pola" title="deload: jak ostatni tydzień, RPE o 1 niżej, bez TOP SETU (masa ciała: powtórzenia jak w T1) · maksy: 1 × 1 @ RPE 10, jeden dzień">deload: jak ostatni tydzień, RPE −1 · maksy: 1 × 1 @ RPE 10</small>
-          </div>
         </div>
       </section>
 
@@ -358,22 +372,6 @@
             </select>
             <small class="podpowiedz-pola">powtórzenia akcesoriów i progresja boju · cz.2 kontynuuje cz.1</small>
           </label>
-          <label class="pole">
-            <span class="etykieta-pola">Akcesoria domyślnie</span>
-            <select id="tryb-akcesoriow">
-              <option value="trzymaj z bloku">trzymaj z bloku</option>
-              <option value="licz z RPE">licz z RPE</option>
-            </select>
-            <small class="podpowiedz-pola">pojedyncze ćwiczenie przestawia „R”</small>
-          </label>
-          <div class="pole">
-            <span class="etykieta-pola">Wypełnij tygodnie</span>
-            <span class="taby przyciski-pola">
-              <button type="button" id="progresja-szablonu">wpisz progresję</button>
-            </span>
-            <!-- Objaśnienia pod polami, nie w dymkach: na iPadzie dymków nie ma. -->
-            <small class="podpowiedz-pola">serie, powtórzenia i RPE z „Części planu” do wszystkich tygodni</small>
-          </div>
         </div>
       </section>
 
@@ -396,6 +394,38 @@
         </div>
       </section>
     </div>
+    <!-- Zaawansowane (24.12.2026, trener: „uprość konsolę”) — rzadko zmieniane:
+         tydzień po cyklu, tryb akcesoriów, wpisanie progresji do tygodni.
+         Nagłówek mówi, co z tego jest włączone (app.js, `opiszZaawansowane`). -->
+    <details class="zaawansowane-ustawienia" id="zaawansowane-ustawienia">
+      <summary><span>⚙ Zaawansowane</span> <span class="stan-zaawansowanych" id="stan-zaawansowanych"></span></summary>
+      <div class="pola-grupy">
+          <div class="pole">
+            <span class="etykieta-pola">Po cyklu</span>
+            <span class="taby przyciski-pola">
+              <button type="button" id="przelacz-deload">+ deload</button>
+              <button type="button" id="przelacz-maksy">+ maksy</button>
+            </span>
+            <small class="podpowiedz-pola" title="deload: jak ostatni tydzień, RPE o 1 niżej, bez TOP SETU (masa ciała: powtórzenia jak w T1) · maksy: 1 × 1 @ RPE 10, jeden dzień">deload: jak ostatni tydzień, RPE −1 · maksy: 1 × 1 @ RPE 10</small>
+          </div>
+          <label class="pole">
+            <span class="etykieta-pola">Akcesoria domyślnie</span>
+            <select id="tryb-akcesoriow">
+              <option value="trzymaj z bloku">trzymaj z bloku</option>
+              <option value="licz z RPE">licz z RPE</option>
+            </select>
+            <small class="podpowiedz-pola">pojedyncze ćwiczenie przestawia „R”</small>
+          </label>
+          <div class="pole">
+            <span class="etykieta-pola">Wypełnij tygodnie</span>
+            <span class="taby przyciski-pola">
+              <button type="button" id="progresja-szablonu">wpisz progresję</button>
+            </span>
+            <!-- Objaśnienia pod polami, nie w dymkach: na iPadzie dymków nie ma. -->
+            <small class="podpowiedz-pola">serie, powtórzenia i RPE z „Części planu” do wszystkich tygodni</small>
+          </div>
+      </div>
+    </details>
   </div>
 
   <div class="uklad">
