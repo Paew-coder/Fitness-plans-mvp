@@ -167,6 +167,45 @@ async function api(sciezka, opcje = {}) {
 // Konsola przez pierwsze fazy pokazywała płaską listę planów i to działało do
 // mniej więcej trzydziestu pozycji. Trener myśli ludźmi, nie dokumentami —
 // więc na wejściu są klienci, a cykle leżą w kartotece każdego z nich.
+/*
+ * Kopia poza serwerem (24.12.2026). Trener, po awarii z wygasłym abonamentem
+ * serwera: „przygotuj kopię bazy poza serwerem”. Dwa pliki na komputer:
+ * baza (plany, klienci, treningi, notatki) i nagrania. Po tygodniu bez
+ * pobranej kopii pasek robi się wyraźny i przypomina.
+ */
+const rozmiarTekst = (b) => (b >= 1e9 ? `${liczba(b / 1e9, 1)} GB` : b >= 1e6 ? `${liczba(b / 1e6, 1)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`);
+async function odswiezPasekKopii() {
+  const pasek = $("#pasek-kopii");
+  let s;
+  try { s = await api("/api/kopia/stan"); } catch { pasek.classList.add("ukryty"); return; }
+  pasek.classList.remove("ukryty");
+  pasek.classList.toggle("przypomnij", s.przypomnij);
+  const kiedy = s.baza === null ? "jeszcze nigdy"
+    : s.dniOdBazy === 0 ? "dziś" : s.dniOdBazy === 1 ? "wczoraj" : `${s.dniOdBazy} dni temu`;
+  const opis = el("div", "opis-kopii");
+  opis.append(el("strong", "", `💾 Kopia na Twoim komputerze: ${kiedy}`));
+  if (s.przypomnij) {
+    opis.append(el("span", "", s.baza === null
+      ? " — dane klientów są dziś tylko na serwerze. Pobierz kopię i zapisz ją u siebie (najlepiej też w chmurze, np. na Google Drive)."
+      : ` — minął ponad tydzień. Pobierz świeżą kopię.`));
+  }
+  const przyciski = el("div", "przyciski-kopii");
+  const link = (href, tekst, tytul) => {
+    const a = el("a", "przycisk", tekst);
+    a.href = href;
+    a.title = tytul;
+    a.addEventListener("click", () => setTimeout(odswiezPasekKopii, 4000));
+    return a;
+  };
+  przyciski.append(link("/api/kopia/baza", `Pobierz bazę (${rozmiarTekst(s.rozmiarBazy)})`,
+    "Plany, klienci, treningi, oceny, notatki — jeden plik .db. Odtworzenie: README, „Kopia na Twoim komputerze”."));
+  if (s.plikowNagran > 0) {
+    przyciski.append(link("/api/kopia/nagrania", `Pobierz nagrania (${rozmiarTekst(s.rozmiarNagran)})`,
+      `Filmy klientów, Twoje odpowiedzi i analizy biegu — ${s.plikowNagran} plików w jednej paczce .tar.`));
+  }
+  pasek.replaceChildren(opis, przyciski);
+}
+
 async function pokazListe() {
   // Najpierw dane, potem przełączenie ekranu — inaczej przez moment widać
   // poprzednią zawartość listy. Lokalnie to niewidoczne, przez wolne łącze
@@ -181,6 +220,7 @@ async function pokazListe() {
   $("#ekran-lista").classList.remove("ukryty");
 
   rysujUwage(uwaga);
+  odswiezPasekKopii();
   rysujPodpowiedziKlientow(klienci);
   rysujWyborPoprzedniego(plany);
 

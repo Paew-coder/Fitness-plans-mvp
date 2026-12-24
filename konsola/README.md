@@ -991,6 +991,36 @@ i na iPadzie w pionie i w poziomie — z tymi samymi kontrolami: nic nie wystaje
 poza ekran, żaden cel nie jest mniejszy niż 24 px, w przycisk da się trafić
 palcem, legenda i opis aktywności są widoczne.
 
+## Kopia na Twoim komputerze (od 24.12.2026)
+
+Automatyczne kopie (codziennie i przed każdą aktualizacją) leżą na tym samym
+serwerze co baza — gdy serwer zniknie, znikają razem z nim. Dlatego na ekranie
+listy klientów jest pasek **„💾 Kopia na Twoim komputerze”**:
+
+- **Pobierz bazę** — jeden plik `craftmyplan-baza-RRRR-MM-DD.db`: plany,
+  klienci, treningi, oceny, notatki. Spójny także w trakcie pracy (`backup()`
+  z `node:sqlite`). Waży setki kilobajtów.
+- **Pobierz nagrania** — paczka `craftmyplan-nagrania-RRRR-MM-DD.tar`: filmy
+  klientów, odpowiedzi trenera, analizy biegu. Może ważyć dużo — pobieraj rzadziej.
+- Po **7 dniach** bez pobranej bazy pasek robi się wyraźny i przypomina.
+  Kiedy ostatnio pobrano — `dane/kopia-pobrana.json`.
+- Tylko w instalacji z jednym trenerem (baza obejmuje wszystkich trenerów).
+
+Pliki zapisz u siebie i najlepiej także w chmurze (np. Google Drive).
+
+**Odtworzenie bazy z pobranego pliku** (na serwerze, w `~/Fitness-plans-mvp/konsola`):
+
+```
+docker compose cp craftmyplan-baza-RRRR-MM-DD.db konsola:/app/konsola/dane/kopie/
+docker compose stop konsola
+docker compose run --rm --no-deps konsola npm run przywroc -- dane/kopie/craftmyplan-baza-RRRR-MM-DD.db --wykonaj
+docker compose up -d
+```
+
+**Nagrania** — rozpakować paczkę do katalogu danych: `tar -xf craftmyplan-nagrania-….tar`
+daje katalog `nagrania/`, który kopiuje się na `/app/konsola/dane/nagrania`
+(`docker compose cp nagrania/. konsola:/app/konsola/dane/nagrania/`).
+
 ## Odporność serwera
 
 Konsola obsługuje jednego trenera, ale jego klienci wchodzą z zewnątrz — więc

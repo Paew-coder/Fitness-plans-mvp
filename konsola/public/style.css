@@ -1252,3 +1252,12 @@ table.tabela-historii-cwiczenia .znacznik-roznicy { margin-left: 0; }
 .podglad-zmiany-1rm td.wzrost { color: var(--dobrze, #1f9d55); font-weight: 600; }
 .podglad-zmiany-1rm td.spadek { color: var(--zle, #d64545); font-weight: 600; }
 .akcje-zmiany-1rm { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: flex-end; margin-top: .5rem; }
+
+/* Kopia poza serwerem (24.12.2026). */
+.pasek-kopii { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  margin: 0 0 1rem; padding: .55rem .8rem; border: 1px solid var(--linia); border-radius: 10px; font-size: .86rem; color: var(--tekst-slaby); }
+.pasek-kopii strong { color: var(--tekst); font-weight: 600; }
+.pasek-kopii.przypomnij { border-color: var(--uwaga, #c98a00); background: color-mix(in srgb, var(--uwaga, #c98a00) 10%, transparent); color: var(--tekst); }
+.pasek-kopii .opis-kopii { flex: 1 1 22rem; }
+.przyciski-kopii { display: flex; flex-wrap: wrap; gap: .4rem; }
+.przyciski-kopii .przycisk { font-size: .84rem; white-space: nowrap; }

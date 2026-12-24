@@ -49,6 +49,7 @@ import { filmyCwiczenia, idZLinkuYoutube, kartaDlaKlienta, kartaPodgladu, kartaR
 import { BOJE, bojGlownySlotu, DWUBOJ, PAUZOWANE } from "../silnik/src/szablon-boju.ts";
 import { ciezarPlanuTreningu, kierunekZmiany1RM, skalibruj, sygnalZSerii } from "./kalibracja.ts";
 import { noweSerieMaksymalne, oneRMNaZmiane, podglad1RM } from "./zmiana-1rm.ts";
+import { kopiaBazyDoPobrania, stanKopii, wyslijNagraniaTar, zapiszPobranie } from "./kopia-pobrana.ts";
 import { dodajWlasne, wczytajWlasne, zarejestrujWlasne, zmienWlasne } from "./cwiczenia-wlasne.ts";
 import { poprawCwiczenie, przywrocCwiczenie, uzycieCwiczenia, zarejestrujPoprawki } from "./poprawki-cwiczen.ts";
 import { zastosujSzablon } from "../silnik/src/szablony-planow.ts";
@@ -71,7 +72,7 @@ import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykl
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
 import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../silnik/src/progresja.ts";
 import * as magazyn from "./magazyn.ts";
-import { trenerDomyslny } from "./baza/polaczenie.ts";
+import { baza, trenerDomyslny } from "./baza/polaczenie.ts";
 import * as auth from "./uwierzytelnianie.ts";
 import { BladEksportu, eksportujDoArkusza, naglowekZalacznika } from "./eksport-xlsx.ts";
 import { BladAI, stan as stanAI } from "./ai/klient.ts";
@@ -1687,6 +1688,40 @@ const serwer = createServer(async (req, res) => {
         return res.end(kto.odmowa);
       }
       trenerId = kto.trenerId;
+    }
+
+    /*
+     * Kopia poza serwerem (24.12.2026) — „Pobierz kopię” w konsoli. Baza
+     * obejmuje wszystkich trenerów instalacji, więc tylko tam, gdzie trener
+     * jest jeden (tak jest u nas); przy kilku — odmowa zamiast cudzych danych.
+     */
+    if (sciezka.startsWith("/api/kopia/") && req.method === "GET") {
+      const trenerow = (baza().prepare("SELECT COUNT(*) AS ile FROM trener").get() as { ile: number }).ile;
+      if (trenerow > 1) return blad(res, "Kopia całej bazy działa tylko w instalacji z jednym trenerem.", 403);
+      const dzis = dzisiaj();
+      if (sciezka === "/api/kopia/stan") return json(res, stanKopii());
+      if (sciezka === "/api/kopia/baza") {
+        const { plik, sprzatnij } = await kopiaBazyDoPobrania();
+        const rozmiar = statSync(plik).size;
+        res.writeHead(200, {
+          "content-type": "application/vnd.sqlite3",
+          "content-length": String(rozmiar),
+          "content-disposition": `attachment; filename="craftmyplan-baza-${dzis}.db"`,
+          "cache-control": "no-store",
+        });
+        const strumien = createReadStream(plik);
+        strumien.on("close", sprzatnij);
+        strumien.on("error", () => { sprzatnij(); res.destroy(); });
+        res.on("finish", () => zapiszPobranie("baza"));
+        strumien.pipe(res);
+        return;
+      }
+      if (sciezka === "/api/kopia/nagrania") {
+        res.on("finish", () => zapiszPobranie("nagrania"));
+        await wyslijNagraniaTar(res, `craftmyplan-nagrania-${dzis}.tar`);
+        return;
+      }
+      return blad(res, "Nie ma takiej kopii", 404);
     }
 
     // ── katalog ćwiczeń ──────────────────────────────────────────────

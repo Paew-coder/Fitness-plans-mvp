@@ -1795,7 +1795,9 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 **191. Serwer sam się podnosi i nie zapycha dysku — 21.12.2026.** Trener: „konsola nie działa — link się nie otwiera”. Automat aktualizacji (co minutę): gdy konsola nie działa — uruchamia ją, także bez nowej wersji; kopia przed aktualizacją z jednorazowego kontenera, gdy konsola leży (dotąd brak kopii blokował każdą poprawkę); po przebudowie i przy < 1,5 GB wolnego — usuwa nieużywane obrazy i cache Dockera (nigdy woluminów). Logi kontenerów z limitem 3 × 10 MB.
 
-**Kopia bazy poza serwerem — odłożona 26.09.2026.**
+**193. Kopia poza serwerem — „💾 Kopia na Twoim komputerze” — 24.12.2026.** Po awarii z wygasłym abonamentem serwera trener: „przygotuj kopię bazy poza serwerem”. Pasek na liście klientów: „Pobierz bazę” (spójna kopia `.db`, `backup()` z `node:sqlite`) i „Pobierz nagrania” (paczka `.tar` strumieniem, własny zapis ustar — bez bibliotek), kiedy ostatnio pobrano (`dane/kopia-pobrana.json`), po 7 dniach wyraźne przypomnienie. Tylko przy jednym trenerze w instalacji. `kopia-pobrana.ts`, `GET /api/kopia/stan|baza|nagrania`, odtworzenie — README, „Kopia na Twoim komputerze”.
+
+**Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
 
