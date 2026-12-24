@@ -343,9 +343,20 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     `${wykonane.ciezarWykonany} kg × ${wykonane.powtorzeniaWykonane}`);
 
   // ── 7. domknięcie treningu ────────────────────────────────────────
+  // Jedna seria wpisana, dalsze blade (propozycje) — tak kończyli trening
+  // klienci, którym „nie zapisywały się treningi” (24.12.2026). Pytanie
+  // i „Zapisz i zakończ” zapisują wszystkie serie.
+  const planowaneSerie = cwiczenie(await widok(), 1).serie;
   await s.click("#zakoncz");
+  await s.waitForSelector(".okienko");
+  await s.locator(".okienko button", { hasText: "Zapisz i zakończ" }).click();
   await s.waitForSelector("#ekran-tygodnie:not(.ukryty)");
+  await s.waitForTimeout(600);
   const poZakonczeniu = await widok();
+  const zapisaneSerie = cwiczenie(poZakonczeniu, 1).serieWykonane ?? [];
+  sprawdz("„Zakończ trening” z bladymi liczbami: „Zapisz i zakończ” zapisuje wszystkie serie, nie tylko pierwszą",
+    zapisaneSerie.length === planowaneSerie && zapisaneSerie.every((x: any) => x.ciezar && x.powtorzenia),
+    `${zapisaneSerie.length} z ${planowaneSerie}: ${JSON.stringify(zapisaneSerie)}`);
   sprawdz("zakończony trening jest zakończony",
     poZakonczeniu.tygodnie[0].dni[0].ukonczony === true);
   sprawdz("nieocenione ćwiczenia dostają OK, nie pustkę",
@@ -2266,6 +2277,18 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
       && await wierszeListy.nth(5).locator("input").nth(0).inputValue() === "70"
       && opisKorekty.includes("ciężej o 5%"),
     `ocena: ${await ocenaListy()} · seria 4: ${await wierszeListy.nth(3).locator("input").nth(0).inputValue()} · ${opisKorekty}`);
+
+  // Niezatwierdzone propozycje przy „Zakończ trening” (24.12.2026): klienci
+  // kończyli trening z bladymi liczbami i zapisywała się tylko pierwsza seria.
+  const przedPytaniem = (await serieNaSerwerze()).length;
+  await s.locator("#zakoncz").click();
+  await s.waitForSelector(".okienko");
+  const pytanieBladych = await s.locator(".okienko").innerText();
+  await s.locator(".okienko button", { hasText: "Wróć i popraw" }).click();
+  sprawdz("„Zakończ trening” z bladymi liczbami pyta, czy je zapisać; „Wróć i popraw” niczego nie zamyka",
+    pytanieBladych.includes("Zapisać pozostałe serie?") && /propozycje kolejnych serii \(\d+\)/.test(pytanieBladych)
+      && (await serieNaSerwerze()).length === przedPytaniem && await s.locator(".okienko").count() === 0,
+    pytanieBladych.replace(/\n+/g, " | ").slice(0, 120));
 
   await kartaListy.getByRole("button", { name: /Pozostałe serie tak samo/ }).click();
   await s.waitForTimeout(900);

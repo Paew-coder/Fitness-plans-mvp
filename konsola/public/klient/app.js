@@ -3678,10 +3678,38 @@ function panelKonca(d) {
   return karta;
 }
 
-/** Domknięcie dnia — tak samo z listy, jak z prowadzenia. */
-function zakonczTrening() {
+/**
+ * Domknięcie dnia — tak samo z listy, jak z prowadzenia.
+ *
+ * Niezatwierdzone propozycje (24.12.2026). Trener: „klienci zgłaszali, że
+ * czasami nie zapisują im się treningi, mimo że wpisali wszystkie dane
+ * i kliknęli Zakończ trening”. Na liście po pierwszej serii kolejne wiersze
+ * wypełniają się blado — jako propozycja, zapisywana dopiero po ✓. Wyglądały
+ * jak wpisane, więc klient kończył trening z jedną zapisaną serią, a reszta
+ * przepadała. Teraz „Zakończ trening” pyta i zapisuje je jednym dotknięciem.
+ */
+async function zakonczTrening() {
   const d = dzienBiezacy();
   if (!d || d.ukonczony) return;
+  const naLiscie = !$("#ekran-trening")?.classList.contains("ukryty");
+  const zPropozycjami = naLiscie
+    ? [...document.querySelectorAll("#cwiczenia .wykonanie-pola:not(.ukryty)")]
+      .filter((p) => p.querySelector(".wiersz-serii.proponowana"))
+    : [];
+  if (zPropozycjami.length > 0) {
+    const serii = zPropozycjami.reduce((a, p) => a + p.querySelectorAll(".wiersz-serii.proponowana").length, 0);
+    const tak = await okienko({
+      tytul: "Zapisać pozostałe serie?",
+      akapity: [
+        `Blade liczby to propozycje kolejnych serii (${serii}) — zapisują się dopiero po ✓.`,
+        "Zapisać je tak, jak stoją, i zakończyć trening?",
+      ],
+      tak: "Zapisz i zakończ",
+      nie: "Wróć i popraw",
+    });
+    if (!tak) return;
+    for (const p of zPropozycjami) p.querySelector(".wszystkie-tak-samo")?.click();
+  }
   wyslij("/dzien", { dzien: d.dzien, tydzien: biezacy.tydzien }, () => {
     d.ukonczony = true;
     for (const c of d.cwiczenia) c.feedback ??= "OK";

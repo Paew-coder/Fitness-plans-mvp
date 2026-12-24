@@ -131,6 +131,10 @@ const SLOWNIK = new Map([
   ["⏹ Zakończ trening", "⏹ Finish workout"],
   ["Zakończyć trening?", "Finish the workout?"],
   ["Wracam do serii", "Back to my sets"],
+  ["Zapisać pozostałe serie?", "Save the remaining sets?"],
+  ["Zapisać je tak, jak stoją, i zakończyć trening?", "Save them as they are and finish the workout?"],
+  ["Zapisz i zakończ", "Save and finish"],
+  ["Wróć i popraw", "Go back and edit"],
   ["Ćwiczenia bez oceny zapiszą się jako „OK\".", "Exercises without a rating will be saved as “OK”."],
   ["Jedna seria do odmowy. Wpisz ciężar i ile powtórzeń wyszło.",
     "One set to failure. Enter the weight and how many reps you got."],
@@ -494,6 +498,9 @@ const oIle = (t) => t.replace(/^o /, "");
  * (nazwę dnia, ocenę, opis serii).
  */
 const WZORY = [
+  // Niezatwierdzone propozycje przy „Zakończ trening” (24.12.2026).
+  [/^Blade liczby to propozycje kolejnych serii \((\d+)\) — zapisują się dopiero po ✓\.$/,
+    (_, n) => `The pale numbers are suggestions for the next sets (${n}) — they are only saved after ✓.`],
   // „Zakończ trening” w panelu prowadzenia (18.12.2026).
   [/^Zostało serii: (\d+)\. Trening zapisze się z tym, co już wpisałeś\.$/,
     (_, n) => `Sets left: ${n}. The workout will be saved with what you have entered.`],
