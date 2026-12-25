@@ -5,53 +5,29 @@
  * i zbieranie zmian: po każdej edycji plan leci do zapisu, wraca przeliczony
  * i odrysowujemy analizę. Dokładnie tak, jak arkusz przelicza się sam.
  */
-import { opisFilmow, otworzWyszukiwarke, podgladFilmow, szukajCwiczen } from "./wybor-cwiczenia.js";
-import { opisProgresji, otworzFormularzCwiczenia } from "./wlasne-cwiczenie.js";
+import {
+  $, api, dataKrotko, DNI_TYGODNIA, el, liczba, odmiana, odmianaPominietych, procentZnak, RZYMSKIE,
+} from "./wspolne.js";
+import {
+  kartoteka, obraz, poZapisie, tydzien, ustawKartoteke, ustawObraz, ustawPoZapisie, ustawTydzien,
+  ustawZakladkeProfilu, zakladkaProfilu,
+} from "./stan.js";
+import {
+  cwiczenia, cwiczenie, dolaczCwiczenie, dopisekWlasnego, KATEGORIE, ustawCwiczenia, ustawCwiczeniaPoId,
+  wKategorii, zInnegoPlanu, znakStron,
+} from "./katalog-cwiczen.js";
+import { pokazModal, zamknijModal } from "./modal.js";
+import {
+  cyklNazwa, kgKrotko, opisHistoriiCwiczenia, opisSerii, opisSerii1, szczegolyHistoriiCwiczenia,
+} from "./opis-cwiczenia.js";
 import { otworzRysownik, wyslijOdpowiedz } from "./rysownik.js";
-
-/**
- * Kategorie siłowe z BAZY, plyometria (30.10.2026) i mobilność stawów
- * (27.10.2026) — te same co `KATEGORIE` w `silnik/src/typy.ts`. Ćwiczenie
- * stoi w kategorii głównej i w dodatkowych (`kategorieDodatkowe`): Front foot
- * elevated split squat jest w „Lower push” i w „Ankle mobility”, Box jump —
- * w „Lower push” i w „Plyometria”.
- */
-const KATEGORIE = [
-  "Lower push", "Lower pull", "Upper push horizontal", "Upper push vertical",
-  "Upper pull horizontal", "Upper pull vertical", "Core", "Bicep", "Tricep",
-  "Plyometria",
-  "Spine mobility", "Shoulder mobility", "Elbow mobility", "Wrist mobility",
-  "Hip mobility", "Knee mobility", "Ankle mobility",
-];
-/** „↔” — jednostronne (na stronę), „⇄” — naprzemienne (łącznie, parzyste; 20.11.2026). */
-const znakStron = (c) => (c.naprzemienne ? "  ⇄" : c.jednostronne ? "  ↔" : "");
-/** Ćwiczenie w kategorii — głównej albo dodatkowej. */
-const wKategorii = (c, k) => c.kategoria === k || (c.kategorieDodatkowe ?? []).includes(k);
-const RZYMSKIE = ["I", "II", "III", "IV", "V"];
-
-let cwiczenia = [];
-/**
- * Ćwiczenia po id. Po imporcie bibliotek filmów baza ma kilka tysięcy
- * pozycji, a wiersz planu pyta o swoje ćwiczenie kilka razy przy każdym
- * rysowaniu — `find` po całej liście byłoby tu odczuwalne na iPadzie.
- */
-let cwiczeniaPoId = new Map();
-const cwiczenie = (id) => (id ? cwiczeniaPoId.get(id) : undefined);
-/**
- * Ćwiczenie tylko do innego planu (27.10.2026) — nie na liście wyboru. Trener:
- * „wpisuję ćwiczenie do planu, który tworzę, ale nie dodaje się ono do bazy
- * ćwiczeń”. W planie, dla którego powstało, i w tym, w którym już stoi
- * (np. następny cykl), lista je pokazuje.
- */
-const zInnegoPlanu = (c) => !!c.jednorazowe && c.planId !== obraz?.zapisany.id
-  && !obraz?.zapisany.plan.sloty.some((s) => s.cwiczenieId === c.id);
-const dopisekWlasnego = (c) => (c.jednorazowe ? "  · tylko w tym planie" : c.wlasne ? "  · własne" : "");
-/** Nowe albo poprawione własne ćwiczenie trenera (17.10.2026) — do listy na miejscu starego. */
-function dolaczCwiczenie(c) {
-  cwiczenia = [...cwiczenia.filter((x) => x.id !== c.id), c]
-    .sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
-  cwiczeniaPoId = new Map(cwiczenia.map((x) => [x.id, x]));
-}
+import {
+  etykietaTygodnia, jestRoboczy, liczbaTygodni, numerRoboczy, numerTygodnia, ostatniRoboczy, tNr,
+  TYDZIEN_DELOADU, TYDZIEN_MAKSOW, TYGODNI_MAX, TYGODNI_MIN, tygodniePlanu, tygodnieRobocze,
+  wszystkichTygodni, wyliczonyTydzienNr,
+} from "./tygodnie-planu.js";
+import { opisProgresji, otworzFormularzCwiczenia } from "./wlasne-cwiczenie.js";
+import { opisFilmow, otworzWyszukiwarke, podgladFilmow, szukajCwiczen } from "./wybor-cwiczenia.js";
 
 /** Tabela RPE kończy się na piętnastu powtórzeniach — tyle, co POWT_MAX w silniku. */
 const MAKS_POWTORZEN_SERII = 15;
@@ -68,84 +44,9 @@ const POWODY_BEZ_SERII = {
   "ręczne ustawienie": "Ciężar do tego ćwiczenia ustala się wprost, nie z 1RM.",
 };
 const POWOD_GUMY = "Ćwiczenie z gumą — opór dobiera się gumą, nie kilogramami.";
-/**
- * Tygodnie planu — te same reguły co w silniku (`tygodnie.ts`). Plan ma od 4
- * do 12 tygodni roboczych (22.11.2026, pusto = 6). Klucze są stałe: T1–T6
- * to 1–6, T7–T12 to 9–14, 7 to deload, 8 to maksy — na ekranie deload
- * i maksy stoją zaraz po ostatnim tygodniu roboczym.
- */
-const TYDZIEN_DELOADU = 7;
-const TYDZIEN_MAKSOW = 8;
-const TYGODNI_MIN = 4;
-const TYGODNI_MAX = 12;
-const liczbaTygodni = (plan) => (Number.isInteger(plan?.tygodni)
-  && plan.tygodni >= TYGODNI_MIN && plan.tygodni <= TYGODNI_MAX ? plan.tygodni : 6);
-const kluczTygodnia = (n) => (n <= 6 ? n : n + 2);
-const numerRoboczy = (t) => (t >= 1 && t <= 6 ? t : t >= 9 && t <= TYGODNI_MAX + 2 ? t - 2 : null);
-const jestRoboczy = (t) => numerRoboczy(t) !== null;
-const tygodnieRobocze = (plan) => Array.from({ length: liczbaTygodni(plan) }, (_, i) => kluczTygodnia(i + 1));
-const ostatniRoboczy = (plan) => kluczTygodnia(liczbaTygodni(plan));
-const tygodniePlanu = (plan) => [...tygodnieRobocze(plan),
-  ...(plan.deload ? [TYDZIEN_DELOADU] : []), ...(plan.tydzienMaksow ? [TYDZIEN_MAKSOW] : [])];
-const numerTygodnia = (plan, t) => t === TYDZIEN_DELOADU ? liczbaTygodni(plan) + 1
-  : t === TYDZIEN_MAKSOW ? liczbaTygodni(plan) + (plan.deload ? 2 : 1) : numerRoboczy(t) ?? t;
-const etykietaTygodnia = (plan, t) => t === TYDZIEN_DELOADU ? `T${numerTygodnia(plan, t)} deload`
-  : t === TYDZIEN_MAKSOW ? `T${numerTygodnia(plan, t)} maksy` : `T${numerTygodnia(plan, t)}`;
-/** „sześciu tygodniach” albo „9 tygodniach” — długość otwartego planu w zdaniu. */
-const wszystkichTygodni = () => {
-  const n = liczbaTygodni(obraz?.zapisany?.plan);
-  return n === 6 ? "sześciu tygodniach" : `${n} tygodniach`;
-};
-/** „T7” dla klucza 9 — numer tygodnia w otwartym planie. */
-const tNr = (t) => `T${numerTygodnia(obraz?.zapisany?.plan ?? {}, t)}`;
-/** Tydzień z wyniku — roboczy albo dodatkowy. `undefined`, gdy serwer jeszcze nie przeliczył. */
-const wyliczonyTydzienNr = (t) => obraz.wynik.tygodnie.find((x) => x.tydzien === t)
-  ?? (obraz.wynik.tygodnieDodatkowe ?? []).find((x) => x.tydzien === t);
-/** Co zrobić po najbliższym udanym zapisie — np. przerysować zakładki tygodni. */
-let poZapisie = null;
 
-let obraz = null;      // { zapisany, klient, wynik, uwagi, gotowy, normy }
-let kartoteka = null;  // { klient, historia, plany, waga } — ekran klienta
-let tydzien = 1;
 let czekaZapis = null;
 
-const $ = (s) => document.querySelector(s);
-const el = (tag, klasa, tekst) => {
-  const e = document.createElement(tag);
-  if (klasa) e.className = klasa;
-  if (tekst !== undefined) e.textContent = tekst;
-  return e;
-};
-const liczba = (n, m = 1) => Number(n).toFixed(m).replace(".", ",");
-
-/**
- * Odmiana rzeczownika po liczbie: `[pojedyncza, mnoga, dopełniacz]`.
- * `1 cykl · 3 cykle · 5 cykli` — bez tego wszędzie wychodzi „3 pomiarów".
- */
-function odmiana(n, [jeden, kilka, wiele]) {
-  const ostatnia = n % 10;
-  const dwie = n % 100;
-  if (n === 1) return jeden;
-  if (ostatnia >= 2 && ostatnia <= 4 && !(dwie >= 12 && dwie <= 14)) return kilka;
-  return wiele;
-}
-
-async function api(sciezka, opcje = {}) {
-  const odp = await fetch(sciezka, {
-    headers: { "content-type": "application/json" },
-    ...opcje,
-    body: opcje.body ? JSON.stringify(opcje.body) : undefined,
-  });
-  const dane = await odp.json();
-  if (!odp.ok) {
-    const blad = new Error(dane.blad ?? "Błąd serwera");
-    // Konflikt zapisu niesie ze sobą świeży plan — wołający ma czym pogodzić
-    // swoją wersję z tą, którą zdążył zapisać ktoś inny.
-    if (dane.aktualny) blad.aktualny = dane.aktualny;
-    throw blad;
-  }
-  return dane;
-}
 
 // ── kto tu jest ────────────────────────────────────────────────────
 // Wylogowanie ma sens tylko wtedy, gdy w ogóle było logowanie. W instalacji
@@ -297,8 +198,8 @@ $("#form-nowy").onsubmit = async (e) => {
       },
     });
     e.target.reset();
-    obraz = nowy;
-    tydzien = 1;
+    ustawObraz(nowy);
+    ustawTydzien(1);
     rysujPlan();
   } catch (err) {
     alert(err.message);
@@ -327,7 +228,7 @@ function rysujSkrzynke(grupy) {
     return dni <= 0 ? "dziś" : dni === 1 ? "wczoraj" : dni < 7 ? `${dni} dni temu` : dataKrotko(iso);
   };
   const otworzAnalize = async (klientId) => {
-    zakladkaProfilu = "analiza";
+    ustawZakladkeProfilu("analiza");
     await otworzKlienta(klientId);
     rozwinOdKlienta();
   };
@@ -441,7 +342,7 @@ function rysujUwage(pozycje) {
     // Przy notatkach i nagraniach — od razu Analiza z rozwiniętym panelem (08.12.2026).
     const odKlienta = w.powody.some((p) => p.rodzaj === "notatki" || p.rodzaj === "nagrania");
     otworz.onclick = async () => {
-      if (odKlienta) zakladkaProfilu = "analiza";
+      if (odKlienta) ustawZakladkeProfilu("analiza");
       await otworzKlienta(w.klientId);
       if (odKlienta) rozwinOdKlienta();
     };
@@ -501,7 +402,7 @@ function sygnalAktywnosci(r) {
 // na pytanie szersze i jedyne, które trener naprawdę zadaje przy czwartej
 // wersji planu: co się dzieje z tym człowiekiem od roku.
 async function otworzKlienta(id) {
-  kartoteka = await api(`/api/klienci/${id}`);
+  ustawKartoteke(await api(`/api/klienci/${id}`));
   rysujKartoteke();
 }
 
@@ -554,9 +455,8 @@ function rysujKartoteke() {
  * Wybrana zakładka zostaje przy przejściu do innego klienta. Liczby liczy
  * serwer (`profil-klienta.ts`) — tu tylko rysunek.
  */
-let zakladkaProfilu = "plany";
 function pokazZakladke(nazwa) {
-  zakladkaProfilu = nazwa;
+  ustawZakladkeProfilu(nazwa);
   for (const b of document.querySelectorAll("#zakladki-profilu button")) {
     const ta = b.dataset.zakladka === nazwa;
     b.classList.toggle("aktywny", ta);
@@ -617,7 +517,6 @@ async function pokazHistorieCwiczenia() {
 }
 $("#wybor-cwiczenia-historii").onchange = (e) => { cwiczenieHistorii = e.target.value; pokazHistorieCwiczenia(); };
 
-const kgKrotko = (n) => liczba(n, 1).replace(",0", "");
 
 /** „Skąd ten ciężar” — 1RM tego tygodnia × % z tabeli RPE × mnożnik z ocen → zaokrąglenie. */
 function skadCiezar(p) {
@@ -937,7 +836,6 @@ for (const sekcja of document.querySelectorAll("#zakladka-analiza .panel, #zakla
  * poszczególne o ćwiczeniach?”, potem „zrób punkty 1, 2 i 3”. Liczby —
  * `silnik/src/analiza-stresu.ts` i `konsola/profil-klienta.ts`.
  */
-const procentZnak = (u) => `${u > 0 ? "+" : u < 0 ? "−" : "±"}${liczba(Math.abs(u) * 100, 0)}%`;
 
 /** 1. Które ćwiczenia „robią” stres cyklu — pasek udziału, centralny / obwodowy. */
 function rysujStresCwiczen(kontener, lista, { ile = Infinity } = {}) {
@@ -996,10 +894,6 @@ function rysujSkoki(kontener, skoki) {
   kontener.append(zawijka);
 }
 
-const dataKrotko = (iso) => {
-  const d = new Date(iso);
-  return `${DNI_TYGODNIA[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-};
 
 /** Analiza, bieżący cykl: realizacja, ciężary i 1RM, oceny, stres, uwagi. */
 function rysujTeraz(t) {
@@ -1219,8 +1113,8 @@ function rysujCykle(plany) {
     kopiuj.title = "Kopiuje dobór ćwiczeń jako kolejną wersję i łączy z tym cyklem";
     kopiuj.onclick = async () => {
       try {
-        obraz = await api(`/api/plany/${p.id}/kopia`, { method: "POST", body: {} });
-        tydzien = 1;
+        ustawObraz(await api(`/api/plany/${p.id}/kopia`, { method: "POST", body: {} }));
+        ustawTydzien(1);
         rysujPlan();
       } catch (err) {
         alert(err.message);
@@ -1388,13 +1282,13 @@ $("#nowy-cykl").onclick = async () => {
   const ostatni = kartoteka.plany.at(-1);
   const wersja = (ostatni?.wersja ?? 0) + 1;
   try {
-    obraz = ostatni
+    ustawObraz(ostatni
       ? await api(`/api/plany/${ostatni.id}/kopia`, { method: "POST", body: { wersja } })
       : await api("/api/plany", {
           method: "POST",
           body: { klient: kartoteka.klient.nazwa, wersja: 1 },
-        });
-    tydzien = 1;
+        }));
+    ustawTydzien(1);
     rysujPlan();
   } catch (err) {
     alert(err.message);
@@ -1420,7 +1314,7 @@ $("#zmien-nazwe-planu").onclick = () => poZapisieTrenera(async () => {
   // Wpisana nazwa domyślna to brak nazwy — zostaje pusto, ekran i tak ją pokaże.
   const nowa = wpisana.replace(/\s+/g, " ").trim() === domyslnaNazwa(z) ? "" : wpisana;
   try {
-    obraz = await api(`/api/plany/${z.id}/nazwa`, { method: "PUT", body: { nazwa: nowa } });
+    ustawObraz(await api(`/api/plany/${z.id}/nazwa`, { method: "PUT", body: { nazwa: nowa } }));
     Object.assign(historia, { obraz, stan: migawka() });
     rysujPlan();
   } catch (err) {
@@ -1432,9 +1326,9 @@ $("#zmien-nazwe").onclick = async () => {
   const nazwa = prompt("Nazwa klienta:", kartoteka.klient.nazwa);
   if (!nazwa?.trim() || nazwa === kartoteka.klient.nazwa) return;
   // Identyfikator zostaje — poprawienie literówki nie może rozdzielić historii.
-  kartoteka = await api(`/api/klienci/${kartoteka.klient.id}`, {
+  ustawKartoteke(await api(`/api/klienci/${kartoteka.klient.id}`, {
     method: "PUT", body: { nazwa },
-  });
+  }));
   rysujKartoteke();
 };
 
@@ -1474,7 +1368,7 @@ $("#polacz-klienta").onclick = async () => {
         method: "POST", body: { celId: wybor.value },
       });
       zamknijModal();
-      kartoteka = wynik.kartoteka;
+      ustawKartoteke(wynik.kartoteka);
       rysujKartoteke();
     } catch (err) {
       alert(err.message);
@@ -1513,8 +1407,8 @@ $("#usun-klienta").onclick = async () => {
 
 // ── otwieranie i zapis ─────────────────────────────────────────────
 async function otworzPlan(id) {
-  obraz = await api(`/api/plany/${id}`);
-  tydzien = 1;
+  ustawObraz(await api(`/api/plany/${id}`));
+  ustawTydzien(1);
   historia.idPlanu = null;   // otwarty na nowo — cofanie zaczyna się od tego stanu
   rysujPlan();
 }
@@ -1630,10 +1524,10 @@ function sasiedniSlot(positionId, kierunek) {
 async function przestaw(positionId, kierunek, { doHistorii = true } = {}) {
   const cel = sasiedniSlot(positionId, kierunek);
   const slot = obraz.zapisany.plan.sloty.find((s) => s.positionId === positionId);
-  obraz = await api(`/api/plany/${obraz.zapisany.id}/przenies`, {
+  ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/przenies`, {
     method: "POST",
     body: { positionId, kierunek },
-  });
+  }));
   const krok = cel && {
     przestaw: { positionId: cel.positionId, kierunek: kierunek === "gora" ? "dol" : "gora" },
     opis: `${slot?.lp?.replace(/\.$/, "") || "ćwiczenie"} ${kierunek === "gora" ? "wyżej" : "niżej"}`,
@@ -1741,7 +1635,7 @@ function zapiszPozniej(opis = null) {
         obraz.zapisany.zmieniony = odp.zapisany.zmieniony;
         return false;
       }
-      obraz = odp;
+      ustawObraz(odp);
       return true;
     };
     try {
@@ -1763,7 +1657,7 @@ function zapiszPozniej(opis = null) {
       rysujAnalize();
       rysujDni();
       rysujSerieMax();
-      if (poZapisie) { const f = poZapisie; poZapisie = null; f(); }
+      if (poZapisie) { const f = poZapisie; ustawPoZapisie(null); f(); }
     } catch (err) {
       $("#zapis").textContent = `błąd: ${err.message}`;
     }
@@ -1828,7 +1722,7 @@ function rysujPlan() {
  */
 function rysujTaby() {
   const plan = obraz.zapisany.plan;
-  if (!tygodniePlanu(plan).includes(tydzien)) tydzien = ostatniRoboczy(plan);
+  if (!tygodniePlanu(plan).includes(tydzien)) ustawTydzien(ostatniRoboczy(plan));
   const taby = $("#taby-tygodni");
   taby.replaceChildren();
   for (const t of tygodniePlanu(plan)) {
@@ -1837,7 +1731,7 @@ function rysujTaby() {
     // Bez `type` przycisk jest przyciskiem wysyłki formularza. Poza formularzem
     // nic to nie robi, ale zostawianie tego przypadkowi nie ma sensu.
     b.type = "button";
-    b.onclick = () => { tydzien = t; rysujPlan(); };
+    b.onclick = () => { ustawTydzien(t); rysujPlan(); };
     taby.append(b);
   }
   // Liczba tygodni (22.11.2026) — od 4 do 12, pusto = 6.
@@ -1888,11 +1782,11 @@ function przelaczTydzienPoCyklu(pole, numer) {
     plan[pole] = false;
   } else {
     plan[pole] = true;
-    tydzien = numer;   // od razu pokaż, co doszło
+    ustawTydzien(numer);   // od razu pokaż, co doszło
   }
   rysujTaby();
   pokazKoniecCyklu();
-  poZapisie = () => rysujPlan();
+  ustawPoZapisie(() => rysujPlan());
   zapiszPozniej();
 }
 $("#przelacz-deload").onclick = () => przelaczTydzienPoCyklu("deload", TYDZIEN_DELOADU);
@@ -1922,7 +1816,7 @@ $("#liczba-tygodni").onchange = (e) => {
   else plan.tygodni = n;
   rysujTaby();
   pokazKoniecCyklu();
-  poZapisie = () => rysujPlan();
+  ustawPoZapisie(() => rysujPlan());
   zapiszPozniej(`liczba tygodni: ${n}`);
 };
 $("#przelacz-maksy").onclick = () => przelaczTydzienPoCyklu("tydzienMaksow", TYDZIEN_MAKSOW);
@@ -2036,7 +1930,7 @@ async function zapiszModuly() {
     const v = $(id).value.trim();
     return v === "" ? null : Number(v);
   };
-  obraz = await api(`/api/plany/${obraz.zapisany.id}/moduly`, {
+  ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/moduly`, {
     method: "PUT",
     body: {
       oddech: {
@@ -2051,7 +1945,7 @@ async function zapiszModuly() {
         jednostekWTygodniu: liczbaLubNull("#bieg-jednostek"),
       },
     },
-  });
+  }));
   rysujModuly();
 }
 
@@ -2180,10 +2074,10 @@ function rysujPropozycje1RM() {
     const przyjmij = el("button", "", "Przyjmij");
     przyjmij.onclick = async () => {
       opiszZmianeSerwera(`1RM ${cwiczenie(p.cwiczenieId)?.nazwa ?? ""}`.trim());
-      obraz = await api(`/api/plany/${obraz.zapisany.id}/1rm`, {
+      ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/1rm`, {
         method: "POST",
         body: { cwiczenieId: p.cwiczenieId, oneRM: p.oneRM },
-      });
+      }));
       rysujPlan();
     };
     wiersz.append(przyjmij);
@@ -2291,17 +2185,17 @@ $("#czesc-planu").onchange = (e) => {
     "Bój główny (albo ćwiczenie pauzowane) ma wpisane liczby (z „wpisz progresję” albo ręcznie) i nowa część planu ich nie zmieni.\n\n"
     + `Przepisać serie, powtórzenia i RPE boju i pauzowanych progresją „${CZESC_NA_EKRANIE[e.target.value] ?? e.target.value}” `
     + `we wszystkich ${wszystkichTygodni()}?\n\nOK — przepisz. Anuluj — zostaw wpisane.`)) {
-    poZapisie = async () => {
+    ustawPoZapisie(async () => {
       try {
         opiszZmianeSerwera("progresja bojów");
-        obraz = await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
+        ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
           method: "POST", body: { tryb: "progresja-bojow" },
-        });
+        }));
         rysujPlan();
       } catch (err) {
         alert(err.message);
       }
-    };
+    });
   }
   zapiszPozniej();
   // Przycisk „S" (bój siłowy) jest tylko w hipertrofii — tabela musi go
@@ -2320,7 +2214,6 @@ $("#data-startu").onchange = (e) => {
  * Pusta data startu to częsta rzecz, a bez niej „wymaga uwagi" nie zgłosi
  * końca cyklu — stąd zdanie, które do jej wpisania zachęca.
  */
-const DNI_TYGODNIA = ["nd", "pn", "wt", "śr", "cz", "pt", "sb"];
 function pokazKoniecCyklu() {
   const pole = $("#koniec-cyklu");
   const start = obraz.zapisany.dataStartu;
@@ -2522,7 +2415,7 @@ function rysujZmianyKlienta() {
 
 /** Najpierw dokończony zapis trenera — zatwierdzenie ma objąć ostatnią zmianę. */
 function poZapisieTrenera(wykonaj) {
-  if ($("#zapis").textContent === "zapisywanie…") poZapisie = wykonaj;
+  if ($("#zapis").textContent === "zapisywanie…") ustawPoZapisie(wykonaj);
   else wykonaj();
 }
 
@@ -2541,9 +2434,6 @@ const dzisISO = () => {
 };
 const dataPL = (iso) => iso ? iso.split("-").reverse().join(".") : "";
 
-/** „1 pominięty”, „2 pominięte”, „5 pominiętych” — bez liczby. */
-const odmianaPominietych = (n) => (n === 1 ? "pominięty"
-  : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "pominięte" : "pominiętych");
 
 /** „⏹ Zakończ cykl” (23.11.2026) — to samo co status „zakończony”, z pytaniem. */
 $("#zakoncz-cykl").onclick = () => {
@@ -2583,11 +2473,11 @@ $("#resetuj-plan").onclick = () => {
   resetuj.onclick = () => poZapisieTrenera(async () => {
     resetuj.disabled = true;
     try {
-      obraz = await api(`/api/plany/${z.id}/reset`, {
+      ustawObraz(await api(`/api/plany/${z.id}/reset`, {
         method: "POST", body: naDzis.checked ? { dataStartu: dzis } : {},
-      });
+      }));
       zamknijModal();
-      tydzien = 1;
+      ustawTydzien(1);
       historia.idPlanu = null;   // reset jest ostateczny — cofanie zaczyna od tego stanu
       rysujPlan();
       $("#zapis").textContent = "plan zresetowany — klient zaczyna od początku";
@@ -2619,7 +2509,7 @@ $("#resetuj-plan").onclick = () => {
 
 $("#zatwierdz-zmiany").onclick = () => poZapisieTrenera(async () => {
   try {
-    obraz = await api(`/api/plany/${obraz.zapisany.id}/zatwierdz`, { method: "POST" });
+    ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/zatwierdz`, { method: "POST" }));
     rysujPlan();
     $("#zapis").textContent = "zatwierdzone — klient widzi zmiany";
   } catch (err) {
@@ -2633,7 +2523,7 @@ $("#odrzuc-zmiany").onclick = () => {
   poZapisieTrenera(async () => {
     try {
       opiszZmianeSerwera("odrzucenie zmian");
-      obraz = await api(`/api/plany/${obraz.zapisany.id}/odrzuc`, { method: "POST" });
+      ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/odrzuc`, { method: "POST" }));
       rysujPlan();
       $("#zapis").textContent = "zmiany odrzucone";
     } catch (err) {
@@ -3123,10 +3013,10 @@ function przesunPowtorzenia(slot) {
   poZapisieTrenera(async () => {
     try {
       opiszZmianeSerwera(t1 === null ? `${lp} · powtórzenia z planu` : `${lp} · powtórzenia od T1 = ${t1}`);
-      obraz = await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
+      ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
         method: "POST",
         body: { tryb: "powtorzenia-od-t1", positionId: slot.positionId, t1 },
-      });
+      }));
       rysujPlan();
     } catch (err) {
       alert(err.message);
@@ -4040,29 +3930,6 @@ function wierszMiary(etykieta, wartosc, maks, ocena) {
  * Przy ćwiczeniach bez ciężaru (masa ciała, czas, dystans) zostaje sam napis:
  * kilogramy nie mają się tam do czego odnieść.
  */
-/**
- * Serie w jednej linijce: „80 · 90 · 85 · 80 kg × 6", a przy różnych
- * powtórzeniach „80×6 · 90×6 · 85×5". Ten sam zapis co w telefonie klienta.
- */
-function opisSerii(serie, jedn = "powt.") {
-  const kg = (n) => liczba(n).replace(",0", "");
-  const pusta = (x) => !x || (!x.ciezar && !x.powtorzenia);
-  const wszystkie = [...(serie ?? [])];
-  while (wszystkie.length > 0 && pusta(wszystkie.at(-1))) wszystkie.pop();
-  const jedna = (x) => (x.ciezar && x.powtorzenia ? `${kg(x.ciezar)}×${x.powtorzenia}`
-    : x.ciezar ? `${kg(x.ciezar)} kg` : `${x.powtorzenia} ${jedn}`);
-  // Dziura w środku zostaje jako „—": „— · 10×10" to niewpisana pierwsza
-  // seria, a nie trening z jedną serią.
-  if (wszystkie.some(pusta)) return wszystkie.map((x) => (pusta(x) ? "—" : jedna(x))).join(" · ");
-  const s = wszystkie;
-  if (s.length === 0) return "";
-  if (s.every((x) => !x.ciezar)) return `${s.map((x) => x.powtorzenia).join(" · ")} ${jedn}`;
-  const powt = s[0].powtorzenia;
-  if (powt && s.every((x) => x.ciezar && x.powtorzenia === powt)) {
-    return `${s.map((x) => kg(x.ciezar)).join(" · ")} kg × ${powt}`;
-  }
-  return s.map(jedna).join(" · ");
-}
 
 /**
  * Co klient zrobił przy tym ćwiczeniu w oglądanym tygodniu — wszystkie serie,
@@ -4489,16 +4356,6 @@ function odswiezObliczone1RM(kontener) {
 let asystent = null;
 let ostatniOdczytAI = null;   // id planu, którego dotyczy to, co wisi na ekranie
 
-function pokazModal(tytul, ...dzieci) {
-  $("#modal-tytul").textContent = tytul;
-  $("#modal-body").replaceChildren(...dzieci);
-  $("#modal-zamknij").classList.remove("ukryty");
-  $("#modal").classList.remove("ukryty");
-}
-
-function zamknijModal() {
-  $("#modal").classList.add("ukryty");
-}
 
 async function wczytajStanAsystenta() {
   try {
@@ -4639,10 +4496,10 @@ function pokazPropozycje({ propozycja, uzycie, nadpisze, komunikatZdrowotny }) {
     wstaw.disabled = true;
     try {
       opiszZmianeSerwera("wstawienie z asystenta");
-      obraz = await api(`/api/plany/${obraz.zapisany.id}/ai-wstaw`, {
+      ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/ai-wstaw`, {
         method: "POST",
         body: { propozycja },
-      });
+      }));
       zamknijModal();
       rysujPlan();
     } catch (err) {
@@ -4722,10 +4579,10 @@ async function wypelnijTygodnie(tryb, positionId) {
 
   try {
     opiszZmianeSerwera(tryb === "kopiuj" ? "rozniesienie na tygodnie" : "wypełnienie tygodni");
-    obraz = await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
+    ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/tygodnie`, {
       method: "POST",
       body: { tryb, zrodlo: tydzien, positionId },
-    });
+    }));
     rysujPlan();
   } catch (err) {
     alert(err.message);
@@ -4775,7 +4632,7 @@ $("#status-wybor").onchange = async (e) => {
 
   try {
     opiszZmianeSerwera(`status: ${nowy}`);
-    obraz = await api(`/api/plany/${obraz.zapisany.id}`, { method: "PUT", body: { status: nowy } });
+    ustawObraz(await api(`/api/plany/${obraz.zapisany.id}`, { method: "PUT", body: { status: nowy } }));
     rysujPlan();
   } catch (err) {
     alert(err.message);
@@ -4953,38 +4810,6 @@ async function sekcjaJezyka(planId, naZmiane = () => {}) {
   return sekcja;
 }
 
-/**
- * Ćwiczenie, które klient już robił (24.11.2026) — jedna linijka pod nazwą
- * w planie i w profilu: „↺ robił w 1.0 · ostatnio 30 kg × 10 (1.0 T6) · 1RM ~40 kg”.
- */
-const cyklNazwa = (w) => `${w}.0`;
-function opisSerii1(serie) {
-  const najciezsza = [...serie].sort((a, b) => (b.ciezar ?? 0) - (a.ciezar ?? 0))[0];
-  if (!najciezsza) return "";
-  return najciezsza.ciezar ? `${liczba(najciezsza.ciezar)} kg × ${najciezsza.powtorzenia ?? "—"}`
-    : `× ${najciezsza.powtorzenia ?? "—"}`;
-}
-function opisHistoriiCwiczenia(h) {
-  const czesci = [`↺ robił w ${h.cykle.map(cyklNazwa).join(", ")}`];
-  if (h.ostatnio) czesci.push(`ostatnio ${opisSerii1(h.ostatnio.serie)} (${cyklNazwa(h.ostatnio.wersja)} T${h.ostatnio.tydzien})`);
-  if (h.najwyzszy) czesci.push(`1RM ~${liczba(h.najwyzszy.oneRM, 1)} kg`);
-  return czesci.join(" · ");
-}
-function szczegolyHistoriiCwiczenia(h) {
-  const linie = [`${h.nazwa}: ${h.treningow} ${odmiana(h.treningow, ["trening", "treningi", "treningów"])} w cyklach ${h.cykle.map(cyklNazwa).join(", ")}`];
-  if (h.ostatnio) {
-    linie.push(`Ostatnio (${cyklNazwa(h.ostatnio.wersja)} T${h.ostatnio.tydzien}, ${new Date(h.ostatnio.data).toLocaleDateString("pl-PL")}): `
-      + h.ostatnio.serie.map((x) => x.ciezar ? `${liczba(x.ciezar)} × ${x.powtorzenia ?? "—"}` : `× ${x.powtorzenia ?? "—"}`).join(", ")
-      + (h.ostatnio.feedback && h.ostatnio.feedback !== "OK" ? ` — ocena „${h.ostatnio.feedback}”` : ""));
-  }
-  if (h.najwyzszy) {
-    const z = h.najwyzszy.zrodlo;
-    linie.push(`Najwyższy 1RM z treningów (bez RPE): ${liczba(h.najwyzszy.oneRM, 1)} kg — ${cyklNazwa(h.najwyzszy.wersja)} `
-      + `${z.rodzaj === "top set" ? "TOP SET " : z.rodzaj === "maksy" ? "maksy " : ""}T${z.tydzien}: ${liczba(z.ciezar)} kg × ${z.powtorzenia}`);
-  }
-  if (h.oneRMPlanu) linie.push(`1RM w planie ${cyklNazwa(h.oneRMPlanu.wersja)}: ${liczba(h.oneRMPlanu.oneRM, 1)} kg`);
-  return linie.join("\n");
-}
 
 /**
  * Notatki i nagrania klienta (29.11.2026). Trener: „w konsoli muszę widzieć,
@@ -5337,7 +5162,7 @@ function rysujAnalizyBiegu(lista) {
 $("#nagrania-klienta").onclick = async () => {
   const wlacz = !kartoteka.klient.nagrania;
   try {
-    kartoteka = await api(`/api/klienci/${kartoteka.klient.id}/nagrania`, { method: "PUT", body: { wlaczone: wlacz } });
+    ustawKartoteke(await api(`/api/klienci/${kartoteka.klient.id}/nagrania`, { method: "PUT", body: { wlaczone: wlacz } }));
     otworzKlienta(kartoteka.klient.id);
   } catch (err) { alert(err.message); }
 };
@@ -5541,10 +5366,10 @@ function wypelnijListeSzablonow(szablony) {
     }
     try {
       opiszZmianeSerwera(`szablon „${sz.nazwa}”`);
-      obraz = await api(`/api/plany/${obraz.zapisany.id}/szablon`, {
+      ustawObraz(await api(`/api/plany/${obraz.zapisany.id}/szablon`, {
         method: "POST", body: { szablonId: sz.id },
-      });
-      tydzien = 1;
+      }));
+      ustawTydzien(1);
       rysujPlan();
       const puste = obraz.zapisany.plan.sloty.filter((x) => x.kategoriaSzkieletu && !x.cwiczenieId).length;
       $("#szablon-info").textContent = `wstawiono „${sz.nazwa}" · część: ${CZESC_NA_EKRANIE[sz.czesc]}`
@@ -5582,7 +5407,7 @@ async function dobierzCwiczenia(odNowa) {
       const { dobor, ...nowy } = await api(`/api/plany/${obraz.zapisany.id}/dobierz`, {
         method: "POST", body: { odNowa },
       });
-      obraz = nowy;
+      ustawObraz(nowy);
       rysujPlan();
       const czesci = [dobor.dobrane
         ? `wstawiono ${dobor.dobrane} ${odmiana(dobor.dobrane, ["ćwiczenie", "ćwiczenia", "ćwiczeń"])}`
@@ -5598,13 +5423,12 @@ async function dobierzCwiczenia(odNowa) {
       alert(err.message);
     }
   };
-  if ($("#zapis").textContent === "zapisywanie…") poZapisie = wykonaj;
+  if ($("#zapis").textContent === "zapisywanie…") ustawPoZapisie(wykonaj);
   else await wykonaj();
 }
 $("#dobierz-puste").onclick = () => dobierzCwiczenia(false);
 $("#dobierz-od-nowa").onclick = () => dobierzCwiczenia(true);
 
-$("#modal-zamknij").onclick = () => $("#modal").classList.add("ukryty");
 
 // ── baza ćwiczeń (27.10.2026) ──────────────────────────────────────
 // Trener: „zrób tak, żebym miał dostęp do całej bazy ćwiczeń tak po prostu,
@@ -5748,9 +5572,9 @@ $("#baza-wiecej").onclick = () => { pokazaneWBazie += ILE_W_BAZIE; rysujBaze(); 
   // Wspólna lista i własne ćwiczenia trenera (17.10.2026) — te drugie osobno,
   // bo zmieniają się w trakcie pracy, a wspólna jest liczona na serwerze raz.
   const [wspolne, wlasne] = await Promise.all([api("/api/cwiczenia"), api("/api/cwiczenia-wlasne")]);
-  cwiczenia = [...wspolne, ...wlasne];
+  ustawCwiczenia([...wspolne, ...wlasne]);
   cwiczenia.sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
-  cwiczeniaPoId = new Map(cwiczenia.map((c) => [c.id, c]));
+  ustawCwiczeniaPoId(new Map(cwiczenia.map((c) => [c.id, c])));
   wypelnijListeSzablonow(await api("/api/szablony"));
   await wczytajStanAsystenta();
   await pokazListe();
@@ -5760,7 +5584,7 @@ $("#baza-wiecej").onclick = () => { pokazaneWBazie += ILE_W_BAZIE; rysujBaze(); 
   const klientZAdresu = wejscie.get("klient");
   if (klientZAdresu) {
     history.replaceState(null, "", location.pathname);
-    if (wejscie.get("zakladka") === "analiza") zakladkaProfilu = "analiza";
+    if (wejscie.get("zakladka") === "analiza") ustawZakladkeProfilu("analiza");
     try { await otworzKlienta(klientZAdresu); } catch { /* klienta już nie ma — zostaje lista */ }
   }
 })();
