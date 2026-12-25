@@ -1910,6 +1910,28 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Błędy testów na Windowsie wynikały ze środowiska: kasowanie plików, które trzymał jeszcze niezamknięty proces, brak `unzip` i `python3`, ścieżki `C:\…`, końce linii, cudzysłowy w `npm test`. Poprawione testy, żaden nie został wyłączony.
     - Testy nie używają już stałych portów — dwa zestawy na jednym komputerze nie psują sobie wyników.
 
+203. **Pilna poprawka serwera** (25.12.2026, wgrana klientom tego samego dnia za zgodą trenera).
+    - Zniekształcone zapytanie, bez logowania, kończyło pracę całego serwera. Teraz dostaje odmowę.
+    - Serwer czytał plan, zanim dostał całą treść zapisu. Przy słabym zasięgu zapis trwał sekundy i kasował to, co w tym czasie doszło z drugiego urządzenia albo od trenera, choć obie strony widziały „zapisane”. Teraz najpierw cała treść, potem plan. Pliki (nagrania, arkusz) idą osobną drogą jak dotąd.
+    - Granica wielkości zapytań (2 MB, arkusz 20 MB); próby logowania liczą się przed sprawdzeniem hasła, więc wysłane naraz nie omijają limitu.
+    - Telefon zapisuje nową wersję aplikacji w całości albo wcale (`sw.js`, v117) — przygotowanie pod podział aplikacji na moduły (v118).
+
+204. **Naprawy po audycie** (25.12.2026, stabilizacja).
+    - Zapis ponowiony przez telefon ma numer i nie cofa poprawki zrobionej w międzyczasie na tablecie (baza w wersji 23, `zapis_z_telefonu`).
+    - Nagrania, których nie zna baza, nie znikają przy starcie: czekają 30 dni w osobnym folderze i wracają razem z właściwą bazą. Dotąd odtworzenie starszej kopii kasowało nowsze nagrania.
+    - Gdy zapis trenera minie się z zapisem klienta, konsola przenosi wszystkie wpisy klienta, także zdjęte. Dotąd gubiła sygnał ciężaru i ciężary mogły wzrosnąć dwa razy (`public/wpisy-klienta.js`).
+    - Eksport i wczytanie arkusza nie zatrzymują serwera (najwyżej minuta), a na serwerze nie zostaje plik z imieniem klienta. Na Windowsie Python jest szukany także jako `python` i `py`.
+    - Usunięty plan znika razem z nagraniami. Kopie bazy najdłużej 90 dni, pięć najnowszych każdego rodzaju zawsze.
+    - Imię klienta wpisane przez trenera w tekst nie wychodzi do AI (zamiast niego `[KLIENT]`, w odpowiedzi wraca).
+    - Automat aktualizacji ponawia nieudaną przebudowę. Ponowna instalacja nie kasuje ustawień z `.env`, a limity nagrań z `.env` naprawdę działają.
+    - Konsola bez hasła nie wpuszcza przez tunel ani z obcej strony. ffmpeg otwiera tylko prawdziwe filmy z dysku.
+    - Testy pilnują reguł zapisanych w dwóch miejscach (silnik i telefon) oraz tego, by nowe pole planu nie zginęło po drodze.
+
+205. **Podział trzech największych plików** (25.12.2026, stabilizacja, etap 5). Kod przeniesiony dosłownie, bez zmiany działania i wyglądu.
+    - Konsola: `public/app.js` 5766 → 890 linii, 35 plików. Wspólny stan w `stan.js`, zmieniany tylko przez funkcje `ustaw…`.
+    - Aplikacja klienta: `public/klient/app.js` 4457 → 2660 linii, 13 plików. Nowy plik trzeba dopisać do `SZKIELET` w `sw.js`.
+    - Serwer: `serwer.ts` 3372 → ok. 1330 linii, trasy i obliczenia widoków w `konsola/serwer/`. Trasa zwraca `DALEJ`, gdy adres nie jest jej. 3468 porównanych zapytań dało te same odpowiedzi.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

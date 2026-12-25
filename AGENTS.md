@@ -8,8 +8,9 @@ plik przed każdym zadaniem.
 CraftMyPlan — plany treningowe siłowe dla klientów trenera.
 - `silnik/` — obliczenia planu (ciężary z 1RM, tabela RPE, progresja, stres). Czysty TypeScript.
 - `konsola/` — serwer (`serwer.ts`, Node 22, `node:sqlite`, **zero zależności npm**) i strony:
-  - `konsola/public/` — konsola trenera (`app.js`, `index.html`, `style.css`),
-  - `konsola/public/klient/` — aplikacja klienta na telefon (PWA; `app.js`, `angielski.js`, `sw.js`),
+  - `konsola/serwer/` — trasy i widoki serwera, po jednym pliku na temat,
+  - `konsola/public/` — konsola trenera (`app.js` spina ekrany z pozostałych plików, wspólny stan w `stan.js`),
+  - `konsola/public/klient/` — aplikacja klienta na telefon (PWA; `app.js` i moduły, zapis treningów w `zapis.js`, `angielski.js`, `sw.js`; nowy plik dopisz do `SZKIELET` w `sw.js`),
   - `konsola/public/ruch/` — analiza ruchu (przysiad, bieg).
 - `docs/` — dokumentacja; **`docs/04-roadmapa.md` to historia wszystkich zmian** (numerowane punkty) — zacznij od niej, żeby zrozumieć, co i dlaczego zrobiono.
 - Kod, komentarze, nazwy i commity są po polsku.

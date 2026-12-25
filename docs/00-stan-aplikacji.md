@@ -50,10 +50,10 @@ Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela w
 ## Jak zmiany trafiają do klientów
 
 1. Zmiana trafia na gałąź roboczą w GitHubie.
-2. Serwer sprawdza ją co minutę. Gdy jest coś nowego, robi kopię bazy, pobiera zmianę i uruchamia się na nowo.
+2. Serwer sprawdza ją co minutę. Gdy jest coś nowego i testy przeszły, robi kopię bazy, pobiera zmianę i uruchamia się na nowo.
 3. Telefon pobiera nową wersję w tle i pokazuje ją przy następnym otwarciu.
 
-**Przed wdrożeniem nic automatycznie nie uruchamia testów**, więc błąd wysłany na gałąź roboczą trafia od razu do klientów. To jedna ze spraw w toku. Testów jest 1420 (364 silnika, 1056 konsoli) i na 25.12.2026 wszystkie przechodzą.
+**Przed wdrożeniem GitHub uruchamia komplet testów** (202). Wersja, która ich nie przejdzie, nie trafia do klientów. Gdy GitHub nie odpowiada przez godzinę, wersja wchodzi bez wyniku, po zrobieniu kopii bazy. Testów jest ponad 1600 (364 silnika, reszta konsoli) i na 25.12.2026 wszystkie przechodzą.
 
 ## Czego świadomie nie ma
 

@@ -8,17 +8,14 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 | Co | Stan | Dlaczego |
 |---|---|---|
-| **Pewny zapis treningów w telefonie** | w toku | Klient musi widzieć, czy trening dotarł. Zapis nie może zginąć przy słabym zasięgu ani pełnej pamięci (195). |
-| **Przypomnienia o kopii niezależne od konsoli i próba odtworzenia** | w toku | Dziś przypomnienie widać dopiero po otwarciu konsoli, a kopie robione automatycznie leżą na tym samym serwerze co baza (193). |
-| **Testy na GitHubie przed wdrożeniem** | w toku | Serwer bierze każdą zmianę w ciągu minuty i nie sprawdza, czy testy przeszły (78). |
+| **Pewny zapis treningów w telefonie** | w toku (199, 201, 204; ostatnie poprawki) | Klient musi widzieć, czy trening dotarł. Zapis nie może zginąć przy słabym zasięgu ani pełnej pamięci (195). |
+| **Kopia poza serwerem bez pamiętania o niej** | otwarte | Przypomnienie widać dopiero po otwarciu konsoli, a kopie automatyczne leżą na tym samym serwerze co baza (193, 200). |
 | **Powrót do poprzedniej wersji** | otwarte | Po ręcznym cofnięciu wersji automat w ciągu minuty wróci do najnowszej, także zepsutej. Do czasu poprawki trzeba go najpierw wyłączyć: [`WDROZENIE.md`](../WDROZENIE.md#gdy-coś-nie-działa). |
 
 ## Ważne
 
 | Co | Stan | Dlaczego |
 |---|---|---|
-| **Jeden klient na dwóch urządzeniach naraz** | w toku | Zapisy z telefonu i tabletu nie mogą się nadpisywać. |
-| **Podział trzech największych plików** | w toku | `konsola/public/app.js` (5762 linie), `konsola/public/klient/app.js` (4434) i `konsola/serwer.ts` (3380). Im większe, tym łatwiej coś zepsuć przy zmianie. |
 | **Wpisywanie wagi przez klienta** | otwarte, **do decyzji trenera** | Pole wagi stoi na ekranie „Twój postęp”, schowanym 17.10.2026 (73). Klienci nie mają więc gdzie jej wpisać, a wykres wagi w profilu nie dostaje nowych danych. |
 | **Nagrania w kopii zapasowej** | otwarte | Kopie automatyczne obejmują samą bazę. Nagrania są w kopii tylko wtedy, gdy trener kliknie „Pobierz nagrania”. |
 | **Dostęp klienta przez sam link** | otwarte, **do decyzji trenera** | Link bez hasła przyjęto, gdy otwierał tylko plan. Teraz otwiera też notatki i nagrania klienta (157–160). |
@@ -49,6 +46,14 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 - Eksport do arkusza dla planów innych niż 6-tygodniowe (140).
 - Jednostronne liczone podwójnie tylko w stresie centralnym, gdyby praktyka pokazała taką potrzebę (3a).
+
+**Porządki w kodzie** (z audytu 25.12.2026)
+
+- Trasy telefonu (`/api/klient/…`) i ekran treningu dalej w dużych plikach; można je wydzielić przy następnej zmianie.
+- Po konflikcie zapisu konsola bierze listę serii maksymalnych z serwera — 1RM wpisane przez trenera w tej samej chwili ginie.
+- „Podmień od początku” zostawia przy nowym ćwiczeniu sygnał ciężaru z poprzedniego.
+- Dwa komunikaty w telefonie mówią o tygodniach 1–6, choć plan może mieć 12.
+- `narzedzia/sprawdz-kolko.ts` woła nieistniejącą już trasę eksportu.
 
 **Większe kroki, świadomie odłożone**
 
