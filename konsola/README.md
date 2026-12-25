@@ -1046,9 +1046,12 @@ tar -xf /ścieżka/do/craftmyplan-nagrania-RRRR-MM-DD.tar -C dane
 npm start
 ```
 
-**Kolejność ma znaczenie: baza, potem nagrania, na końcu start.** Konsola przy
-starcie kasuje filmy, których nie zna baza — nagrania wgrane przed bazą znikają.
-A gdy wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
+**Kolejność ma znaczenie: baza, potem nagrania, na końcu start.** Filmy, których
+nie zna baza, konsola przy starcie odkłada na 30 dni do `dane/nagrania-odlozone/`
+i dopiero potem kasuje; gdy wróci baza, która je zna, następny start przywróci
+je na miejsce. Gdy baza nie zna żadnego nagrania, konsola nie rusza niczego
+i pisze o tym w logu. Odłożonych filmów nie ma w „Pobierz nagrania”.
+A gdy konsola wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
 przerobi już tych z Androida na format, który pokazuje Chrome. Rozpakowany
 katalog `nagrania/` po wszystkim skasuj z serwera. Całą drogę przechodzi test
 `testy/odtworzenie-z-kopii.test.ts`.
