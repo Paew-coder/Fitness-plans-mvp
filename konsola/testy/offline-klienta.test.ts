@@ -34,7 +34,7 @@ describe("offline klienta — zakres service workera", () => {
   });
 
   test("serwer pozwala workerowi na szerszy zakres", () => {
-    const serwer = zrodlo("serwer.ts");
+    const serwer = zrodlo("serwer/pliki.ts");
     assert.match(serwer, /service-worker-allowed/i,
       "przeglądarka odrzuci zakres '/' bez zgody serwera");
     assert.match(serwer, /\/klient\/sw\.js/,
@@ -135,7 +135,7 @@ describe("ikona na ekranie głównym", () => {
   test("serwer podaje ikony jako obrazy, nie jako plik do pobrania", () => {
     // „application/octet-stream" to dla przeglądarki dość powód, żeby ikonę
     // pominąć — a wygląda to wtedy jak brak ikony, nie jak błąd.
-    const serwer = zrodlo("serwer.ts");
+    const serwer = zrodlo("serwer/pliki.ts");
     assert.match(serwer, /"\.png":\s*"image\/png"/);
   });
 
