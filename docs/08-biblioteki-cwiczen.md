@@ -21,6 +21,8 @@ weryfikacji”.
 | Pominięte filmy | 32 (nagrania konkretnych osób, migawki, „IMG 0906”…) |
 | Poradniki ogólne bez ćwiczenia | 23 (mobilność, „5 Tips for a Better Squat”, vlogi) — do przypięcia w arkuszu |
 
+> **Stan na 25.12.2026:** ćwiczeń z bibliotek dalej jest 3420, z czego 1198 do weryfikacji. BAZA trenera ma 169 ćwiczeń, 50 bez filmu.
+
 Pliki: `docs/dane/biblioteka-cwiczen.json` (ćwiczenia, osobno od BAZY
 trenera) i `docs/dane/filmy-cwiczen.json` (filmy) → generator
 `silnik/narzedzia/generuj-dane.py` → `silnik/src/dane/cwiczenia.ts`,
@@ -121,6 +123,8 @@ NAZWA 14.
   „Poradnik · 4:00”, przełączanie w tej samej ramce.
 - `/api/cwiczenia` — 3586 ćwiczeń, gzip i pamięć podręczna (~1 MB → ~140 kB);
   filmy dla karty z `/api/karta-cwiczenia?id=`.
+
+> **Nieaktualne:** dopisku „(biblioteka)” nie ma od 17.10.2026 (punkt 79), podpis „link z arkusza” zniknął 16.10.2026, a `/api/cwiczenia` zwraca dziś 3589 ćwiczeń. Ćwiczenia można też poprawiać w konsoli, na ekranie „Baza ćwiczeń” (punkt 117).
 
 ## 6. Weryfikacja przez trenera
 

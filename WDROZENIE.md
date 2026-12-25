@@ -151,6 +151,8 @@ scp dane/kopie/craftmyplan-*.db root@twojadomena.pl:/tmp/baza.db
 
 Potem **na serwerze**:
 
+> **Uwaga, ta kolejność bywa zawodna.** Podmiana samego pliku `.db` przy działającej konsoli może zostawić stare zapisy z pliku obok ([dlaczego](#codzienne-życie), ramka „Nie odtwarzaj bazy zwykłym skopiowaniem pliku”). Pewniejsza droga to `npm run przywroc` opisane w [`konsola/README.md`](konsola/README.md#kopia-na-twoim-komputerze-od-24122026).
+
 ```bash
 docker compose cp /tmp/baza.db konsola:/app/konsola/dane/craftmyplan.db
 docker compose restart konsola
@@ -275,6 +277,8 @@ Robią się same, raz na dobę, i trzymają 30 ostatnich. Ale kopia na tym samym
 serwerze co baza nie chroni przed utratą serwera, więc raz na jakiś czas
 ściągnij ją do siebie:
 
+> **Prościej od 24.12.2026:** w konsoli, na liście klientów, są przyciski „Pobierz bazę” i „Pobierz nagrania” ([opis](konsola/README.md#kopia-na-twoim-komputerze-od-24122026)). Codzienne kopie obejmują samą bazę, **bez nagrań**.
+
 ```bash
 # na swoim komputerze
 scp root@twojadomena.pl:/var/lib/docker/volumes/konsola_dane/_data/kopie/craftmyplan-*.db ~/kopie-craftmyplan/
@@ -350,6 +354,8 @@ Aplikacja **celowo nie przechowuje danych zdrowotnych**. Trzyma ćwiczenia,
 ciężary, wagę ciała i odczucia z treningu. Dlatego dostęp klienta przez link
 bez hasła jest proporcjonalny do ryzyka.
 
+> **Częściowo nieaktualne od 29.11.2026:** aplikacja przechowuje też **notatki i nagrania klientów** oraz filmy z analizy biegu. Pola na dane o zdrowiu nie ma, ale klient może coś takiego wpisać w notatce. Zasady przechowywania i usuwania są na stronie `/prywatnosc`.
+
 Gdy dojdą kontuzje, historia leczenia albo notatki z Twojej praktyki
 fizjoterapeutycznej, stają się to **dane szczególnej kategorii wg RODO**.
 Wtedy trzeba: prawdziwych kont klientów z hasłem, szyfrowania danych,
@@ -390,6 +396,8 @@ Wróć do kroku 7.
 ```bash
 docker compose logs konsola | tail -50
 ```
+
+> **Uwaga: przy włączonym automacie to nie wystarczy.** Automat co minutę porównuje serwer z gałęzią na GitHubie i sam wróci do najnowszej, czyli zepsutej wersji. Najpierw trzeba go wyłączyć (`crontab -e` i `#` na początku linii z `aktualizuj-serwer.sh`), a po poprawce włączyć z powrotem.
 
 Jeśli nic z tego nie wynika, wróć do poprzedniej wersji:
 

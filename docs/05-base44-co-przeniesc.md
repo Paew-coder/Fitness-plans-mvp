@@ -2,6 +2,8 @@
 
 Analiza aplikacji „CraftMyPlan" z Base44 (`6a005660818ba6a6c28f8b7d`), 21.09.2026.
 
+> **Stan listy na 25.12.2026:** punkty 1, 3, 5 i 6 są zrobione, punkt 4 zrobiony prościej (konsola pokazuje datę końca cyklu), a punkt 2 (kalendarz) odłożony. Opisy „U nas” w środku pokazują stan z 21.09.2026.
+
 ## Skąd to wiem
 
 Z **opublikowanego pakietu JavaScript** (`craftmyplan.base44.app/assets/index-DBrIfjxZ.js`,
@@ -158,6 +160,8 @@ zapiszesz.
 
 **Warto:** drobiazg, ale tani i od razu widoczny w konsoli.
 
+> **Zrobione prościej:** pod datą startu konsola pokazuje koniec cyklu, liczbę tygodni i początek T4. Podglądu pierwszych dwóch tygodni nie ma.
+
 ### 5. Historia ćwiczenia w panelu, nie na osobnym ekranie — ✅ zrobione 25.09.2026
 
 **Zrobione — prościej niż tam.** Zamiast zwijanej sekcji jedna linijka, zawsze
@@ -183,6 +187,8 @@ pomieści wszystko — rower, mobilizacje, serie wstępne.
 **Tam:** pierwszy panel każdego treningu, z własnym ćwiczeniem (`WGS`).
 
 **U nas:** nie ma rozgrzewki w ogóle — ani w szkielecie, ani w BAZIE.
+
+> **Nieaktualne od 25.09.2026:** rozgrzewka jest (początek tego punktu).
 
 ---
 

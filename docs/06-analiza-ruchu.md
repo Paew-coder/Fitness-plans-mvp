@@ -8,6 +8,8 @@ Pierwszy etap: stabilny przepływ danych i prototyp dla przysiadu. Warstwy AI,
 która generuje rekomendacje, **jeszcze nie ma** — dane i model sugestii są na
 nią przygotowane (niżej, „Co dalej”).
 
+> **Dopisek (25.12.2026):** dokument opisuje przysiad i sztangę. Później doszły analiza biegu na bieżni, zapis biegu u klienta, rysowanie na filmie, lupa i powiększony odtwarzacz: [`04-roadmapa.md`](04-roadmapa.md), punkty 134, 141, 160, 165, 168 i 173–184. Warstwy AI dalej nie ma.
+
 ---
 
 ## 1. Gdzie to siedzi i dlaczego tak
@@ -28,6 +30,8 @@ w przeglądarce działa tylko przez HTTPS (albo na `localhost`).
 | Logika jako **czyste moduły ES** (`szkielet`, `geometria`, `przebieg`, `profile`, `sesja`) | Bez DOM i bez MediaPipe — te same pliki ładuje przeglądarka i testy Node (`testy/analiza-ruchu.test.ts`). Tak jak silnik: liczby da się sprawdzić bez ekranu. |
 | MediaPipe z CDN, **wersja przypięta: 0.10.35** | Zero zależności w repozytorium (biblioteka + model ~20 MB). Od wersji 1.0 MediaPipe co minutę wysyła do Google statystyki użycia (`odml.pa.googleapis.com`), a dokumentacja przerzuca na właściciela aplikacji obowiązek zebrania zgody. 0.10.35 nie wysyła nic. Przegląd ruchu blokuje i zgłasza każde połączenie poza bibliotekę i model — sprawdzone: z wersją 1.0.1 robi się czerwony. |
 | Zapis do pliku (JSON, CSV), **jeszcze nie do bazy** | Format jest gotowy do zapisu w bazie przy kliencie — ale to decyzja o przechowywaniu danych biometrycznych klientów, więc czeka na trenera. |
+
+> **Częściowo nieaktualne od 29.11.2026:** samo liczenie dalej odbywa się w przeglądarce, ale film nie zawsze zostaje na urządzeniu. Nagrania wysłane przez klienta, odpowiedzi trenera (punkty 157 i 160) i zapisane analizy biegu (punkt 165) leżą na serwerze. Analiza przysiadu nadal zapisuje się tylko do pliku.
 
 ## 2. Przepływ
 
@@ -507,6 +511,8 @@ samym miejscu i tym samym kształcie.
   sugestia, wykres, 3D, zapis/odczyt JSON i CSV, analiza bez filmu, telefon
   i iPad bez przewijania w bok, zero połączeń poza bibliotekę i model.
 
+> **Nieaktualne liczby:** to stan z pierwszego etapu. Od tego czasu doszły kolejne testy i kontrole.
+
 ```bash
 WIDEO_PRZYSIAD_PRZOD=…/przod.webm WIDEO_PRZYSIAD_BOK=…/bok.webm \
 KAMERA_Y4M=…/kamera.y4m ZRZUTY=…/zrzuty npm run przeglad-ruchu
@@ -537,3 +543,5 @@ Punkt sztangi i perspektywa — w 5c („Ograniczenia”).
   nie film); wyjście — sugestie w istniejącym kształcie (`autor: "ai"`,
   punkt, klatka, x/y, notatka) i ich skutek liczony tym samym `skutekSugestii`.
   Tak jak przy planach: AI proponuje, trener zatwierdza, liczby liczy kod.
+
+> **Stan na 25.12.2026:** punkt 1 zrobiony tylko dla biegu (razem z filmem, punkt 165 roadmapy); przysiad dalej wymaga pobrania pliku. Profil biegu doszedł, a martwego ciągu, wyciskania i wykroków nie ma. Podgląd na żywo i AI: niezrobione.

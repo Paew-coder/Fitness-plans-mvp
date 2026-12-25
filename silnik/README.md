@@ -61,7 +61,7 @@ To jest sedno: silnik nie zastępuje arkusza, dopóki nie policzy tego samego.
 npm test
 # porównanych wartości: 194, pominiętych: 6     ← master-5-17 (szablon, prawie pusty)
 # porównanych wartości: 459, pominiętych: 0     ← plan-2-dni-518 (realny plan)
-# tests 59 · pass 59 · fail 0
+# tests 364 · pass 364 · fail 0          (stan na 25.12.2026)
 ```
 
 **Kryterium:** ciężar co do grosza (tolerancja 0,005 kg), stres do 0,1.
@@ -97,9 +97,9 @@ Każdy zestaw zawiera jednocześnie **wejście** (co wpisał trener) i **wynik**
 | `powtorzenia.ts` | automat powtórzeń akcesoriów | kolumna `E` |
 | `ciezar.ts` | cztery reguły ciężaru, TOP SET | kolumna `G`, wiersze TOP SET |
 | `stres.ts` | trzy osie stresu, bilans wzorców, normy | `TABELE!B23:P61`, `T1!D87:I94` |
-| `katalog.ts` | 166 ćwiczeń BAZY trenera (`bazaTrenera`) + 3420 z bibliotek filmów (Theory of Motion, Catalyst — `biblioteka`), filtrowanie po kategorii, oznaczenie jednostronnych | `BAZA`, zastępuje `LISTY` |
+| `katalog.ts` | 169 ćwiczeń BAZY trenera (`bazaTrenera`) + 3420 z bibliotek filmów (Theory of Motion, Catalyst — `biblioteka`), filtrowanie po kategorii, oznaczenie jednostronnych | `BAZA`, zastępuje `LISTY` |
 | `wideo.ts` | filmy ćwiczeń (kilka na ćwiczenie: pokaz, poradnik), karta ćwiczenia | **poza arkuszem** |
-| `plan.ts` | przeliczenie sześciu tygodni naraz | `T1`–`T6` |
+| `plan.ts` | przeliczenie wszystkich tygodni planu naraz (4–12) | `T1`–`T6` |
 | `walidacja.ts` | 11 kontroli + powtórki z poprzedniego cyklu | `Analiza!A66:C76` |
 | `odczyt-1rm.ts` | 1RM czytane z serii roboczych | **poza arkuszem** |
 | `porownanie-cykli.ts` | różnice między cyklami klienta | **poza arkuszem** |
@@ -129,6 +129,8 @@ porownajLiczenieJednostronnych(plan)   // co się zmienia i gdzie wypada z normy
 
 **Domyślnie `"jak w arkuszu"`** — normy objętości w zakładce Analiza powstały na
 starym liczeniu, więc przełączenie wymaga ich przeliczenia. Decyzja przy fazie 1.
+
+> **Rozstrzygnięte 25.09.2026:** zostaje „jak w arkuszu” (roadmapa, punkt 3a).
 
 ## 1RM z serii roboczych
 
@@ -174,6 +176,8 @@ się tego przeklikać.
 W biegu: **czas jest zadaniem, tempo celem, dystans szacunkiem.** Tydzień 4 ma
 mnożnik 0,9 — to odciążenie wpisane w arkusz, nie błąd.
 
+> **Częściowo nieaktualne od 27.09.2026:** podstawą są tempo i czas, tętno jest poglądowe, a zestaw jednostek jest nowy (roadmapa, punkt 35).
+
 Oba moduły mają złoty test przeciwko 5.18 przeliczonemu w LibreOffice —
 262 wartości, w tym wszystkie 30 jednostek biegowych przy pięciu treningach
 w tygodniu.
@@ -215,3 +219,5 @@ Wszystkie mają testy — to miejsca, w których pierwsza wersja się myliła:
 - Nie sięga do bazy, nie zna dat, nie losuje. Same funkcje czyste.
 - Nie decyduje o doborze ćwiczeń — to zadanie trenera (i później warstwy AI).
 - Nie liczy ciężaru za trenera przy sygnale kontuzji — walidator oznacza, nie obchodzi.
+
+> **Doprecyzowanie:** od 02.10.2026 silnik potrafi zaproponować ćwiczenia według reguły (`dobor-cwiczen.ts`, roadmapa, punkt 42). Decyduje dalej trener.

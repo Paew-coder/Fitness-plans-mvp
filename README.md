@@ -11,11 +11,17 @@ nie z pamięci) i **jak przenieść go do aplikacji** bez utraty ani jednej licz
 
 | | |
 |---|---|
-| [`05-base44-co-przeniesc.md`](docs/05-base44-co-przeniesc.md) | Analiza aplikacji z Base44: co tam jest, co warto przenieść i w jakiej kolejności |
-| [`01-analiza-zrodel.md`](docs/01-analiza-zrodel.md) | Co robi arkusz 5.17, rozbieżności instrukcja ↔ plik, gdzie jest Base44 |
+| **[`00-stan-aplikacji.md`](docs/00-stan-aplikacji.md)** | **Zacznij tutaj:** co aplikacja robi dziś, z czego się składa, gdzie są dane |
+| **[`05-do-zrobienia.md`](docs/05-do-zrobienia.md)** | **Lista rzeczy do zrobienia z priorytetami** |
+| [`04-roadmapa.md`](docs/04-roadmapa.md) | Pełna historia zmian: fazy, decyzje trenera i ponumerowane punkty |
+| [`WDROZENIE.md`](WDROZENIE.md) | Serwer: instalacja, aktualizacje, kopie zapasowe |
+| [`konsola/README.md`](konsola/README.md) · [`klient/README.md`](klient/README.md) · [`silnik/README.md`](silnik/README.md) | Szczegóły konsoli trenera, aplikacji klienta i silnika |
+| [`06-analiza-ruchu.md`](docs/06-analiza-ruchu.md) · [`instrukcja-badania-sztanga.md`](docs/instrukcja-badania-sztanga.md) | Analiza ruchu i instrukcja badania przysiadu |
+| [`07-filmy-cwiczen.md`](docs/07-filmy-cwiczen.md) · [`08-biblioteki-cwiczen.md`](docs/08-biblioteki-cwiczen.md) | Filmy ćwiczeń i biblioteki filmów |
+| [`05-base44-co-przeniesc.md`](docs/05-base44-co-przeniesc.md) | *Historyczne:* analiza aplikacji z Base44 i co z niej przenieśliśmy |
+| [`01-analiza-zrodel.md`](docs/01-analiza-zrodel.md) | *Historyczne:* co robi arkusz 5.17, rozbieżności instrukcja ↔ plik, gdzie jest Base44 |
 | [`02-silnik-obliczeniowy.md`](docs/02-silnik-obliczeniowy.md) | Jądro rozłożone na funkcje czyste — wzory, sygnatury, plan testów |
-| [`03-architektura.md`](docs/03-architektura.md) | Warstwy, schemat bazy, ekrany, rekomendacja stacku, miejsce dla AI |
-| [`04-roadmapa.md`](docs/04-roadmapa.md) | Siedem faz, migracja danych, otwarte decyzje |
+| [`03-architektura.md`](docs/03-architektura.md) | *Projekt z sierpnia 2026, w dużej części nieaktualny:* warstwy, baza, ekrany, miejsce dla AI |
 
 ## Dane referencyjne
 
@@ -50,7 +56,7 @@ Zero zależności, Node 22 uruchamia je wprost.
 
 ```bash
 cd silnik
-npm test                                        # 132 testy, 912 wartości zgodnych z arkuszem
+npm test                                        # 364 testy (25.12.2026), w tym porównania z arkuszem
 npm run sprawdz -- "Plan klienta.xlsx"          # co jest nie tak z planem
 npm run policz -- 1rm 80 5                      # 1RM z serii maksymalnej
 npm run policz -- blok "Rope pushdown" --1rm 40 # sześć tygodni naraz
@@ -313,6 +319,8 @@ z konsoli → arkusz → przeliczenie w LibreOffice (**758 wartości zgodnych
 z silnikiem**) → wczytanie z powrotem do konsoli (**786 wartości identycznych
 z planem wyjściowym, zero różnic**).
 
+> **Częściowo nieaktualne:** klient dostaje dziś link do aplikacji, a nie arkusz. Eksport arkusza działa przy planach na 6 tygodni; ekranu wczytywania arkusza nie ma od 19.10.2026 (zostało `npm run wczytaj-arkusze`).
+
 Dwie rzeczy, których arkusz nie miał: karta **Realizacja** (czy klient w ogóle
 ćwiczy — domknięte i zaczęte treningi tydzień po tygodniu) i **1RM z serii
 roboczych** (propozycja nowego 1RM policzona z tego, co klient faktycznie
@@ -325,6 +333,8 @@ na wejściu, a w kartotece każdego z nich: wszystkie cykle po kolei, 1RM przez
 kolejne cykle, obciążenie i wzorce ruchu cykl po cyklu, frekwencja i waga.
 Link dla klienta jest jeden i na stałe — nowy cykl nie wymaga wysyłania nowego
 adresu.
+
+> **Nieaktualne od listopada 2026:** kartoteka to dziś profil klienta z zakładkami Plany, Analiza i Historia ćwiczenia.
 
 **Asystent AI** — dwa przyciski: *Zaproponuj szkielet* (układ dni z konkretnymi
 ćwiczeniami z BAZY, pod cel, staż i sprzęt) i *Odczytaj analizę* (co wynika
@@ -356,6 +366,8 @@ Kto woli być prowadzony, dotyka **`▶ Prowadź mnie seria po serii`**: jeden p
 naraz, licznik przerwy liczony z `coeff` ćwiczenia, superserie naprzemiennie.
 Miejsce w treningu zostaje w telefonie, więc przerwany trening da się podjąć
 tam, gdzie się skończyło.
+
+> **Nieaktualne od 24.12.2026:** licznik przerw jest domyślnie wyłączony, klient włącza go sam.
 
 Serie maksymalne nie są obowiązkowe. Klient może **zacząć trening od razu**
 i dobrać ciężar według RPE z planu — pierwsza wpisana seria zamienia się w 1RM,
@@ -396,7 +408,7 @@ którego poprzednie nie umiały złapać.
 
 ```bash
 cd konsola
-npm test                    # 630 testów, bez żadnych narzędzi zewnętrznych
+npm test                    # 1056 testów (25.12.2026), bez żadnych narzędzi zewnętrznych
 npm run przeglad-ekranow    # klikanie po konsoli w prawdziwej przeglądarce
 npm run przeglad-klienta    # pętla klienta na telefonie, z trybem offline
 npm run sprawdz-kolko       # konsola → arkusz → konsola, wartość po wartości
@@ -426,7 +438,11 @@ która realnie posunie ją dalej. Wszystko, co dało się sprawdzić bez tego,
 zostało sprawdzone; kolejne błędy tej klasy, co dotychczasowe, wychodzą już
 tylko z używania.
 
+> **Nieaktualne:** klienci już trenują z aplikacją (np. punkty 16 i 195 roadmapy). Po fazach 0–6 doszło prawie 200 kolejnych punktów.
+
 Otwarte decyzje — liczenie ćwiczeń jednostronnych i to, czy aplikacja ma kiedyś
 przechowywać dane o zdrowiu — są zapisane na końcu roadmapy. Model SaaS dla
 innych trenerów (rejestracja, subskrypcje) jest świadomie odłożony: najpierw
 narzędzie ma być używane na co dzień.
+
+> **Nieaktualne od 25.09.2026:** ćwiczenia jednostronne są rozstrzygnięte (punkt 3a roadmapy). Aktualna lista spraw otwartych: [`docs/05-do-zrobienia.md`](docs/05-do-zrobienia.md).

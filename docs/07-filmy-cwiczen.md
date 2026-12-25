@@ -5,6 +5,8 @@ z oficjalnego kanału OPEX Fitness gra w karcie ćwiczenia w aplikacji
 klienta, bez wychodzenia do YouTube. Innych ćwiczeń nie ruszałem — najpierw
 ocena wyglądu i działania tego jednego.
 
+> **Nieaktualne od 09.10.2026:** test się powiódł i filmy w karcie mają dziś tysiące ćwiczeń: [`08-biblioteki-cwiczen.md`](08-biblioteki-cwiczen.md). Od 16.10.2026 w karcie grają też linki YouTube wybrane przez trenera (punkt 62 roadmapy).
+
 ---
 
 ## 1. Film
