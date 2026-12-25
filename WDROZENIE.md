@@ -294,7 +294,8 @@ znaczy pobranie paczki i przeniesienie danych, tutaj — nic.
 
 **Kopie zapasowe**
 
-Robią się same, raz na dobę, i trzymają 30 ostatnich. Ale kopia na tym samym
+Robią się same, raz na dobę, i trzymają 30 ostatnich (najdłużej 90 dni, ale
+pięć najnowszych zostaje zawsze). Ale kopia na tym samym
 serwerze co baza nie chroni przed utratą serwera, więc raz na jakiś czas
 ściągnij ją do siebie:
 

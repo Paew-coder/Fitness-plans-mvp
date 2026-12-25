@@ -42,7 +42,7 @@ Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela w
 ## Gdzie są dane i kopie
 
 - **Plany, klienci, treningi, oceny i notatki** są w jednym pliku bazy SQLite, w `konsola/dane/`. Nagrania to osobne pliki w tym samym katalogu. Nic z tego nie trafia do repozytorium.
-- **Kopie bazy robią się same:** raz na dobę, przed przebudową bazy i przed każdą aktualizacją serwera. Zostaje 30 ostatnich z każdego rodzaju. Leżą na tym samym serwerze co baza i **nie obejmują nagrań**.
+- **Kopie bazy robią się same:** raz na dobę, przed przebudową bazy i przed każdą aktualizacją serwera. Zostaje 30 ostatnich z każdego rodzaju, najdłużej 90 dni (pięć najnowszych zawsze). Leżą na tym samym serwerze co baza i **nie obejmują nagrań**.
 - **Kopię poza serwerem robi trener:** „Pobierz bazę” i „Pobierz nagrania” na liście klientów. Konsola przypomina po 7 dniach, ale tylko wtedy, gdy się ją otworzy.
 - **Powrót z kopii:** `npm run przywroc`, opis w [`konsola/README.md`](../konsola/README.md#kopia-na-twoim-komputerze-od-24122026).
 - Nagrania klienta usuwają się po 90 dniach bez aktywności i bez wysłanego planu, a analizy biegu po roku.
