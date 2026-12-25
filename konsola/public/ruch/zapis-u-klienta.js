@@ -38,8 +38,8 @@ export function ustawZapisUKlienta(e) {
   /** Nagranie, do którego należą teraz pola panelu. */
   let pola = { sesja: null, plik: null };
   /** Ustawienia ostatnio widziane i te, które zostały po poprzednim nagraniu. */
-  let opisTeraz = "";
-  let przeniesione = "";
+  let ustawieniaTeraz = [];
+  let przeniesione = [];
   let klienci = null;
 
   const zapis = () => { const p = e.plikFilmu(); return p ? zapisy.get(p) ?? null : null; };
@@ -82,13 +82,18 @@ export function ustawZapisUKlienta(e) {
    */
   function rysujUstawienia() {
     if (!e.gotowe()) return;
-    const opis = e.opisUstawien();
-    opisTeraz = opis;
-    const cudze = !!opis && opis === przeniesione && !zapis();
+    ustawieniaTeraz = e.opisUstawien();
+    // Każde pole osobno: poprawiony ciężar nie znaczy, że sprawdzona jest masa ciała.
+    const cudze = (u) => !zapis() && przeniesione.some((p) => p.id === u.id && p.wartosc === u.wartosc);
+    const zostaly = ustawieniaTeraz.filter(cudze);
+    const swoje = ustawieniaTeraz.filter((u) => !cudze(u));
+    const lista = (u) => u.map((x) => x.opis).join(" · ");
     const p = $("#ustawienia-zapisu");
-    p.textContent = !opis ? "" : cudze
-      ? `Z poprzedniego nagrania zostało: ${opis}. Sprawdź, czy to dane tej osoby.` : `Zapisze się też: ${opis}.`;
-    p.classList.toggle("do-sprawdzenia", cudze);
+    p.textContent = [
+      zostaly.length ? `Z poprzedniego nagrania zostało: ${lista(zostaly)}. Sprawdź, czy to dane tej osoby.` : "",
+      swoje.length ? `Zapisze się też: ${lista(swoje)}.` : "",
+    ].filter(Boolean).join(" ");
+    p.classList.toggle("do-sprawdzenia", zostaly.length > 0);
   }
   document.addEventListener("change", rysujUstawienia);
 
@@ -115,7 +120,7 @@ export function ustawZapisUKlienta(e) {
       $("#nazwa-ruchu").value = z?.nazwa ?? "";
       $("#nowy-klient").value = "";
       if (!$("#klient-zapisu").disabled) $("#klient-zapisu").value = klientZAdresu ?? "";
-      przeniesione = opisTeraz;
+      przeniesione = ustawieniaTeraz;
       powiedz("");
     }
     rysujKlienta();
@@ -189,18 +194,25 @@ export function ustawZapisUKlienta(e) {
         const blob = await r.blob();
         const plik = new File([blob], `${meta.cwiczenie}-${dzien.toISOString().slice(0, 10)}.${blob.type.includes("webm") ? "webm" : "mp4"}`, { type: blob.type });
         zapisy.set(plik, { id: meta.id, klient: { id: meta.klientId, nazwa: meta.klient }, notatka: meta.notatka ?? "", nazwa: meta.wyniki?.nazwa ?? "", cwiczenie: meta.cwiczenie, wyniki: meta.wyniki });
-        // Film się pobierał, a trener mógł już zacząć inny — wtedy ustawienia wracają dopiero po „Analizuj”.
-        if (!e.sesja()) {
-          e.przywroc(meta, plik.name);
-          $("#notatka-zapisu").value = meta.notatka ?? "";
-          $("#nazwa-ruchu").value = meta.wyniki?.nazwa ?? "";
+        // Zawsze z ostatniego zapisu, nie z chwili wejścia na stronę — wyniki mogły być od tego czasu poprawione.
+        let przywrocone = false;
+        const przywroc = () => {
+          const z = zapisy.get(plik);
+          e.przywroc(z, plik.name);
+          przywrocone = true;
+          if (e.sesja()) return;
+          $("#notatka-zapisu").value = z.notatka;
+          $("#nazwa-ruchu").value = z.nazwa;
           pola = { sesja: null, plik };
-        }
+          // Gdyby trener wczytał teraz film innej osoby — to są dane tej zapisanej.
+          ustawieniaTeraz = e.opisUstawien();
+        };
+        // Film się pobierał, a trener mógł już zacząć inny — wtedy ustawienia wracają dopiero po „Analizuj”.
+        if (!e.sesja() && !e.zajete()) przywroc();
         przycisk.disabled = false;
         przycisk.textContent = "Analizuj nagranie";
         przycisk.onclick = () => {
-          // Z ostatniego zapisu, nie z chwili wejścia na stronę — wyniki mogły być od tego czasu poprawione.
-          if (e.sesja() && !e.zajete() && e.plikFilmu() !== plik) e.przywroc(zapisy.get(plik), plik.name);
+          if (!e.zajete() && (!przywrocone || (e.sesja() && e.plikFilmu() !== plik))) przywroc();
           return e.otworzPlik(plik);
         };
       } catch (b) {

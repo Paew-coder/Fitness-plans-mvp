@@ -349,10 +349,18 @@ async function zapisDwochOsob(przegladarka: any, adres: string,
     await s.evaluate(() => { (globalThis as any).__opoznij = 2500; });
     await s.setInputFiles("#plik-wideo", d.filmy[1]!);
     await s.waitForSelector("#panel-postepu:not(.ukryty)");
-    await zapisz();
+    // Kliknięcie z pominięciem ekranu — panel jest schowany, ale i tak nie może nic pomylić.
+    await s.evaluate(() => (document.querySelector("#zapisz-u-klienta") as HTMLButtonElement).click());
+    await s.keyboard.press("ArrowRight");
     let adam = await wpisy("Adam Zmyślony");
-    sprawdz("„Zapisz” w trakcie liczenia następnego filmu: u poprzedniej osoby dalej jeden wpis, z jej filmem",
-      adam.length === 1 && adam[0].notatka === "notatka Adama", `${adam.length} wpisów`);
+    sprawdz("w trakcie liczenia następnego filmu poprzednie wyniki schowane, u poprzedniej osoby dalej jeden wpis",
+      adam.length === 1 && adam[0].notatka === "notatka Adama" && !(await s.locator("#panel-zapisu").isVisible()), `${adam.length} wpisów`);
+    await s.click("#nagraj");
+    await s.waitForSelector("#panel-nagrywania:not(.ukryty)");
+    await s.click("#start-nagrywania");
+    sprawdz("…nagrania z kamery też nie da się wtedy zacząć (przepadłoby)",
+      /Trwa analiza/.test((await s.textContent("#komunikat"))!) && await s.locator("#start-nagrywania").isVisible());
+    await s.click("#anuluj-nagrywanie");
     await s.setInputFiles("#plik-wideo", d.filmy[0]!);
     sprawdz("…trzeci plik w trakcie liczenia — „poczekaj”, liczenie idzie dalej",
       /Trwa analiza/.test((await s.textContent("#komunikat"))!));
@@ -361,9 +369,17 @@ async function zapisDwochOsob(przegladarka: any, adres: string,
       await s.inputValue("#klient-zapisu") === "" && await s.locator("#klient-zapisu").isEnabled() && await s.inputValue("#notatka-zapisu") === "");
     sprawdz("…ciężar i masa ciała poprzedniej osoby wyróżnione jako do sprawdzenia",
       await s.locator("#ustawienia-zapisu.do-sprawdzenia").count() === 1 && /100 kg/.test((await s.textContent("#ustawienia-zapisu"))!));
+    sprawdz("…drugi film policzony w całości mimo strzałek i kliknięć",
+      await s.evaluate(() => (window as any).__analizaRuchu.sesja().klatki.length) >= 38);
     await s.fill("#obciazenie-kg", "60");
     await s.locator("#obciazenie-kg").blur();
-    sprawdz("…po zmianie ciężaru ostrzeżenie znika", await s.locator("#ustawienia-zapisu.do-sprawdzenia").count() === 0);
+    const poZmianie = (await s.textContent("#ustawienia-zapisu"))!;
+    sprawdz("…po zmianie ciężaru ostrzeżenie zostaje przy masie ciała i płci",
+      /zostało:.*masa ciała 95 kg.*Zapisze się też: 60 kg/.test(poZmianie), poZmianie);
+    await s.selectOption("#model-srodka", "deleva-k");
+    await s.fill("#masa-ciala", "62");
+    await s.locator("#masa-ciala").blur();
+    sprawdz("…po poprawieniu wszystkich znika", await s.locator("#ustawienia-zapisu.do-sprawdzenia").count() === 0);
 
     // Wolna wysyłka: zapis Beaty kończy się, gdy na ekranie jest już inny film.
     await nowy("Beata Zmyślona");

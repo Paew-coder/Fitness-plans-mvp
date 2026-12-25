@@ -167,11 +167,17 @@ let numerWczytania = 0;
 /** Czy w odtwarzaczu jest film, z którego są wyniki na ekranie (nazwa nie wystarcza — bywa ta sama). */
 const filmZSesji = () => !!ostatniPlik && !!stan.sesja && filmySesji.get(stan.sesja) === ostatniPlik;
 
-/** Drugi film w trakcie liczenia podmieniłby obraz pod pierwszym. */
-function zajete() {
-  if (!stan.analiza) return false;
-  komunikat("Trwa analiza poprzedniego filmu — poczekaj na wynik albo kliknij „Przerwij”.", { informacja: true });
-  return true;
+/**
+ * Drugi film w trakcie liczenia podmieniłby obraz pod pierwszym, a nagranie
+ * z kamery istnieje tylko w pamięci — więc jedno naraz, z wyjaśnieniem.
+ * `wczytywanie: false` — wybór innego pliku wolno, zastępuje wczytywany.
+ */
+function zajete({ wczytywanie = true } = {}) {
+  const powod = stan.analiza ? "Trwa analiza poprzedniego filmu — poczekaj na wynik albo kliknij „Przerwij”."
+    : nagrywanie.trwa ? "Trwa nagrywanie — najpierw je zakończ."
+      : wczytywanie && stan.wczytuje ? "Wczytuję film — spróbuj za chwilę." : null;
+  if (powod) komunikat(powod, { informacja: true });
+  return !!powod;
 }
 
 /**
@@ -183,16 +189,18 @@ function zajete() {
 const zapisAnalizy = (plik) => /\.json$/i.test(plik.name) || /json/.test(plik.type);
 
 async function otworzPlik(plik) {
-  if (zajete()) return;
+  if (zajete({ wczytywanie: false })) return;
   if (zapisAnalizy(plik)) return otworzZapis(plik);
   await wczytajFilm(plik);
 }
 
 async function wczytajFilm(plik) {
   const numer = ++numerWczytania;
+  stan.wczytuje = true;
   const ok = await zaladujWideo(plik);
-  // Nieudany film albo wybrany już następny — wyniki na ekranie zostają przy swoim filmie.
-  if (!ok || numer !== numerWczytania) return;
+  if (numer !== numerWczytania) return;   // wybrany już następny
+  stan.wczytuje = false;
+  if (!ok) return;                        // wyniki na ekranie zostają przy swoim filmie
   ostatniPlik = plik;
   await poWczytaniuFilmu(plik.name);
 }
@@ -240,6 +248,7 @@ async function otworzZapis(plik) {
     zwolnijWideo();
     ostatniPlik = null;
     numerWczytania++;
+    stan.wczytuje = false;
     stan.zaznaczanie = null;
     $("#panel-zaznaczania").classList.add("ukryty");
     stan.sesja = sesja;
@@ -262,7 +271,11 @@ $("#plik-dolacz").addEventListener("change", async (e) => {
   const sesja = stan.sesja;
   if (!plik || !sesja || zajete()) return;
   const numer = ++numerWczytania;
-  if (!(await zaladujWideo(plik)) || numer !== numerWczytania || stan.sesja !== sesja) return;
+  stan.wczytuje = true;
+  const ok = await zaladujWideo(plik);
+  if (numer !== numerWczytania) return;
+  stan.wczytuje = false;
+  if (!ok) return;
   const roznica = Math.abs(wideo.videoWidth / wideo.videoHeight - stan.sesja.wideo.szerokosc / stan.sesja.wideo.wysokosc);
   if (roznica > 0.02) {
     komunikat("Ten film ma inne proporcje niż analiza — to chyba inne nagranie. Punkty nie trafiłyby w sylwetkę.");
@@ -271,8 +284,9 @@ $("#plik-dolacz").addEventListener("change", async (e) => {
     return;
   }
   // Dołączony film należy do tej analizy — zapis u klienta wyśle właśnie jego.
-  ostatniPlik = plik;
-  filmySesji.set(sesja, plik);
+  // Analiza, która zna już swój film (dołączany drugi raz), zostaje przy nim — inaczej zapis dodałby drugi wpis.
+  if (!filmySesji.has(sesja)) filmySesji.set(sesja, plik);
+  ostatniPlik = filmySesji.get(sesja);
   zapisUKlienta?.odswiez();
   komunikat("");
   pokazKlatke(stan.biezaca);
@@ -461,6 +475,13 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
   const film = ostatniPlik;
   zatrzymaj();
   ustawTrybSztangi(false);
+  /*
+   * Poprzednie wyniki schowane na czas liczenia, tak jak przy pierwszym filmie:
+   * suwak, strzałki i odtwarzanie przewijałyby film, który się właśnie liczy.
+   */
+  if (powiekszony()) ustawPowiekszenie(false);
+  $("#widok-analizy").classList.add("ukryty");
+  const wrocDoPoprzednich = () => $("#widok-analizy").classList.toggle("ukryty", !stan.sesja);
   const maksFps = Number($("#gestosc").value) || null;
   const model = $("#model").value;
   const panel = $("#panel-postepu");
@@ -474,6 +495,7 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
   } catch (blad) {
     panel.classList.add("ukryty");
     stan.analiza = null;
+    wrocDoPoprzednich();
     komunikat(`Nie udało się wczytać MediaPipe (${blad.message}). Sprawdź połączenie z internetem — model pobiera się raz.`);
     return;
   }
@@ -532,7 +554,7 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
     panel.classList.add("ukryty");
     stan.analiza = null;
   }
-  if (sesja.klatki.length === 0) return;
+  if (sesja.klatki.length === 0) return wrocDoPoprzednich();
   if (klatekZSylwetka(sesja) === 0) {
     komunikat("MediaPipe nie znalazł sylwetki w żadnej klatce. Cała osoba powinna być w kadrze, w dobrym świetle.");
   }
@@ -1042,7 +1064,7 @@ for (const zdarzenie of ["fullscreenchange", "webkitfullscreenchange"]) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && powiekszony() && !document.querySelector(".rysownik")) { ustawPowiekszenie(false); return; }
-  if (!stan.sesja || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (!stan.sesja || $("#widok-analizy").classList.contains("ukryty") || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
   if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); ustawPowiekszenie(!powiekszony()); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca - 1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca + 1); }
@@ -2162,7 +2184,7 @@ function rysujZapis() {
 /* ── nagrywanie kamerą ──────────────────────────────────────────── */
 
 const nagrywanie = {
-  strumien: null, rekorder: null, kawalki: [], kamera: "environment", start: 0, zegar: null,
+  strumien: null, rekorder: null, trwa: false, kawalki: [], kamera: "environment", start: 0, zegar: null,
   /** Wybrana kamera wprost (deviceId) — po „Przełącz kamerę”. Pusto = wg `kamera`. */
   urzadzenie: null,
 };
@@ -2282,7 +2304,9 @@ $("#zmien-kamere").addEventListener("click", async () => {
 });
 
 $("#start-nagrywania").addEventListener("click", () => {
-  if (!nagrywanie.strumien) return;
+  if (!nagrywanie.strumien || zajete()) return;
+  if (stan.zaznaczanie) return komunikat("Najpierw zaznacz gryf w poprzednim filmie albo kliknij „Analizuj bez sztangi”.", { informacja: true });
+  komunikat("");
   const typ = typNagrania();
   nagrywanie.kawalki = [];
   nagrywanie.rekorder = new MediaRecorder(nagrywanie.strumien, typ ? { mimeType: typ } : undefined);
@@ -2293,14 +2317,11 @@ $("#start-nagrywania").addEventListener("click", () => {
     const plik = new File(nagrywanie.kawalki, `nagranie-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.${rozszerzenie}`, { type: typPliku });
     zatrzymajKamere();
     $("#panel-nagrywania").classList.add("ukryty");
-    // Nagranie nie może przepaść, gdy liczy się jeszcze poprzedni film — czeka na swoją kolej.
-    while (stan.analiza) {
-      zajete();
-      await new Promise((g) => setTimeout(g, 300));
-    }
+    nagrywanie.trwa = false;
     await wczytajFilm(plik);
   };
   nagrywanie.rekorder.start(250);
+  nagrywanie.trwa = true;
   nagrywanie.start = performance.now();
   nagrywanie.zegar = setInterval(() => {
     $("#czas-nagrania").textContent = `● ${liczba((performance.now() - nagrywanie.start) / 1000, 1)} s`;
@@ -2317,6 +2338,7 @@ $("#anuluj-nagrywanie").addEventListener("click", () => {
   if (nagrywanie.rekorder?.state === "recording") {
     nagrywanie.rekorder.onstop = null;
     nagrywanie.rekorder.stop();
+    nagrywanie.trwa = false;
   }
   zatrzymajKamere();
   $("#panel-nagrywania").classList.add("ukryty");
@@ -2401,18 +2423,19 @@ function podsumowanieDoZapisu(nazwa) {
   });
 }
 
-/** Dane osoby, które pójdą do profilu razem z wynikami — zostają po poprzednim filmie. */
+/** Dane osoby, które pójdą do profilu razem z wynikami: `[{ id, wartosc, opis }]`. */
 function opisUstawienZapisu() {
   if (profil().id === "bieg") {
     const [wzrost, predkosc] = [$("#wzrost-biegacza").value, $("#predkosc-biezni").value];
-    return [wzrost && `wzrost ${wzrost} cm`, predkosc && `bieżnia ${predkosc} km/h`].filter(Boolean).join(" · ");
+    return [{ id: "wzrost", wartosc: wzrost, opis: `wzrost ${wzrost} cm` },
+      { id: "predkosc", wartosc: predkosc, opis: `bieżnia ${predkosc} km/h` }].filter((x) => x.wartosc);
   }
   const u = ustawieniaSrodka();
   return [
-    u.model && `model: ${$("#model-srodka").selectedOptions[0].textContent}`,
-    u.obciazenieKg > 0 && `${kg(u.obciazenieKg)} kg ${OPIS_MIEJSCA[u.miejsce] ?? OPIS_MIEJSCA.barki}`,
-    u.masaCiala && `masa ciała ${kg(u.masaCiala)} kg`,
-  ].filter(Boolean).join(" · ");
+    { id: "model", wartosc: u.model, opis: `model: ${$("#model-srodka").selectedOptions[0].textContent}` },
+    { id: "kg", wartosc: u.obciazenieKg, opis: `${kg(u.obciazenieKg)} kg ${OPIS_MIEJSCA[u.miejsce] ?? OPIS_MIEJSCA.barki}` },
+    { id: "masa", wartosc: u.masaCiala, opis: `masa ciała ${kg(u.masaCiala)} kg` },
+  ].filter((x) => x.wartosc);
 }
 
 /** Ustawienia zapisanej analizy na ekran — film policzy się z nimi jeszcze raz. */
@@ -2438,7 +2461,7 @@ zapisUKlienta = ustawZapisUKlienta({
   profil,
   plikFilmu: () => (stan.sesja ? filmySesji.get(stan.sesja) ?? null : null),
   otworzPlik,
-  zajete: () => !!stan.analiza,
+  zajete: () => !!(stan.analiza || nagrywanie.trwa || stan.wczytuje),
   opisUstawien: opisUstawienZapisu,
   gotowe: () => !!stan.sesja && (profil().id === "bieg" ? !!biegEkran.wynik() : klatekZSylwetka(stan.sesja) > 0),
   podsumowanie: (nazwa) => (profil().id === "bieg" ? biegEkran.podsumowanie() : podsumowanieDoZapisu(nazwa)),
