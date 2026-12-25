@@ -293,7 +293,7 @@ export async function eksportujDoArkusza(zapisany: ZapisanyPlan): Promise<string
   try {
     writeFileSync(plikDanych, JSON.stringify(wypelnienie), "utf-8");
     try {
-      uruchomPythona([join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel]);
+      await uruchomPythona([join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel]);
     } catch (blad) {
       // Pełny ślad zostaje w logu serwera; do trenera idzie jedno zdanie.
       console.error(blad);

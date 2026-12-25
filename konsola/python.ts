@@ -6,7 +6,7 @@
  * Microsoftu — eksport i wczytywanie arkuszy padały więc także u kogoś, kto
  * Pythona zainstalował tak, jak radzi aplikacja (25.12.2026).
  */
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 
 export type Python = { polecenie: string; argumenty: string[] };
 /** Czy to polecenie kończy się powodzeniem dla podanego kodu Pythona. */
@@ -41,14 +41,30 @@ export function znajdzPythona(system: string = process.platform, proba: Proba = 
 
 let znaleziony: Python | null = null;
 
-/** Uruchamia skrypt Pythona i rzuca tak samo jak `execFileSync`. */
-export function uruchomPythona(argumenty: string[]): void {
+/** Dłużej arkusz się nie robi: zwykle to 2–3 sekundy. */
+const LIMIT_MS = 60_000;
+
+/** Kod błędu, gdy skrypt nie skończył w czasie — zdanie dla trenera jest w `blad-pythona.ts`. */
+export const ZA_DLUGO = "PYTHON_ZA_DLUGO";
+
+/**
+ * Uruchamia skrypt Pythona obok, nie w miejscu serwera (25.12.2026). Dotąd na
+ * te dwie sekundy eksportu stawało wszystko: telefony klientów też czekały.
+ * Rzuca błąd z `code` i `stderr`, tak jak `execFileSync`.
+ */
+export async function uruchomPythona(argumenty: string[], limitMs = LIMIT_MS): Promise<void> {
   // Porażki nie zapamiętujemy: po doinstalowaniu Pythona ma zadziałać od razu.
   znaleziony ??= znajdzPythona();
   const p = znaleziony;
   if (!p) throw Object.assign(new Error("nie ma Pythona"), { code: "ENOENT" });
   try {
-    execFileSync(p.polecenie, [...p.argumenty, ...argumenty], { stdio: ["ignore", "pipe", "pipe"] });
+    await new Promise<void>((gotowe, porazka) => {
+      const opcje = { timeout: limitMs, killSignal: "SIGKILL" as const, maxBuffer: 16 * 1024 * 1024, windowsHide: true };
+      execFile(p.polecenie, [...p.argumenty, ...argumenty], opcje, (blad, _wyjscie, stderr) => {
+        if (!blad) return gotowe();
+        porazka(Object.assign(blad, { stderr }, blad.killed && blad.signal === "SIGKILL" ? { code: ZA_DLUGO } : {}));
+      }).stdin?.end();
+    });
   } catch (blad) {
     znaleziony = null;
     throw blad;

@@ -27,14 +27,14 @@ const KATALOG = dirname(fileURLToPath(import.meta.url));
 export class BladArkusza extends Error {}
 
 /** Surowy zrzut z arkusza. Wyjątek znaczy: pliku nie da się odczytać. */
-export function zrzutZArkusza(zawartosc: Buffer): ZrzutArkusza {
+export async function zrzutZArkusza(zawartosc: Buffer): Promise<ZrzutArkusza> {
   const katalogTymczasowy = mkdtempSync(join(tmpdir(), "import-"));
   const zrodlo = join(katalogTymczasowy, "plan.xlsx");
   const cel = join(katalogTymczasowy, "zrzut.json");
   try {
     writeFileSync(zrodlo, zawartosc);
     try {
-      uruchomPythona([join(KATALOG, "..", "silnik", "narzedzia", "zrzut-arkusza.py"), zrodlo, cel]);
+      await uruchomPythona([join(KATALOG, "..", "silnik", "narzedzia", "zrzut-arkusza.py"), zrodlo, cel]);
     } catch (blad) {
       console.error(blad);
       // Brak Pythona albo biblioteki to nie jest wina pliku trenera —
@@ -79,18 +79,18 @@ export type WynikWczytania = {
  * albo środowisko. Wołający decyduje, czy to pokazać na ekranie, czy wypisać
  * w terminalu — ale treść jest ta sama.
  */
-export function wczytajPlanZArkusza(args: {
+export async function wczytajPlanZArkusza(args: {
   zawartosc: Buffer;
   trenerId: number;
   klient: string;
   wersja: number;
   poprzedniId?: string;
-}): WynikWczytania {
+}): Promise<WynikWczytania> {
   if (args.zawartosc.length === 0) throw new BladArkusza("Pusty plik");
 
   let zrzut: ZrzutArkusza;
   try {
-    zrzut = zrzutZArkusza(args.zawartosc);
+    zrzut = await zrzutZArkusza(args.zawartosc);
   } catch (e) {
     if (e instanceof BladArkusza) throw e;
     throw new BladArkusza("Nie udało się odczytać pliku. Czy to arkusz w układzie 5.17/5.18?");

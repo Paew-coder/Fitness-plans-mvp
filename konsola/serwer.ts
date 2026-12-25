@@ -2159,7 +2159,7 @@ const serwer = createServer(async (req, res) => {
       // Ta sama droga, którą idzie wczytywanie całego katalogu z linii poleceń.
       let wynik: WynikWczytania;
       try {
-        wynik = wczytajPlanZArkusza({
+        wynik = await wczytajPlanZArkusza({
           zawartosc, trenerId, klient, wersja,
           poprzedniId: url.searchParams.get("poprzedniId") || undefined,
         });

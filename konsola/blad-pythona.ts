@@ -14,6 +14,7 @@
  * Pełny ślad zostaje w logu serwera, bo tam jest od tego. Do trenera idzie
  * jedno zdanie i konkretna komenda do wpisania.
  */
+import { ZA_DLUGO } from "./python.ts";
 
 /** Czy Pythona w ogóle nie ma na tym komputerze. */
 function brakPythona(blad: unknown): boolean {
@@ -40,6 +41,11 @@ export function bladSrodowiskaPythona(blad: unknown): string | null {
     return "Nie znalazłem Pythona, a eksport i wczytywanie arkuszy go wymagają. "
       + "Zainstaluj Pythona 3 ze strony python.org, potem w terminalu: "
       + "pip install openpyxl";
+  }
+
+  if ((blad as { code?: string })?.code === ZA_DLUGO) {
+    return "Arkusz robił się dłużej niż minutę i został przerwany. Spróbuj jeszcze raz za chwilę; "
+      + "jeśli to się powtórzy, serwer może być przeciążony albo plik jest uszkodzony.";
   }
 
   const opis = tresc(blad);
