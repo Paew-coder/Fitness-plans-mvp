@@ -46,13 +46,20 @@ fi
 
 krok "3/5  Konfiguracja"
 cd "$KATALOG/konsola"
-# Klucz do AI zostaje, jeśli był — to jedyna linijka, której nie odtworzymy.
-KLUCZ="$(grep -s '^ANTHROPIC_API_KEY=' .env || true)"
-{
-  echo "DOMENA=$DOMENA"
-  echo "EMAIL=$EMAIL"
-  [ -n "$KLUCZ" ] && echo "$KLUCZ"
-} > .env
+# Podmieniamy tylko domenę i e-mail. Reszta — klucz do AI, dane administratora
+# na stronie prywatności, limity nagrań — zostaje, jak była (25.12.2026):
+# ponowna instalacja kasowała wszystko poza kluczem. Najpierw plik obok, żeby
+# przerwanie w połowie nie zostawiło pustego `.env`; tylko do odczytu właściciela,
+# bo jest w nim klucz.
+(
+  umask 077
+  {
+    echo "DOMENA=$DOMENA"
+    echo "EMAIL=$EMAIL"
+    if [ -f .env ]; then grep -vE '^[[:space:]]*(export[[:space:]]+)?(DOMENA|EMAIL)=' .env || true; fi
+  } > .env.nowy
+)
+mv -f .env.nowy .env
 echo "domena: $DOMENA"
 echo "e-mail do certyfikatu: $EMAIL"
 
