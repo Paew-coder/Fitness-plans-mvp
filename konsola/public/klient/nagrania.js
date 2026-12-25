@@ -1,14 +1,12 @@
 /**
- * Rozmowa z trenerem przy ćwiczeniu: uwaga trenera, notatka i nagrania klienta,
- * „Nowe od trenera” na górze strony i wejście z powiadomienia.
+ * Rozmowa z trenerem przy ćwiczeniu: uwaga trenera, nagrania klienta, „Nowe
+ * od trenera” na górze strony i wejście z powiadomienia. Sam blok „Twoja
+ * notatka” — z zapisem notatki — rysuje `notatkaINagrania` w `app.js`.
  */
 
-import { otworz, rysuj, wyslij, zapiszWidokLokalnie } from "./akcje.js";
+import { otworz, rysuj, zapiszWidokLokalnie } from "./akcje.js";
 import { $, el, numerTygodnia, okienko } from "./pomocnicze.js";
-import {
-  odrzucPropozycjePowiadomien, propozycjaPowiadomienOdrzucona, przelaczPowiadomienia, stanPowiadomien,
-} from "./powiadomienia.js";
-import { biezacy, TOKEN, ustawBiezacy, ustawWidok, widok } from "./stan.js";
+import { TOKEN, ustawBiezacy, ustawWidok, widok } from "./stan.js";
 
 /**
  * Uwaga trenera do ćwiczenia (30.10.2026) — zwinięta, rozwija się dotknięciem.
@@ -33,128 +31,8 @@ export function uwagaTrenera(c) {
   return blok;
 }
 
-/**
- * Notatka i nagrania klienta przy ćwiczeniu (29.11.2026). Trener: „opcja przy
- * każdym ćwiczeniu, żeby klient mógł dopisać uwagi”, potem nagrania z jego
- * komentarzem — włączane przy kliencie w konsoli (`widok.nagrania`).
- *
- * Notatka należy do tego tygodnia; w kolejnych telefon pokazuje ostatnią
- * jako przypomnienie („Twoja notatka z T1: …”), bez przełączników. Zwinięte
- * jak uwaga trenera; rozwinięte zostaje rozwinięte do zamknięcia aplikacji.
- */
-const otwarteNotatki = new Set();
-const ZGODA_NAGRAN = "zgoda-nagrania";
-export function notatkaINagrania(c) {
-  if (!c || !biezacy) return null;
-  const tydzien = biezacy.tydzien;
-  const nagrania = c.nagrania ?? [];
-  // Odpowiedź trenera na notatkę (11.12.2026) liczy się jak każda inna od trenera.
-  const odTrenera = pozycjeOdTrenera(c, tydzien);
-  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length) || !!c.notatkaOdpowiedz;
-  const blok = el("details", "notatka-klienta");
-  const klucz = `${c.positionId}/${tydzien}`;
-  blok.dataset.klucz = klucz;
-  blok.open = otwarteNotatki.has(klucz);
-  blok.ontoggle = () => {
-    if (blok.open) {
-      otwarteNotatki.add(klucz);
-      // Otwarte — odpowiedź trenera obejrzana, „Nowe od trenera” znika.
-      if (odTrenera.some(nowaOdpowiedz)) { for (const n of odTrenera) oznaczObejrzane(n); rysujNoweOdTrenera(); }
-    } else otwarteNotatki.delete(klucz);
-  };
-  const naglowek = widok.nagrania ? "Twoja notatka i nagrania" : "Twoja notatka";
-  const znaczki = [c.notatka ? "✓" : null, nagrania.length ? `🎥 ${nagrania.length}` : null,
-    nowyKomentarz ? (odTrenera.some(nowaOdpowiedz) ? "💬 nowe od trenera" : "💬 trener") : null].filter(Boolean).join(" · ");
-  const podsumowanie = el("summary", "");
-  podsumowanie.append(el("span", "", naglowek));
-  if (znaczki) podsumowanie.append(el("span", "znaczki-notatki", znaczki));
-  blok.append(podsumowanie);
-
-  if (c.notatkaWczesniej && !c.notatka) {
-    const p = el("p", "notatka-wczesniej");
-    p.append(el("span", "", `Twoja notatka z tygodnia ${c.notatkaWczesniej.tydzien}: `));
-    const t = el("span", "", c.notatkaWczesniej.tekst);
-    t.setAttribute("translate", "no");
-    p.append(t);
-    blok.append(p);
-  }
-  const pole = el("textarea", "pole-notatki");
-  pole.rows = 2;
-  pole.maxLength = 500;
-  // Bez translate="no": treść pola to wartość (słownik jej nie rusza), a podpowiedź ma iść po angielsku.
-  pole.value = c.notatka ?? "";
-  const stan = el("span", "stan-notatki drobne", "");
-  const zapisz = el("button", "poboczny", "Zapisz notatkę");
-  zapisz.onclick = () => {
-    const tekst = pole.value.trim();
-    if ((c.notatka ?? "") === tekst) return;
-    wyslij("/notatka", { positionId: c.positionId, tydzien, tekst }, () => { c.notatka = tekst || null; },
-      { odswiez: false });
-    stan.textContent = tekst ? "Zapisane ✓" : "Usunięte";
-  };
-  const rzad = el("div", "rzad-notatki");
-  rzad.append(zapisz, stan);
-  blok.append(pole, rzad);
-  if (c.notatkaOdpowiedz) {
-    const odp = el("div", "komentarz-trenera");
-    odp.append(el("strong", "", "Trener:"));
-    const t = el("p", "", c.notatkaOdpowiedz.tekst);
-    t.setAttribute("translate", "no");
-    odp.append(t);
-    blok.append(odp);
-  }
-
-  if (widok.nagrania) {
-    for (const n of nagrania) blok.append(kartaNagrania(n));
-    const dodaj = el("button", "poboczny szeroki", "🎥 Dodaj nagranie");
-    const plik = el("input");
-    plik.type = "file";
-    plik.accept = "video/*";
-    plik.className = "ukryty";
-    const postep = el("p", "drobne postep-nagrania ukryty", "");
-    dodaj.onclick = async () => {
-      if (!navigator.onLine) {
-        komunikatNagrania(postep, "Nagranie wyślesz, gdy będzie zasięg.");
-        return;
-      }
-      let zgoda = false;
-      try { zgoda = localStorage.getItem(ZGODA_NAGRAN) === "1"; } catch { /* bez pamięci — zapytamy */ }
-      if (!zgoda) {
-        const tak = await okienko({
-          tytul: "Nagranie dla trenera",
-          akapity: [
-            "Nagranie zobaczy tylko Twój trener — doda komentarz albo ocenę techniki.",
-            `Najwyżej ${widok.nagrania.maksS} s. Najlepiej z boku, cała sylwetka w kadrze.`,
-            "Możesz je w każdej chwili usunąć. Szczegóły: Więcej → Prywatność.",
-          ],
-          tak: "Rozumiem, dodaj nagranie",
-          nie: "Nie teraz",
-        });
-        if (!tak) return;
-        try { localStorage.setItem(ZGODA_NAGRAN, "1"); } catch { /* następnym razem zapytamy znowu */ }
-      }
-      plik.click();
-    };
-    plik.onchange = () => {
-      const f = plik.files?.[0];
-      plik.value = "";
-      if (f) wyslijNagranieKlienta(c, tydzien, f, postep);
-    };
-    blok.append(dodaj, plik, postep);
-    // Po pierwszym nagraniu — propozycja powiadomień (raz; potem w „Więcej”).
-    if (nagrania.length && stanPowiadomien === "wylaczone" && !propozycjaPowiadomienOdrzucona()) {
-      const rzadP = el("div", "propozycja-powiadomien");
-      rzadP.append(el("span", "drobne", "🔔 Chcesz wiedzieć, kiedy trener odpowie?"));
-      const tak = el("button", "poboczny maly", "Włącz powiadomienia");
-      tak.onclick = () => przelaczPowiadomienia();
-      const nie = el("button", "link maly", "Nie, dziękuję");
-      nie.onclick = () => { odrzucPropozycjePowiadomien(); rzadP.remove(); };
-      rzadP.append(tak, nie);
-      blok.append(rzadP);
-    }
-  }
-  return blok;
-}
+/** Notatki rozwinięte przez klienta — `<ćwiczenie>/<tydzień>`, do zamknięcia aplikacji. */
+export const otwarteNotatki = new Set();
 
 /*
  * Nowe od trenera (29.11.2026). Trener: „klient powinien dostawać
@@ -167,14 +45,14 @@ const KLUCZ_OBEJRZANYCH = `obejrzane-${TOKEN}`;
 let obejrzane = (() => {
   try { return JSON.parse(localStorage.getItem(KLUCZ_OBEJRZANYCH) ?? "{}") ?? {}; } catch { return {}; }
 })();
-const nowaOdpowiedz = (n) => Boolean(n.odpowiedzData && n.odpowiedzData > (obejrzane[n.id] ?? ""));
-function oznaczObejrzane(n) {
+export const nowaOdpowiedz = (n) => Boolean(n.odpowiedzData && n.odpowiedzData > (obejrzane[n.id] ?? ""));
+export function oznaczObejrzane(n) {
   if (!n.odpowiedzData) return;
   obejrzane[n.id] = n.odpowiedzData;
   try { localStorage.setItem(KLUCZ_OBEJRZANYCH, JSON.stringify(obejrzane)); } catch { /* do zamknięcia aplikacji */ }
 }
 /** Nagrania z odpowiedzią i odpowiedź na notatkę — wszystko „od trenera” przy ćwiczeniu w tygodniu. */
-function pozycjeOdTrenera(c, tydzien) {
+export function pozycjeOdTrenera(c, tydzien) {
   return [...(c.nagrania ?? []),
     ...(c.notatkaOdpowiedz ? [{ id: `notatka-${c.positionId}-${tydzien}`, odpowiedzData: c.notatkaOdpowiedz.data, rodzaj: "notatka" }] : [])];
 }
@@ -236,13 +114,13 @@ export function otworzNagranieZAdresu() {
   if (cel) pokazNagranie(cel);
 }
 
-function komunikatNagrania(p, tekst) {
+export function komunikatNagrania(p, tekst) {
   p.textContent = tekst;
   p.classList.remove("ukryty");
 }
 
 /** Jedno nagranie: odtwarzacz, komentarz i ocena trenera, usunięcie. */
-function kartaNagrania(n) {
+export function kartaNagrania(n) {
   const k = el("div", "nagranie-klienta");
   const wideo = el("video");
   wideo.controls = true;
@@ -311,7 +189,7 @@ function kartaNagrania(n) {
 }
 
 /** Wysłanie nagrania: długość i rozmiar sprawdzone przed wysłaniem, pasek postępu. */
-async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
+export async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
   const { maksS, maksMB } = widok.nagrania;
   if (plikWideo.size > maksMB * 1024 * 1024) {
     komunikatNagrania(postep, `Nagranie jest za duże (najwięcej ${maksMB} MB). Nagraj krótszy fragment — do ${maksS} s.`);

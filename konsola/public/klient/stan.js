@@ -6,13 +6,18 @@
  * `ustawWidok` i `ustawBiezacy`: przypisanie do zaimportowanej zmiennej jest
  * błędem, więc widać od razu, kto i gdzie podmienia plan.
  *
- * Ten moduł nie importuje niczego z aplikacji — wszystko inne może go użyć.
+ * Zmienna `widok` leży na razie w `app.js`, przy zapisie i starcie, które ją
+ * podmieniają — tu jest tylko przekazana dalej. `app.js` wykonuje się po
+ * modułach, które importuje, więc `widok` wolno czytać w funkcjach, a nie
+ * w chwili wczytywania pliku.
  */
+
+import { widok } from "./app.js";
+
+export { ustawWidok, widok } from "./app.js";
 
 export const TOKEN = location.pathname.split("/")[2] ?? "";
 
-export let widok = null;
-export function ustawWidok(nowy) { widok = nowy; }
 export let biezacy = null;            // { tydzien, dzien }
 export function ustawBiezacy(nowy) { biezacy = nowy; }
 

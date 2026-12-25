@@ -14,16 +14,24 @@ import {
   wskazowkaMaksu, wskazowkaWlasnegoCiezaru,
 } from "./ciezary.js";
 import { kartaOtwarta, powrotZKarty, przyciskFilmu, zamknijKarte } from "./karta-cwiczenia.js";
-import { notatkaINagrania, otworzNagranieZAdresu, rysujNoweOdTrenera, uwagaTrenera } from "./nagrania.js";
+import {
+  kartaNagrania, komunikatNagrania, nowaOdpowiedz, otwarteNotatki, otworzNagranieZAdresu, oznaczObejrzane,
+  pozycjeOdTrenera, rysujNoweOdTrenera, uwagaTrenera, wyslijNagranieKlienta,
+} from "./nagrania.js";
 import { rysujModuly } from "./oddech-bieg.js";
 import {
   BEZ_POLA_CIEZARU, cosZrobione, dopisekGumy, jednostka, kolumnyZadania, linijkaOstatnio, listaSerii, naCzas,
   naMasieCiala, opisKroku, opisSerii, pustaSeria, seriaWpisana, serieWykonane, zapisSerii,
 } from "./opis-serii.js";
 import { rysujPomiary } from "./pomiary.js";
-import { $, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko } from "./pomocnicze.js";
-import { KLUCZ_HISTORII, rysujPostep, wczytajHistorie } from "./postep.js";
-import { rysujPowiadomienia, sprawdzPowiadomienia } from "./powiadomienia.js";
+import {
+  $, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko, zeZnakiem,
+} from "./pomocnicze.js";
+import { KLUCZ_HISTORII, rysujHistorie, wczytajHistorie } from "./postep.js";
+import {
+  odrzucPropozycjePowiadomien, propozycjaPowiadomienOdrzucona, przelaczPowiadomienia, rysujPowiadomienia,
+  sprawdzPowiadomienia, stanPowiadomien,
+} from "./powiadomienia.js";
 import {
   korektaZListy, krokiDnia, nastepnaNiezrobiona, oznaczWProwadzeniu, prowadzenie, prowadzenieTegoDnia,
   przejdzDoCwiczenia, stanProwadzenia, topSetyDnia, wczytajProwadzenie, zapiszProwadzenie,
@@ -31,13 +39,15 @@ import {
 import {
   licznikPrzerw, panelPrzerwy, przelacznikPrzerw, uruchomOdliczanie, zatrzymajOdliczanie, zostaloSekund,
 } from "./przerwa.js";
-import {
-  biezacy, dzienBiezacy, pierwszyNiezrobiony, TOKEN, tydzienWidoku, ustawBiezacy, ustawWidok, widok,
-} from "./stan.js";
+import { biezacy, dzienBiezacy, pierwszyNiezrobiony, TOKEN, tydzienWidoku, ustawBiezacy } from "./stan.js";
 import { nalozCzekajace, utworzKolejke } from "./zapis.js";
 
 // Ekrany z osobnych plików wołają te funkcje przez `akcje.js`.
 podlaczAkcje({ wyslij, rysuj, otworz, zapiszWidokLokalnie, rysujPanel });
+
+/** Plan na ekranie. Podmienia go zapis i start aplikacji; ekrany czytają go ze `stan.js`. */
+export let widok = null;
+export function ustawWidok(nowy) { widok = nowy; }
 
 const KLUCZ_WIDOKU = `widok-${TOKEN}`;
 const KLUCZ_ZWINIECIA_POMIAROW = `pomiary-zwiniete-${TOKEN}`;
@@ -140,7 +150,7 @@ const zapis = utworzKolejke({
 });
 
 function przyjmijWidok(swiezy) {
-  ustawWidok(nalozCzekajace(swiezy, zapis.zadania()));
+  widok = nalozCzekajace(swiezy, zapis.zadania());
   zapiszWidokLokalnie();
   ustawJezyk(widok.jezyk);
 }
@@ -496,6 +506,271 @@ function rysuj({ pomiary = true } = {}) {
   if (pomiary) rysujPomiary();
   rysujModuly();
   if (pomiary) rysujPostep();
+}
+
+/**
+ * Postęp klienta. Wszystko liczy się z tego, co sam wpisał przy ćwiczeniach —
+ * nie ma tu osobnego formularza do wypełniania poza wagą.
+ */
+function rysujPostep() {
+  const p = widok.postep;
+  const kontener = $("#postep");
+  kontener.replaceChildren();
+  if (!p) return;
+
+  rysujHistorie(kontener);
+
+  // frekwencja
+  const f = el("div", "cwiczenie");
+  f.append(el("div", "modul-tytul", "Frekwencja"));
+  f.append(el("div", "modul-poziom",
+    `${p.frekwencja.ukonczonych} z ${p.frekwencja.zaplanowanych} treningów`));
+  for (const t of p.frekwencja.tygodnie) {
+    const w = el("div", "modul-blok");
+    w.append(el("span", "nazwa", `Tydzień ${t.numer ?? t.tydzien}${dopisekTygodnia(t.rodzaj)}`));
+    const kropki = el("span", "tresc kropki");
+    for (let i = 0; i < t.zDnia; i++) {
+      kropki.append(el("span", `kropka ${i < t.ukonczonych ? "zrobiona" : ""}`, "●"));
+    }
+    w.append(kropki);
+    f.append(w);
+  }
+  kontener.append(f);
+
+  // waga
+  //
+  // Zgłoszone z testów: wpisanej wagi nie dało się zatwierdzić. Zapis szedł
+  // dopiero po stuknięciu obok pola — nic o tym nie mówiło — a po nim pole
+  // się czyściło, u góry dalej stało „—" i wyglądało to, jakby wpis zniknął.
+  // Teraz jest przycisk (i Enter), a zapisana waga pokazuje się od razu.
+  const waga = el("div", "cwiczenie");
+  waga.append(el("div", "modul-tytul", "Waga ciała"));
+  const ostatnia = p.waga.punkty.at(-1);
+  const poziom = el("div", "modul-poziom", ostatnia
+    ? `${liczba(ostatnia.kg)} kg${p.waga.zmianaKg ? `  (${zeZnakiem(p.waga.zmianaKg)} kg)` : ""}`
+    : "—");
+  waga.append(poziom);
+  const formularz = el("form", "pole-wagi");
+  const wKg = el("input");
+  wKg.type = "number";
+  wKg.inputMode = "decimal";
+  wKg.min = "0";
+  wKg.step = "0.1";
+  wKg.placeholder = "np. 78,5";
+  wKg.setAttribute("aria-label", "Dzisiejsza waga w kg");
+  const zapiszWage = el("button", "glowny", "Zapisz");
+  zapiszWage.type = "submit";
+  formularz.append(wKg, el("span", "razy", "kg"), zapiszWage);
+  const potwierdzenie = el("p", "potwierdzenie-wagi ukryty");
+  formularz.onsubmit = (e) => {
+    e.preventDefault();
+    const kg = Number(String(wKg.value).replace(",", ".")) || 0;
+    // Te same granice co na serwerze — lepiej powiedzieć przy polu, niż
+    // żeby zapis odbił się od serwera bez słowa wyjaśnienia.
+    if (kg < 20 || kg > 400) {
+      potwierdzenie.textContent = "Wpisz wagę w kilogramach, np. 78,5.";
+      potwierdzenie.classList.remove("ukryty");
+      potwierdzenie.classList.add("blad");
+      wKg.focus();
+      return;
+    }
+    wyslij("/waga", { kg }, () => {
+      // Dzień lokalny telefonu, nie UTC. Ważenie o wpół do pierwszej w nocy
+      // lądowało pod wczorajszą datą, bo w UTC to jeszcze wczoraj — a serwer
+      // zapisywał je pod dzisiejszą. Na ekranie pojawiały się dwa wpisy.
+      const dzisiaj = new Date().toLocaleDateString("sv-SE");
+      p.waga.punkty = [...p.waga.punkty.filter((x) => x.data !== dzisiaj), { data: dzisiaj, kg }];
+    }, { odswiez: false });
+    wKg.value = "";
+    wKg.blur();
+    poziom.textContent = `${liczba(kg)} kg`;
+    potwierdzenie.textContent = `✓ Zapisano: ${liczba(kg)} kg · dziś`;
+    potwierdzenie.classList.remove("ukryty", "blad");
+  };
+  waga.append(formularz, potwierdzenie);
+  waga.append(el("p", "brama",
+    "Wpisz swoją dzisiejszą wagę — najlepiej zmierzoną rano, po przebudzeniu."));
+  if (p.waga.punkty.length > 1) {
+    waga.append(el("p", "brama", p.waga.punkty
+      .slice(-6)
+      .map((x) => `${x.data.slice(5)} ${liczba(x.kg)}`)
+      .join("  ·  ")));
+  }
+  kontener.append(waga);
+
+  // ćwiczenia
+  //
+  // To zdanie stało wcześniej luzem pod kartą wagi — i czytało się jak jej
+  // podpis. „Waga" znaczy wtedy dwie różne rzeczy w odległości dwóch linijek:
+  // wagę ciała w polu wyżej i ciężar na sztandze w zdaniu niżej. Pierwsze
+  // pytanie trenera po otwarciu tego ekranu brzmiało dokładnie „o co tu chodzi
+  // z tą wagą". Zdanie dostaje więc własną kartę z własnym tytułem.
+  if (p.cwiczenia.length === 0) {
+    const pusta = el("div", "cwiczenie");
+    pusta.append(el("div", "modul-tytul", "Ciężary na ćwiczeniach"));
+    pusta.append(el("p", "brama",
+      "Wpisuj przy ćwiczeniach, ile faktycznie podniosłeś — tutaj zobaczysz, jak to rośnie."));
+    kontener.append(pusta);
+    return;
+  }
+  for (const c of p.cwiczenia) {
+    const karta = el("div", "cwiczenie");
+    karta.append(el("div", "modul-tytul", c.nazwa));
+    // Nagłówek z siły (szacowane 1RM), nie z kilogramów na sztandze — te
+    // zmienia sam plan. Przy jednym tygodniu nie ma z czym porównać, więc
+    // zamiast „bez zmiany" mówimy wprost, że to pierwszy pomiar.
+    //
+    // Liczą się tylko tygodnie z wpisanym ciężarem i powtórzeniami. Zgłoszone
+    // z testów: „Pierwszy pomiar" przy ćwiczeniu robionym już wcześniej —
+    // wtedy tylko ocenionym, bez serii. Stąd zdanie, co się tu liczy.
+    //
+    // Ciężar ustawiany ręcznie (bez1RM) porównuje same kilogramy.
+    const jedenTydzien = (c.tygodni ?? 1) < 2;
+    const [od, do_] = c.bez1RM
+      ? [c.ciezarPierwszy, c.ciezarOstatni] : [c.oneRMPierwszy, c.oneRMOstatni];
+    const co = c.bez1RM ? "Ciężar" : "1RM ≈";
+    karta.append(el("div", "modul-poziom", jedenTydzien
+      ? "Na razie wpisy z jednego tygodnia — zmianę zobaczysz po kolejnym"
+      : od === do_
+        ? `${co} ${liczba(do_)} kg — bez zmiany`
+        : `${co} ${liczba(od)} → ${liczba(do_)} kg`
+          + (!c.bez1RM && c.zmiana1RMProc != null ? `  (${zeZnakiem(c.zmiana1RMProc)}%)` : "")));
+    if (jedenTydzien) {
+      karta.append(el("p", "drobne",
+        "Liczą się tygodnie z wpisanym ciężarem i powtórzeniami — sama ocena ich nie ma."));
+    }
+    for (const punkt of c.punkty) {
+      const w = el("div", "modul-blok");
+      w.append(el("span", "nazwa",
+        `Tydzień ${punkt.numer ?? punkt.tydzien}${dopisekTygodnia(punkt.rodzaj)}`));
+      w.append(el("span", "tresc", `${liczba(punkt.ciezar)} kg × ${punkt.powtorzenia}`
+        + (punkt.oneRM != null ? `  ·  1RM ≈ ${liczba(punkt.oneRM)} kg` : "")));
+      karta.append(w);
+    }
+    kontener.append(karta);
+  }
+}
+
+/**
+ * Notatka i nagrania klienta przy ćwiczeniu (29.11.2026). Trener: „opcja przy
+ * każdym ćwiczeniu, żeby klient mógł dopisać uwagi”, potem nagrania z jego
+ * komentarzem — włączane przy kliencie w konsoli (`widok.nagrania`).
+ *
+ * Notatka należy do tego tygodnia; w kolejnych telefon pokazuje ostatnią
+ * jako przypomnienie („Twoja notatka z T1: …”), bez przełączników. Zwinięte
+ * jak uwaga trenera; rozwinięte zostaje rozwinięte do zamknięcia aplikacji.
+ */
+const ZGODA_NAGRAN = "zgoda-nagrania";
+function notatkaINagrania(c) {
+  if (!c || !biezacy) return null;
+  const tydzien = biezacy.tydzien;
+  const nagrania = c.nagrania ?? [];
+  // Odpowiedź trenera na notatkę (11.12.2026) liczy się jak każda inna od trenera.
+  const odTrenera = pozycjeOdTrenera(c, tydzien);
+  const nowyKomentarz = nagrania.some((n) => n.komentarz || n.ocena || n.odpowiedzi?.length) || !!c.notatkaOdpowiedz;
+  const blok = el("details", "notatka-klienta");
+  const klucz = `${c.positionId}/${tydzien}`;
+  blok.dataset.klucz = klucz;
+  blok.open = otwarteNotatki.has(klucz);
+  blok.ontoggle = () => {
+    if (blok.open) {
+      otwarteNotatki.add(klucz);
+      // Otwarte — odpowiedź trenera obejrzana, „Nowe od trenera” znika.
+      if (odTrenera.some(nowaOdpowiedz)) { for (const n of odTrenera) oznaczObejrzane(n); rysujNoweOdTrenera(); }
+    } else otwarteNotatki.delete(klucz);
+  };
+  const naglowek = widok.nagrania ? "Twoja notatka i nagrania" : "Twoja notatka";
+  const znaczki = [c.notatka ? "✓" : null, nagrania.length ? `🎥 ${nagrania.length}` : null,
+    nowyKomentarz ? (odTrenera.some(nowaOdpowiedz) ? "💬 nowe od trenera" : "💬 trener") : null].filter(Boolean).join(" · ");
+  const podsumowanie = el("summary", "");
+  podsumowanie.append(el("span", "", naglowek));
+  if (znaczki) podsumowanie.append(el("span", "znaczki-notatki", znaczki));
+  blok.append(podsumowanie);
+
+  if (c.notatkaWczesniej && !c.notatka) {
+    const p = el("p", "notatka-wczesniej");
+    p.append(el("span", "", `Twoja notatka z tygodnia ${c.notatkaWczesniej.tydzien}: `));
+    const t = el("span", "", c.notatkaWczesniej.tekst);
+    t.setAttribute("translate", "no");
+    p.append(t);
+    blok.append(p);
+  }
+  const pole = el("textarea", "pole-notatki");
+  pole.rows = 2;
+  pole.maxLength = 500;
+  // Bez translate="no": treść pola to wartość (słownik jej nie rusza), a podpowiedź ma iść po angielsku.
+  pole.value = c.notatka ?? "";
+  const stan = el("span", "stan-notatki drobne", "");
+  const zapisz = el("button", "poboczny", "Zapisz notatkę");
+  zapisz.onclick = () => {
+    const tekst = pole.value.trim();
+    if ((c.notatka ?? "") === tekst) return;
+    wyslij("/notatka", { positionId: c.positionId, tydzien, tekst }, () => { c.notatka = tekst || null; },
+      { odswiez: false });
+    stan.textContent = tekst ? "Zapisane ✓" : "Usunięte";
+  };
+  const rzad = el("div", "rzad-notatki");
+  rzad.append(zapisz, stan);
+  blok.append(pole, rzad);
+  if (c.notatkaOdpowiedz) {
+    const odp = el("div", "komentarz-trenera");
+    odp.append(el("strong", "", "Trener:"));
+    const t = el("p", "", c.notatkaOdpowiedz.tekst);
+    t.setAttribute("translate", "no");
+    odp.append(t);
+    blok.append(odp);
+  }
+
+  if (widok.nagrania) {
+    for (const n of nagrania) blok.append(kartaNagrania(n));
+    const dodaj = el("button", "poboczny szeroki", "🎥 Dodaj nagranie");
+    const plik = el("input");
+    plik.type = "file";
+    plik.accept = "video/*";
+    plik.className = "ukryty";
+    const postep = el("p", "drobne postep-nagrania ukryty", "");
+    dodaj.onclick = async () => {
+      if (!navigator.onLine) {
+        komunikatNagrania(postep, "Nagranie wyślesz, gdy będzie zasięg.");
+        return;
+      }
+      let zgoda = false;
+      try { zgoda = localStorage.getItem(ZGODA_NAGRAN) === "1"; } catch { /* bez pamięci — zapytamy */ }
+      if (!zgoda) {
+        const tak = await okienko({
+          tytul: "Nagranie dla trenera",
+          akapity: [
+            "Nagranie zobaczy tylko Twój trener — doda komentarz albo ocenę techniki.",
+            `Najwyżej ${widok.nagrania.maksS} s. Najlepiej z boku, cała sylwetka w kadrze.`,
+            "Możesz je w każdej chwili usunąć. Szczegóły: Więcej → Prywatność.",
+          ],
+          tak: "Rozumiem, dodaj nagranie",
+          nie: "Nie teraz",
+        });
+        if (!tak) return;
+        try { localStorage.setItem(ZGODA_NAGRAN, "1"); } catch { /* następnym razem zapytamy znowu */ }
+      }
+      plik.click();
+    };
+    plik.onchange = () => {
+      const f = plik.files?.[0];
+      plik.value = "";
+      if (f) wyslijNagranieKlienta(c, tydzien, f, postep);
+    };
+    blok.append(dodaj, plik, postep);
+    // Po pierwszym nagraniu — propozycja powiadomień (raz; potem w „Więcej”).
+    if (nagrania.length && stanPowiadomien === "wylaczone" && !propozycjaPowiadomienOdrzucona()) {
+      const rzadP = el("div", "propozycja-powiadomien");
+      rzadP.append(el("span", "drobne", "🔔 Chcesz wiedzieć, kiedy trener odpowie?"));
+      const tak = el("button", "poboczny maly", "Włącz powiadomienia");
+      tak.onclick = () => przelaczPowiadomienia();
+      const nie = el("button", "link maly", "Nie, dziękuję");
+      nie.onclick = () => { odrzucPropozycjePowiadomien(); rzadP.remove(); };
+      rzadP.append(tak, nie);
+      blok.append(rzadP);
+    }
+  }
+  return blok;
 }
 /**
  * Nagłówek treningu i panelu: tydzień małą linijką nad dniem, dzień duży.
@@ -2319,7 +2594,7 @@ function komunikat(tytul, tresc) {
   try { zapamietany = JSON.parse(czytaj(KLUCZ_WIDOKU) || "null"); } catch { /* pobierzemy */ }
   if (zapamietany) {
     // Z tym, co jeszcze czeka w kolejce — pamięć widoku mogła się nie zapisać.
-    ustawWidok(nalozCzekajace(zapamietany, zapis.zadania()));
+    widok = nalozCzekajace(zapamietany, zapis.zadania());
     await ustawJezyk(widok.jezyk);
     rysuj();
   }
