@@ -18,8 +18,11 @@ import { ZA_DLUGO } from "./python.ts";
 
 /** Czy Pythona w ogóle nie ma na tym komputerze. */
 function brakPythona(blad: unknown): boolean {
-  const kod = (blad as { code?: string })?.code;
-  return kod === "ENOENT";
+  const e = blad as { code?: string; syscall?: string };
+  // Zaślepki „python3” ze sklepu Microsoftu system czasem w ogóle nie pozwala
+  // uruchomić (EACCES przy samym starcie) — to też znaczy „nie ma Pythona”,
+  // a nie „brak praw do zapisu”.
+  return e?.code === "ENOENT" || (e?.code === "EACCES" && !!e.syscall?.startsWith("spawn"));
 }
 
 function tresc(blad: unknown): string {
@@ -59,8 +62,8 @@ export function bladSrodowiskaPythona(blad: unknown): string | null {
       + `pip install ${czego}`;
   }
   if (/Permission denied|EACCES/.test(opis)) {
-    return "Brak uprawnień do zapisu w katalogu danych. Sprawdź, czy konsola "
-      + "ma prawo pisać w konsola/dane/.";
+    return "Brak uprawnień do zapisu w katalogu plików tymczasowych tego komputera — "
+      + "tam na chwilę powstaje arkusz. Sprawdź prawa do tego katalogu.";
   }
   return null;
 }

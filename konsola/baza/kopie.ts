@@ -133,7 +133,9 @@ export function godzinOdOstatniej(katalog = katalogKopii()): number | null {
     .filter((f) => f.startsWith("craftmyplan-") && f.endsWith(".db"))
     .map((f) => statSync(join(katalog, f)).mtimeMs);
   if (kopie.length === 0) return null;
-  return (Date.now() - Math.max(...kopie)) / 3_600_000;
+  // Czas pliku ma ułamki milisekund, a `Date.now()` nie — kopia sprzed chwili
+  // wychodziła „z przyszłości” (wiek ujemny).
+  return Math.max(0, Date.now() - Math.max(...kopie)) / 3_600_000;
 }
 
 /**

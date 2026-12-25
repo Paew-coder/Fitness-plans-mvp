@@ -48,6 +48,13 @@ describe("rozpoznanie przyczyny", () => {
     assert.match(tresc, /pip install cokolwiek/);
   });
 
+  test("Python, którego system nie pozwala uruchomić, to brak Pythona, nie brak praw do zapisu", () => {
+    const tresc = bladSrodowiskaPythona(Object.assign(new Error("spawn python3 EACCES"),
+      { code: "EACCES", syscall: "spawn python3" }))!;
+    assert.match(tresc, /Nie znalazłem Pythona/);
+    assert.doesNotMatch(tresc, /uprawnie/i);
+  });
+
   test("brak uprawnień do zapisu jest nazwany po imieniu", () => {
     const tresc = bladSrodowiskaPythona(awaria(
       "PermissionError: [Errno 13] Permission denied: '/app/konsola/dane/eksport'\n"))!;
