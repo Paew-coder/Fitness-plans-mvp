@@ -4,7 +4,7 @@
  * Trzymamy tylko szkielet (HTML, CSS, JS). Dane planu idą przez localStorage
  * w app.js, bo muszą przetrwać także wtedy, gdy przeglądarka wyczyści cache.
  */
-const CACHE = "trening-v116";
+const CACHE = "trening-v117";
 // `index.html` musi być w tej liście: bez niego pierwsza wizyta zapisuje tylko
 // arkusz stylów i skrypt, a sama strona trafia do cache dopiero przy drugim
 // wejściu — czyli offline działał od trzeciej wizyty, nie od pierwszej.
@@ -24,8 +24,26 @@ function nasze(sciezka) {
   return sciezka.startsWith("/k/") || sciezka.startsWith("/klient/");
 }
 
+/**
+ * Aplikacja to kilka plików, które importują się nawzajem (wkrótce kilkanaście) —
+ * nowy `app.js` ze starym albo brakującym modułem nie uruchomi się wcale. Ten
+ * worker wchodzi przed podziałem na moduły, żeby telefony już go miały. Komplet
+ * trafia do pamięci dopiero wtedy, gdy pobrało się wszystko (25.12.2026).
+ */
+async function pobierz(plik) {
+  const odp = await fetch(plik, { cache: "no-cache" });
+  if (!odp.ok) throw new Error(`${plik}: ${odp.status}`);
+  // Cała treść od razu: połączenie urwane w połowie pliku ma przerwać pobieranie, nie zapis.
+  return [plik, new Response(await odp.blob(), { headers: { "content-type": odp.headers.get("content-type") ?? "" } })];
+}
+const pobierzKomplet = () => Promise.all(SZKIELET.map(pobierz));
+async function zapiszKomplet(komplet) {
+  const magazyn = await caches.open(CACHE);
+  await Promise.all(komplet.map(([plik, odp]) => magazyn.put(plik, odp)));
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SZKIELET)).then(() => self.skipWaiting()));
+  e.waitUntil(pobierzKomplet().then(zapiszKomplet).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -66,24 +84,38 @@ self.addEventListener("fetch", (e) => {
  * siłowni w piwnicy, gdzie zasięgu nie ma — czekanie na sieć znaczyłoby biały
  * ekran. Odświeżenie leci obok i wchodzi w życie przy następnym otwarciu.
  * „Sieć najpierw" dałaby świeższy kod kosztem tego, po co ten worker istnieje.
+ *
+ * Odświeżamy komplet naraz, nie plik po pliku (25.12.2026, podział `app.js`
+ * na moduły) — patrz `odswiezKomplet`.
  */
 async function odpowiedz(e, zapytanie) {
   const magazyn = await caches.open(CACHE);
   const zCache = await magazyn.match(zapytanie);
+  e.waitUntil(odswiezKomplet());   // odświeżenie kończy się nawet po oddaniu odpowiedzi
+  if (zCache) return zCache;
+  const zSieci = await fetch(e.request).catch(() => null);
+  return zSieci ?? (await magazyn.match("/klient/index.html")) ?? Response.error();
+}
 
-  const zSieci = fetch(e.request)
-    .then((odp) => {
-      if (odp.ok) magazyn.put(zapytanie, odp.clone());
-      return odp;
-    })
-    .catch(() => null);
-
-  if (zCache) {
-    e.waitUntil(zSieci);   // odświeżenie kończy się nawet po oddaniu odpowiedzi
-    return zCache;
-  }
-  return (await zSieci) ?? (await magazyn.match("/klient/index.html"))
-    ?? Response.error();
+/**
+ * Pliki zmienione na serwerze bez podbicia `CACHE` (i te, które przeglądarka
+ * wyrzuciła z pamięci) — wszystkie albo żaden.
+ *
+ * Gdy serwer ma już inną wersję (`CACHE` w jego `sw.js` jest inne), nie ruszamy
+ * nic: nowa wersja może mieć moduły, których ten worker nie zna. Jej komplet
+ * pobierze jej własny worker przy instalacji, do osobnej pamięci, a do tego
+ * czasu telefon ma całą poprzednią wersję.
+ *
+ * Jedno wejście prosi o kilkanaście plików naraz — odświeżenie jest wspólne.
+ */
+let odswiezanie = null;
+function odswiezKomplet() {
+  odswiezanie ??= (async () => {
+    const komplet = await pobierzKomplet();
+    const worker = await fetch("/klient/sw.js", { cache: "no-cache" });
+    if (worker.ok && (await worker.text()).includes(`const CACHE = "${CACHE}";`)) await zapiszKomplet(komplet);
+  })().catch(() => { /* brak sieci — zostaje to, co jest */ }).finally(() => { odswiezanie = null; });
+  return odswiezanie;
 }
 
 /*

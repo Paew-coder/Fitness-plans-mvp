@@ -250,9 +250,24 @@ function blad(res: ServerResponse, wiadomosc: string, kod = 400): void {
   json(res, { blad: wiadomosc }, kod);
 }
 
-async function bajty(req: IncomingMessage): Promise<Buffer> {
+/**
+ * Granice wielkości (25.12.2026). Bez nich jedno żądanie — także bez logowania
+ * — potrafiło zająć całą pamięć serwera. Największy plan to ok. 200 KB;
+ * nagrania mają własne limity i nie przechodzą przez pamięć.
+ */
+const MAKS_JSON = 2 * 1024 * 1024;
+const MAKS_ARKUSZ = 20 * 1024 * 1024;
+
+async function bajty(req: IncomingMessage, maks: number): Promise<Buffer> {
+  const zaDuzo = () => new BladZadania(`Za dużo danych — najwyżej ${maks / 1024 / 1024} MB.`, 413);
+  if (Number(req.headers["content-length"] ?? 0) > maks) throw zaDuzo();
   const kawalki: Buffer[] = [];
-  for await (const k of req) kawalki.push(k as Buffer);
+  let razem = 0;
+  for await (const k of req) {
+    razem += (k as Buffer).length;
+    if (razem > maks) throw zaDuzo();
+    kawalki.push(k as Buffer);
+  }
   return Buffer.concat(kawalki);
 }
 
@@ -267,8 +282,20 @@ async function bajty(req: IncomingMessage): Promise<Buffer> {
  * z powrotem tylnymi drzwiami.
  */
 class BladZadania extends Error {
-  readonly kod = 400;
+  readonly kod: number;
+  constructor(tresc: string, kod = 400) { super(tresc); this.kod = kod; }
 }
+
+/**
+ * Trasy, na których ciało to plik — czytają je same, prosto na dysk.
+ * Wszystkie inne dostają treść wczytaną z góry (niżej, w obsłudze żądania).
+ */
+const TRASY_Z_PLIKIEM = [
+  /^\/api\/klient\/[^/]+\/nagranie$/,
+  /^\/api\/nagrania\/[^/]+\/odpowiedz$/,
+  /^\/api\/analizy-biegu$/,
+  /^\/api\/import$/,
+];
 
 /**
  * Odczytane ciała żądań. Strumienia nie da się przeczytać dwa razy, a od
@@ -280,7 +307,7 @@ const odczytaneCiala = new WeakMap<IncomingMessage, any>();
 
 async function cialo(req: IncomingMessage): Promise<any> {
   if (odczytaneCiala.has(req)) return odczytaneCiala.get(req);
-  const dane = await bajty(req);
+  const dane = await bajty(req, MAKS_JSON);
   if (dane.length === 0) {
     odczytaneCiala.set(req, {});
     return {};
@@ -1674,7 +1701,7 @@ function blokadaLogowania(adres: string, teraz = Date.now()): number {
   if (teraz - p.od > OKNO_PROB_MS) { PROBY_LOGOWANIA.delete(adres); return 0; }
   return p.ile >= MAKS_PROB ? Math.max(1, Math.ceil((p.od + OKNO_PROB_MS - teraz) / 60_000)) : 0;
 }
-function nieudaneLogowanie(adres: string, teraz = Date.now()): void {
+function liczProbeLogowania(adres: string, teraz = Date.now()): void {
   const p = PROBY_LOGOWANIA.get(adres);
   if (!p || teraz - p.od > OKNO_PROB_MS) PROBY_LOGOWANIA.set(adres, { ile: 1, od: teraz });
   else p.ile++;
@@ -1684,7 +1711,14 @@ function nieudaneLogowanie(adres: string, teraz = Date.now()): void {
 function udaneLogowanie(adres: string): void { PROBY_LOGOWANIA.delete(adres); }
 
 const serwer = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+  // Adres bez `Host` z żądania: zniekształcony nagłówek albo `GET //` rzucał
+  // tu wyjątek poza `try` i kładł cały proces — bez logowania (25.12.2026).
+  let url: URL;
+  try {
+    url = new URL(req.url ?? "/", "http://localhost");
+  } catch {
+    return blad(res, "Nieprawidłowy adres.", 400);
+  }
   const sciezka = url.pathname;
 
   try {
@@ -1700,15 +1734,17 @@ const serwer = createServer(async (req, res) => {
       // z pomocą AI dostać się do konsoli?”). Bez limitu hasło dało się
       // zgadywać bez końca; teraz 8 nieudanych prób z jednego adresu = 15 min przerwy.
       const adres = adresZadania(req);
+      // Najpierw treść, potem sprawdzenie i **od razu** policzenie próby:
+      // próby wysłane równolegle przechodziły dotąd wszystkie naraz.
+      const { email, haslo } = await cialo(req);
       const blokada = blokadaLogowania(adres);
       if (blokada) return blad(res, `Za dużo nieudanych prób logowania. Spróbuj ponownie za ${blokada} min.`, 429);
-      const { email, haslo } = await cialo(req);
+      liczProbeLogowania(adres);
       const trener = auth.trenerPoEmailu(String(email ?? ""));
 
       // Ten sam komunikat przy złym mailu i przy złym haśle — inaczej dałoby
       // się sprawdzać, które konta istnieją.
-      if (!trener?.hashHasla || !auth.pasuje(String(haslo ?? ""), trener.hashHasla)) {
-        nieudaneLogowanie(adres);
+      if (!trener?.hashHasla || !(await auth.pasujeWTle(String(haslo ?? ""), trener.hashHasla))) {
         return blad(res, "Nieprawidłowy e-mail albo hasło.", 401);
       }
       udaneLogowanie(adres);
@@ -1749,6 +1785,15 @@ const serwer = createServer(async (req, res) => {
       }
       trenerId = kto.trenerId;
     }
+
+    /*
+     * Treść żądania PRZED wczytaniem planu (25.12.2026). Obsługa brała plan
+     * z bazy, czekała na resztę treści (słaby zasięg: sekundy) i zapisywała
+     * tamten, już nieaktualny plan — kasując serie z drugiego urządzenia albo
+     * zmiany trenera, które doszły w międzyczasie. Od tego miejsca odczyt
+     * i zapis planu idą bez żadnego czekania po drodze.
+     */
+    if (req.method !== "GET" && req.method !== "HEAD" && !TRASY_Z_PLIKIEM.some((t) => t.test(sciezka))) await cialo(req);
 
     /*
      * Kopia poza serwerem (24.12.2026) — „Pobierz kopię” w konsoli. Baza
@@ -2166,7 +2211,7 @@ const serwer = createServer(async (req, res) => {
       const wersja = Math.trunc(liczbaZadania(url.searchParams.get("wersja")) ?? 1);
       if (!(wersja >= 1 && wersja <= 999)) return blad(res, "Numer cyklu musi być z zakresu 1–999");
 
-      const zawartosc = await bajty(req);
+      const zawartosc = await bajty(req, MAKS_ARKUSZ);
 
       // Ta sama droga, którą idzie wczytywanie całego katalogu z linii poleceń.
       let wynik: WynikWczytania;
@@ -3238,7 +3283,11 @@ const serwer = createServer(async (req, res) => {
   } catch (e) {
     // Błędy asystenta są już po polsku i niosą własny kod — brak klucza to 503,
     // nie 500. Reszta idzie do logu, bo to znaczy, że coś jest zepsute tutaj.
-    if (e instanceof BladZadania) return blad(res, e.message, e.kod);
+    if (e instanceof BladZadania) {
+      // Reszty za dużej treści nie czytamy — połączenie kończy się na odpowiedzi.
+      if (e.kod === 413 && !res.headersSent) res.setHeader("connection", "close");
+      return blad(res, e.message, e.kod);
+    }
     if (e instanceof BladAI) return blad(res, e.message, Math.min(Math.max(e.kod, 400), 599));
     console.error(e);
     try {

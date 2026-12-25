@@ -15,7 +15,7 @@
  * zależności. Parametry poniżej to domyślne wartości uznawane za rozsądne
  * dla logowania interaktywnego.
  */
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import { baza } from "./baza/polaczenie.ts";
 
 /** Koszt pamięciowy scrypta. Wyższe = wolniej dla atakującego i dla nas. */
@@ -49,6 +49,23 @@ export function pasuje(haslo: string, zapisany: string): boolean {
     N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P,
   });
   return timingSafeEqual(oczekiwany, policzony);
+}
+
+/**
+ * To samo przy logowaniu, ale poza głównym wątkiem i po jednym naraz. Seria
+ * prób zatrzymywała dotąd całą aplikację także klientom (25.12.2026).
+ */
+let kolejnaProba: Promise<unknown> = Promise.resolve();
+export function pasujeWTle(haslo: string, zapisany: string): Promise<boolean> {
+  const [algorytm, solHex, kluczHex] = zapisany.split("$");
+  if (algorytm !== "scrypt" || !solHex || !kluczHex) return Promise.resolve(false);
+  const oczekiwany = Buffer.from(kluczHex, "hex");
+  const proba = kolejnaProba.then(() => new Promise<boolean>((gotowe, blad) => {
+    scrypt(haslo.normalize("NFKC"), Buffer.from(solHex, "hex"), oczekiwany.length, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P },
+      (e, policzony) => (e ? blad(e) : gotowe(timingSafeEqual(oczekiwany, policzony))));
+  }));
+  kolejnaProba = proba.catch(() => {});
+  return proba;
 }
 
 export type Trener = {
