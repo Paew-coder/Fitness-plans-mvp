@@ -7,20 +7,21 @@
  */
 
 import { kartaOtwarta, powrotZKarty, przyciskFilmu, zamknijKarte } from "./karta-cwiczenia.js";
+import {
+  $, czasTekst, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko, pisz, zeZnakiem,
+} from "./pomocnicze.js";
+import {
+  biezacy, dzienBiezacy, pierwszyNiezrobiony, TOKEN, tydzienWidoku, ustawBiezacy, ustawWidok, widok,
+} from "./stan.js";
 import { nalozCzekajace, utworzKolejke } from "./zapis.js";
 
-const TOKEN = location.pathname.split("/")[2] ?? "";
 const KLUCZ_WIDOKU = `widok-${TOKEN}`;
 const KLUCZ_HISTORII = `historia-${TOKEN}`;
 const KLUCZ_INSTALACJI = `instalacja-${TOKEN}`;
 const KLUCZ_ZWINIECIA_POMIAROW = `pomiary-zwiniete-${TOKEN}`;
 const KLUCZ_USUNIECIA_POMIAROW = `pomiary-usuniete-${TOKEN}`;
 const KLUCZ_ZWINIECIA_JAK = `jak-trenowac-zwiniete-${TOKEN}`;
-const RZYMSKIE = ["I", "II", "III", "IV", "V"];
-
-let widok = null;
 let historia = null;           // wszystkie cykle — dociągana przy otwarciu postępu
-let biezacy = null;            // { tydzien, dzien }
 const otwarteWykonania = new Set();   // positionId z rozwiniętymi polami „co poszło"
 
 /**
@@ -50,15 +51,6 @@ let pomiaryUsunieteW = (() => {
 let jakTrenowacZwiniete = (() => {
   try { return localStorage.getItem(KLUCZ_ZWINIECIA_JAK) === "1"; } catch { return false; }
 })();
-
-const $ = (s) => document.querySelector(s);
-const el = (tag, klasa, tekst) => {
-  const e = document.createElement(tag);
-  if (klasa) e.className = klasa;
-  if (tekst !== undefined) e.textContent = tekst;
-  return e;
-};
-const liczba = (n) => Number(n).toFixed(1).replace(".", ",").replace(",0", "");
 
 const TEKST_OFFLINE = "Offline — zapiszę, gdy wróci zasięg";
 /** Tabela RPE kończy się na piętnastu powtórzeniach — tyle samo, co POWT_MAX w silniku. */
@@ -129,7 +121,7 @@ const zapis = utworzKolejke({
 });
 
 function przyjmijWidok(swiezy) {
-  widok = nalozCzekajace(swiezy, zapis.zadania());
+  ustawWidok(nalozCzekajace(swiezy, zapis.zadania()));
   zapiszWidokLokalnie();
   ustawJezyk(widok.jezyk);
 }
@@ -368,7 +360,7 @@ function ustawEkran(id) {
   // Po powrocie z treningu nie ma już wybranego dnia, więc „w przód" pokazałoby
   // pusty ekran. Zamiast tego wracamy do listy.
   const cel = ["#ekran-trening", "#ekran-seria"].includes(id) && !biezacy ? EKRAN_GLOWNY : id;
-  if (cel === EKRAN_GLOWNY) biezacy = null;
+  if (cel === EKRAN_GLOWNY) ustawBiezacy(null);
   pokazEkran(cel);
   PRZYGOTUJ[cel]?.();
   return cel;
@@ -687,8 +679,6 @@ function rysujPostep() {
     kontener.append(karta);
   }
 }
-
-const zeZnakiem = (n) => `${n > 0 ? "+" : ""}${liczba(n)}`;
 
 /**
  * Oddech i bieg — to, co klient robi między treningami na siłowni.
@@ -1046,7 +1036,7 @@ function noweOdTrenera() {
 }
 function pokazNagranie({ t, d, c, n }) {
   oznaczObejrzane(n);
-  biezacy = { tydzien: t.tydzien, dzien: d.dzien };
+  ustawBiezacy({ tydzien: t.tydzien, dzien: d.dzien });
   otwarteNotatki.add(`${c.positionId}/${t.tydzien}`);
   otworz("#ekran-trening");
   requestAnimationFrame(() => {
@@ -1245,7 +1235,7 @@ function kartaNagrania(n) {
       const odp = await fetch(`/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`, { method: "DELETE" });
       if (!odp.ok) throw new Error();
       const nowy = await odp.json();
-      if (nowy?.tygodnie) { widok = nowy; zapiszWidokLokalnie(); }
+      if (nowy?.tygodnie) { ustawWidok(nowy); zapiszWidokLokalnie(); }
       rysuj();
     } catch {
       alert("Nie udało się usunąć — sprawdź zasięg i spróbuj jeszcze raz.");
@@ -1286,7 +1276,7 @@ async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
     let odp = null;
     try { odp = JSON.parse(xhr.responseText); } catch { /* nie JSON */ }
     if (xhr.status >= 200 && xhr.status < 300 && odp?.tygodnie) {
-      widok = odp;
+      ustawWidok(odp);
       zapiszWidokLokalnie();
       otwarteNotatki.add(`${c.positionId}/${tydzien}`);
       rysuj();
@@ -1384,26 +1374,6 @@ const notkaKalibracji = (k) => el("p", "kalibracja", k.zmiana
   ? `✓ Reszta planu liczona od Twojej serii: ${liczba(k.ciezar)} kg × ${k.powtorzenia}`
   : `✓ Policzone z Twojej serii: ${liczba(k.ciezar)} kg × ${k.powtorzenia} `
     + `przy RPE ${liczba(k.rpe)}`);
-
-/**
- * Tygodnie po cyklu (decyzja trenera z 25.09.2026): deload — lżej, RPE niżej,
- * bez TOP SETU; maksy — jedno powtórzenie na maksa w każdym boju, jednego
- * dnia. Numer na ekranie przychodzi z serwera: bez deloadu maksy są siódme.
- */
-const tydzienWidoku = (nr) => widok.tygodnie.find((x) => x.tydzien === nr);
-/** `1 ćwiczenie · 2 ćwiczenia · 5 ćwiczeń` — ta sama reguła co w konsoli. */
-function odmiana(n, [jeden, kilka, wiele]) {
-  const ostatnia = n % 10;
-  const dwie = n % 100;
-  if (n === 1) return jeden;
-  if (ostatnia >= 2 && ostatnia <= 4 && !(dwie >= 12 && dwie <= 14)) return kilka;
-  return wiele;
-}
-const numerTygodnia = (t) => t?.numer ?? t?.tydzien;
-const dopisekTygodnia = (rodzaj) =>
-  rodzaj === "deload" ? " · deload" : rodzaj === "maksy" ? " · maksy" : "";
-const nazwaDnia = (t, d) =>
-  t?.rodzaj === "maksy" ? "Dzień maksów" : `Dzień ${RZYMSKIE[d.dzien - 1]}`;
 /**
  * Nagłówek treningu i panelu: tydzień małą linijką nad dniem, dzień duży.
  * Było „Dzień I · tydzień 3” jednym ciągiem, a pod spodem „0 z 7 ćwiczeń
@@ -1541,15 +1511,6 @@ function kartaRozgrzewki(r, otwarta) {
 const cosZrobione = (d) => d.ukonczony
   || d.cwiczenia.some((c) => seriaWpisana(c) || (c.serieWykonane ?? []).some((x) => !pustaSeria(x)));
 
-/** Pierwszy trening, którego klient jeszcze nie zrobił — tam prowadzi „zacznij od razu". */
-function pierwszyNiezrobiony() {
-  for (const t of widok.tygodnie) {
-    const d = t.dni.find((x) => !x.ukonczony);
-    if (d) return { tydzien: t.tydzien, dzien: d.dzien };
-  }
-  return null;
-}
-
 /** Tygodnie rozwinięte albo zwinięte ręką klienta — wygrywają z domyślnym. */
 const rozwinieteTygodnie = new Map();
 
@@ -1575,7 +1536,7 @@ function rysujTygodnie() {
       el("span", "cta-sklad", d.cwiczenia.map((c) => c.nazwa).filter(Boolean).join(" · ")),
     );
     nastepny.onclick = () => {
-      biezacy = { ...cel };
+      ustawBiezacy({ ...cel });
       otworz("#ekran-trening");
     };
   }
@@ -1642,18 +1603,13 @@ function rysujTygodnie() {
       const sklad = d.cwiczenia.map((c) => c.nazwa).filter(Boolean).join(" · ");
       if (sklad) kafel.append(el("span", "sklad", sklad));
       kafel.onclick = () => {
-        biezacy = { tydzien: t.tydzien, dzien: d.dzien };
+        ustawBiezacy({ tydzien: t.tydzien, dzien: d.dzien });
         otworz("#ekran-trening");
       };
       blok.append(kafel);
     }
     kontener.append(blok);
   }
-}
-
-function dzienBiezacy() {
-  const t = widok.tygodnie.find((x) => x.tydzien === biezacy.tydzien);
-  return t?.dni.find((d) => d.dzien === biezacy.dzien) ?? null;
 }
 
 function rysujTrening() {
@@ -2447,31 +2403,6 @@ function ocenaWPanelu(k, c, wCiezar, bezCiezaru, wPowt) {
 }
 
 /**
- * Okienko z pytaniem — własne, nie `confirm()`: systemowe na iPadzie ma
- * nagłówek z adresem strony i nie mieści kilku akapitów. `true` po „tak”.
- */
-function okienko({ tytul, akapity, tak, nie }) {
-  return new Promise((rozstrzygnij) => {
-    const tlo = el("div", "okienko-tlo");
-    const karta = el("div", "okienko");
-    karta.setAttribute("role", "dialog");
-    karta.setAttribute("aria-modal", "true");
-    karta.append(el("h2", "", tytul), ...akapity.map((t) => el("p", "", t)));
-    const zamknij = (wynik) => { tlo.remove(); rozstrzygnij(wynik); };
-    const bTak = el("button", "glowny szeroki", tak);
-    const bNie = el("button", "poboczny szeroki", nie);
-    bTak.onclick = () => zamknij(true);
-    bNie.onclick = () => zamknij(false);
-    tlo.onclick = (e) => { if (e.target === tlo) zamknij(false); };
-    // Bez „nie” — samo „Rozumiem” (informacja, nie pytanie).
-    karta.append(bTak, ...(nie ? [bNie] : []));
-    tlo.append(karta);
-    document.body.append(tlo);
-    (nie ? bNie : bTak).focus();
-  });
-}
-
-/**
  * „Za łatwe” w pierwszych tygodniach — najpierw słowo wyjaśnienia.
  *
  * Trener, 02.10.2026: „pierwsze tygodnie nie powinny być skrajnie ciężkie,
@@ -2883,8 +2814,6 @@ const KLUCZ_PROWADZENIA = `prowadzenie-${TOKEN}`;
  */
 const KLUCZ_PRZERW = `przerwy-${TOKEN}`;
 const KLUCZ_PRZYCISKU_PRZERW = `przerwy-przycisk-${TOKEN}`;
-const czytaj = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const pisz = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* bez pamięci */ } };
 const licznikPrzerw = () => czytaj(KLUCZ_PRZERW) === "1";
 const przyciskPrzerwUkryty = () => czytaj(KLUCZ_PRZYCISKU_PRZERW) === "ukryty";
 function ustawLicznikPrzerw(wl) {
@@ -2959,11 +2888,6 @@ const dopisekGumy = (c) => c.ciezar !== "guma" ? null
 let prowadzenie = null;
 /** Uchwyt odliczania. Jedyny w aplikacji — dlatego trzyma go zmienna, nie panel. */
 let tykanie = null;
-
-const czasTekst = (sek) => {
-  const s = Math.max(0, Math.round(sek));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 /**
  * Dzień rozłożony na kroki — po jednym na każdą serię.
@@ -4325,7 +4249,7 @@ $("#pomiary-usun").addEventListener("click", (e) => {
 function zacznijOdRazu() {
   const cel = widok.zakonczony ? null : pierwszyNiezrobiony();
   if (!cel) return;
-  biezacy = cel;
+  ustawBiezacy(cel);
   otworz("#ekran-seria");
 }
 $("#od-razu").onclick = zacznijOdRazu;
@@ -4391,7 +4315,7 @@ function komunikat(tytul, tresc) {
   try { zapamietany = JSON.parse(czytaj(KLUCZ_WIDOKU) || "null"); } catch { /* pobierzemy */ }
   if (zapamietany) {
     // Z tym, co jeszcze czeka w kolejce — pamięć widoku mogła się nie zapisać.
-    widok = nalozCzekajace(zapamietany, zapis.zadania());
+    ustawWidok(nalozCzekajace(zapamietany, zapis.zadania()));
     await ustawJezyk(widok.jezyk);
     rysuj();
   }

@@ -59,14 +59,24 @@ describe("offline klienta — zakres service workera", () => {
     }
   });
 
-  test("każdy moduł importowany przez app.js jest w szkielecie (inaczej offline nie wstanie nic)", () => {
+  test("każdy moduł aplikacji jest w szkielecie (inaczej offline nie wstanie nic)", () => {
     // Karta ćwiczenia z filmem (09.10.2026) to pierwszy osobny moduł klienta.
     // Bez niego w cache przeglądarka bez zasięgu nie wykona nawet app.js.
+    // Od podziału app.js (25.12.2026) moduły importują też siebie nawzajem —
+    // idziemy po wszystkich importach, także zapisanych w kilku linijkach.
     const sw = zrodlo("public/klient/sw.js");
     const szkielet = sw.match(/const SZKIELET = \[[^\]]*\]/s)?.[0] ?? "";
-    const importy = [...zrodlo("public/klient/app.js").matchAll(/^import .* from "\.\/([^"]+)";/gm)].map((m) => m[1]);
-    assert.ok(importy.includes("karta-cwiczenia.js"), "app.js importuje kartę ćwiczenia");
-    for (const plik of importy) assert.ok(szkielet.includes(`/klient/${plik}`), `/klient/${plik} musi być w szkielecie`);
+    const importy = new Set(["app.js"]);
+    for (const plik of importy) {
+      const kod = zrodlo(`public/klient/${plik}`);
+      for (const m of kod.matchAll(/^import [^"]*from "([^"]+)";/gm)) {
+        assert.match(m[1]!, /^\.\/[a-z-]+\.js$/, `${plik}: import „${m[1]}” spoza katalogu klienta`);
+        importy.add(m[1]!.slice(2));
+      }
+    }
+    assert.ok(importy.has("karta-cwiczenia.js"), "app.js importuje kartę ćwiczenia");
+    assert.ok(importy.has("pomocnicze.js"), "importy w kilku linijkach też się liczą");
+    for (const plik of importy) assert.ok(szkielet.includes(`"/klient/${plik}"`), `/klient/${plik} musi być w szkielecie`);
   });
 
   test("wersja cache jest podbita przy zmianie szkieletu", () => {
