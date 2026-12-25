@@ -1479,7 +1479,12 @@ npm run kopia
 
 | Plik | Odpowiada za |
 |---|---|
-| `serwer.ts` | HTTP + API, bez frameworka |
+| `serwer.ts` | HTTP bez frameworka: wejście żądania, bramka logowania, kolejność tras, telefon klienta, start |
+| `serwer/zadanie.ts` | umowa między `serwer.ts` a trasami (`DALEJ` = to nie moja trasa) |
+| `serwer/trasy-*.ts` | trasy trenera i strony publiczne: ćwiczenia, klienci, plan, nagrania, bieg, kopia |
+| `serwer/realizacja.ts`, `propozycje-1rm.ts`, `obraz-planu.ts`, `kartoteka.ts`, `uwaga.ts` | co konsola pokazuje trenerowi — bez żądań i odpowiedzi |
+| `serwer/widok-klienta.ts` | plan widziany w telefonie klienta |
+| `serwer/pliki.ts`, `serwer/wartosci.ts` | pliki z `public/`; sprawdzanie wartości z żądań |
 | `baza/schemat.sql` | tabele; każda z `trener_id` |
 | `baza/polaczenie.ts` | otwarcie bazy, wersja schematu |
 | `baza/kopie.ts` | kopie zapasowe: dobowa, przed migracją, na żądanie |

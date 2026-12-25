@@ -11,7 +11,7 @@
  * więc skrzynka grupuje wpisy po kliencie. Nagranie znika dopiero, gdy na nie
  * odpowiesz — przejrzenie go nie zdejmuje, jak w „Wymaga uwagi”.
  *
- * Czysta funkcja — dane podaje serwer (`serwer.ts`, `GET /api/od-klientow`).
+ * Czysta funkcja — dane podaje serwer (`serwer/uwaga.ts`, `GET /api/od-klientow`).
  */
 
 export type WpisSkrzynki = {
