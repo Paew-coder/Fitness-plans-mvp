@@ -10,8 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
 import { readFileSync, existsSync, statSync, createReadStream } from "node:fs";
-import { gzipSync } from "node:zlib";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 
 // Ta sama reguła na serwerze i w telefonie — jeden plik.
 // @ts-ignore — moduł przeglądarki, zwykły JavaScript
@@ -39,19 +38,17 @@ import { adresyLokalnejSieci } from "./adresy.ts";
 import { wersjaNarzedzia } from "./wersja-narzedzia.ts";
 import { katalog } from "../silnik/src/katalog.ts";
 import { PROGRESJE_BEZ_CIEZARU } from "../silnik/src/typy.ts";
-import { zwyczajowyTopSet } from "../silnik/src/top-set.ts";
 import { dlaczegoBezSeriiMaksymalnej, POWOD_GUMY } from "../silnik/src/seria-maksymalna.ts";
-import { zGuma, type Cwiczenie } from "../silnik/src/typy.ts";
+import { zGuma } from "../silnik/src/typy.ts";
 import { przerwaSekund } from "../silnik/src/przerwa.ts";
 import { krokiRampy, potrzebaRampy, SCHEMAT_RAMPY } from "../silnik/src/rampa.ts";
 import { TABELA_RPE } from "../silnik/src/dane/tabele.ts";
-import { filmyCwiczenia, idZLinkuYoutube, kartaDlaKlienta, kartaPodgladu, kartaRozgrzewki } from "../silnik/src/wideo.ts";
-import { BOJE, bojGlownySlotu, DWUBOJ, PAUZOWANE } from "../silnik/src/szablon-boju.ts";
+import { kartaDlaKlienta, kartaRozgrzewki } from "../silnik/src/wideo.ts";
+import { bojGlownySlotu, DWUBOJ } from "../silnik/src/szablon-boju.ts";
 import { ciezarPlanuTreningu, kierunekZmiany1RM, skalibruj, sygnalZSerii } from "./kalibracja.ts";
 import { noweSerieMaksymalne, oneRMNaZmiane, podglad1RM } from "./zmiana-1rm.ts";
-import { stanKopii, wyslijBaze, wyslijNagraniaTar } from "./kopia-pobrana.ts";
-import { dodajWlasne, wczytajWlasne, zarejestrujWlasne, zmienWlasne } from "./cwiczenia-wlasne.ts";
-import { poprawCwiczenie, przywrocCwiczenie, uzycieCwiczenia, zarejestrujPoprawki } from "./poprawki-cwiczen.ts";
+import { zarejestrujWlasne } from "./cwiczenia-wlasne.ts";
+import { zarejestrujPoprawki } from "./poprawki-cwiczen.ts";
 import { zastosujSzablon } from "../silnik/src/szablony-planow.ts";
 import { dobierzCwiczenia } from "../silnik/src/dobor-cwiczen.ts";
 import { SZABLONY_BASE44 } from "../silnik/src/dane/szablony.ts";
@@ -72,7 +69,7 @@ import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykl
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
 import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../silnik/src/progresja.ts";
 import * as magazyn from "./magazyn.ts";
-import { baza, trenerDomyslny } from "./baza/polaczenie.ts";
+import { trenerDomyslny } from "./baza/polaczenie.ts";
 import * as auth from "./uwierzytelnianie.ts";
 import { BladEksportu, eksportujDoArkusza, naglowekZalacznika } from "./eksport-xlsx.ts";
 import { BladAI, stan as stanAI } from "./ai/klient.ts";
@@ -84,7 +81,11 @@ import { odczytajAnalize } from "./ai/analiza.ts";
 import { KOMUNIKAT_ZDROWOTNY } from "./ai/sygnaly.ts";
 import { podmienTeksty, sprawdzTlumaczenia, tekstyTrenera, zaproponujTlumaczenia } from "./plan-po-angielsku.ts";
 import { tekst, nazwaKlienta, GRANICE, ODCZUCIA, wZakresie, liczbaZadania } from "./serwer/wartosci.ts";
-import { PUBLIC, plikStatyczny } from "./serwer/pliki.ts";
+import { plikStatyczny } from "./serwer/pliki.ts";
+import { DALEJ, type Zadanie } from "./serwer/zadanie.ts";
+import { trasyStron } from "./serwer/trasy-stron.ts";
+import { trasyKopii } from "./serwer/trasy-kopii.ts";
+import { trasyCwiczen } from "./serwer/trasy-cwiczen.ts";
 
 const PORT = Number(process.env.PORT ?? 4173);
 /** Wersja do zapisu w analizie ruchu — ustalana raz, przy starcie (commit się w trakcie nie zmienia). */
@@ -162,70 +163,6 @@ function json(res: ServerResponse, dane: unknown, kod = 200): void {
   const tresc = JSON.stringify(dane);
   res.writeHead(kod, { "content-type": "application/json; charset=utf-8" });
   res.end(tresc);
-}
-
-/**
- * Lista ćwiczeń dla konsoli — liczona raz, wysyłana spakowana.
- *
- * Po imporcie bibliotek filmów (09.10.2026) to kilka tysięcy pozycji, ok.
- * 1 MB JSON-a; gzip schodzi do ok. 1/8 — ma znaczenie na iPadzie przez sieć
- * komórkową. BAZA i biblioteki nie zmieniają się w trakcie pracy serwera,
- * więc wynik trzymamy w pamięci (własne ćwiczenia trenera idą osobno).
- */
-let listaCwiczen: { tresc: Buffer; gzip: Buffer } | null = null;
-/*
- * Do każdego ćwiczenia dokładamy jedną informację, której nie ma w BAZIE:
- * czy TOP SET jest przy nim zwyczajowy. Reguła jest wiedzą trenera
- * i siedzi w silniku (`top-set.ts`) — przeglądarka nie ma jej powtarzać
- * u siebie, bo wtedy byłyby dwie listy i jedna z nich by się rozjechała.
- */
-function cwiczenieDoListy(c: Cwiczenie) {
-  const filmow = filmyCwiczenia(c.id).length;
-  return {
-    ...c,
-    zwyczajowyTopSet: zwyczajowyTopSet(c.nazwa),
-    // Pauzowane z własną progresją (02.10.2026) — konsola pokazuje „P”
-    // i przestawia przy nich „G” między progresją pauzowaną a bojem.
-    pauza: PAUZOWANE[c.id] ?? null,
-    // Dwubój (16.10.2026) — konsola pokazuje „D” i procent zamiast RPE.
-    dwuboj: DWUBOJ.has(c.id),
-    // Bój główny z reguły (przysiady, martwe ciągi, bench) — „G” podświetlone.
-    boj: BOJE.has(c.id),
-    // Guma bez kilogramów (17.10.2026) — w kolumnie ciężaru „guma”.
-    guma: zGuma(c),
-    // Ile filmów do odtworzenia w aplikacji (osobno od BAZY). Same filmy
-    // konsola bierze z `/api/karta-cwiczenia` dopiero przy podglądzie.
-    filmow,
-    // Ćwiczenie BAZY bez wpisu w filmach, ale z linkiem YouTube w arkuszu —
-    // konsola i tak pokaże go w podglądzie (`kartaPodgladu`).
-    ...(filmow === 0 && idZLinkuYoutube(c.film) ? { filmZArkusza: true } : {}),
-    // Poprawione przez trenera (27.10.2026) — okienko pokazuje, co było w BAZIE.
-    ...(c.poprawione ? { oryginal: oryginalDoListy(c.id) } : {}),
-  };
-}
-
-function oryginalDoListy(id: string) {
-  const o = katalog.oryginal(id);
-  return o ? {
-    nazwa: o.nazwa, kategoria: o.kategoria, kategorieDodatkowe: o.kategorieDodatkowe ?? [], part: o.part, coeff: o.coeff, progresja: o.progresja,
-    skokKg: o.skokKg, jednostronne: o.jednostronne === true, naprzemienne: o.naprzemienne === true, film: o.film ?? "", uwagi: o.uwagi ?? null,
-    guma: zGuma(o),
-  } : null;
-}
-function wyslijListeCwiczen(req: IncomingMessage, res: ServerResponse): void {
-  if (!listaCwiczen) {
-    // Bez własnych ćwiczeń trenera — te idą osobno (`/api/cwiczenia-wlasne`),
-    // bo zmieniają się w trakcie pracy, a ta lista jest liczona raz.
-    const tresc = Buffer.from(JSON.stringify(katalog.wszystkie.filter((c) => !c.wlasne).map(cwiczenieDoListy)));
-    listaCwiczen = { tresc, gzip: gzipSync(tresc) };
-  }
-  const gzip = /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
-  res.writeHead(200, {
-    "content-type": "application/json; charset=utf-8",
-    vary: "accept-encoding",
-    ...(gzip ? { "content-encoding": "gzip" } : {}),
-  });
-  res.end(gzip ? listaCwiczen.gzip : listaCwiczen.tresc);
 }
 
 function blad(res: ServerResponse, wiadomosc: string, kod = 400): void {
@@ -1577,93 +1514,10 @@ const serwer = createServer(async (req, res) => {
       }
       trenerId = kto.trenerId;
     }
+    const z: Zadanie = { req, res, url, sciezka, trenerId, json, blad, cialo, wyslijNagranie };
 
-    /*
-     * Kopia poza serwerem (24.12.2026) — „Pobierz kopię” w konsoli. Baza
-     * obejmuje wszystkich trenerów instalacji, więc tylko tam, gdzie trener
-     * jest jeden (tak jest u nas); przy kilku — odmowa zamiast cudzych danych.
-     */
-    if (sciezka.startsWith("/api/kopia/") && req.method === "GET") {
-      const trenerow = (baza().prepare("SELECT COUNT(*) AS ile FROM trener").get() as { ile: number }).ile;
-      if (trenerow > 1) return blad(res, "Kopia całej bazy działa tylko w instalacji z jednym trenerem.", 403);
-      const dzis = dzisiaj();
-      if (sciezka === "/api/kopia/stan") return json(res, stanKopii());
-      if (sciezka === "/api/kopia/baza") return void await wyslijBaze(res, `craftmyplan-baza-${dzis}.db`);
-      if (sciezka === "/api/kopia/nagrania") return void await wyslijNagraniaTar(res, `craftmyplan-nagrania-${dzis}.tar`);
-      return blad(res, "Nie ma takiej kopii", 404);
-    }
-
-    // ── katalog ćwiczeń ──────────────────────────────────────────────
-    if (sciezka === "/api/cwiczenia") return wyslijListeCwiczen(req, res);
-
-    // Własne ćwiczenia trenera (17.10.2026): lista, dodanie, poprawka.
-    if (sciezka === "/api/cwiczenia-wlasne" && req.method === "GET") {
-      return json(res, wczytajWlasne(trenerId).map(cwiczenieDoListy));
-    }
-    // Ćwiczenie tylko do planu (27.10.2026) — plan musi być tego trenera.
-    const obcyPlan = (dane: unknown) => {
-      const d = dane as { jednorazowe?: unknown; planId?: unknown } | null;
-      return d?.jednorazowe === true && typeof d.planId === "string" && !magazyn.wczytaj(trenerId, d.planId);
-    };
-    if (sciezka === "/api/cwiczenia-wlasne" && req.method === "POST") {
-      const dane = await cialo(req);
-      if (obcyPlan(dane)) return blad(res, "Nie ma takiego planu.", 404);
-      const wynik = dodajWlasne(trenerId, dane);
-      if ("blad" in wynik) return blad(res, wynik.blad);
-      return json(res, cwiczenieDoListy(wynik), 201);
-    }
-    const wlasneId = sciezka.match(/^\/api\/cwiczenia-wlasne\/(WL-\d+)$/)?.[1];
-    if (wlasneId && req.method === "PUT") {
-      const dane = await cialo(req);
-      if (obcyPlan(dane)) return blad(res, "Nie ma takiego planu.", 404);
-      const wynik = zmienWlasne(trenerId, wlasneId, dane);
-      if (wynik === null) return blad(res, "Nie ma takiego własnego ćwiczenia.", 404);
-      if ("blad" in wynik) return blad(res, wynik.blad);
-      return json(res, cwiczenieDoListy(wynik));
-    }
-
-    // Baza ćwiczeń (27.10.2026): poprawka ćwiczenia z BAZY albo biblioteki,
-    // przywrócenie oryginału i to, w ilu planach ćwiczenie stoi.
-    const bazaId = sciezka.match(/^\/api\/cwiczenia\/((?:EX|WL)-\d+)(\/poprawka|\/uzycie)?$/);
-    if (bazaId?.[2] === "/uzycie" && req.method === "GET") {
-      if (!katalog.poId(bazaId[1]!)) return blad(res, "Nie ma takiego ćwiczenia.", 404);
-      return json(res, uzycieCwiczenia(magazyn.lista(trenerId), bazaId[1]!));
-    }
-    if (bazaId && !bazaId[2] && req.method === "PUT") {
-      const wynik = poprawCwiczenie(trenerId, bazaId[1]!, await cialo(req));
-      if (wynik === null) return blad(res, "To ćwiczenie poprawia się jak własne.", 404);
-      if ("blad" in wynik) return blad(res, wynik.blad);
-      listaCwiczen = null;
-      return json(res, cwiczenieDoListy(wynik));
-    }
-    if (bazaId?.[2] === "/poprawka" && req.method === "DELETE") {
-      const wynik = przywrocCwiczenie(bazaId[1]!);
-      if (wynik === null) return blad(res, "Nie ma takiego ćwiczenia w bazie.", 404);
-      listaCwiczen = null;
-      return json(res, cwiczenieDoListy(wynik));
-    }
-
-    // Karta ćwiczenia (opis i filmy) — podgląd w konsoli przy wyborze
-    // ćwiczenia z biblioteki: ta sama karta, którą widzi klient.
-    if (sciezka === "/api/karta-cwiczenia" && req.method === "GET") {
-      const c = katalog.poId(url.searchParams.get("id") ?? "");
-      if (!c) return blad(res, "Nie ma takiego ćwiczenia", 404);
-      return json(res, kartaPodgladu(c));
-    }
-
-    // ── szablony planów z Base44 ─────────────────────────────────────
-    // Lista do wyboru w konsoli: nazwa z ekranu Base44, rodzina (grupa na
-    // liście), liczba dni i część planu na starcie.
-    if (sciezka === "/api/szablony" && req.method === "GET") {
-      return json(res, SZABLONY_BASE44.map((s) => ({
-        id: s.id,
-        nazwa: s.nazwa,
-        rodzina: s.rodzina,
-        opis: s.opis,
-        czesc: s.czesc,
-        dni: s.dni.length,
-      })));
-    }
+    if (await trasyKopii(z) !== DALEJ) return;
+    if (await trasyCwiczen(z) !== DALEJ) return;
 
     // Wersja narzędzia do zapisu w analizie ruchu (24.10.2026) — trener cytuje ją w artykule.
     if (sciezka === "/api/wersja" && req.method === "GET") return json(res, { wersja: WERSJA_NARZEDZIA });
@@ -3008,34 +2862,7 @@ const serwer = createServer(async (req, res) => {
       }
     }
 
-    if (sciezka.startsWith("/k/")) {
-      if (plikStatyczny("/klient/index.html", res, req)) return;
-    }
-
-    // Instrukcja dla klienta (18.10.2026) — link do wysłania przed pierwszym
-    // planem. Poza `/klient/`, żeby nie łapał jej service worker aplikacji:
-    // film szedłby wtedy przez jego pamięć, która zakresów bajtów nie zna.
-    // Polityka prywatności dla klienta (29.11.2026). Dane administratora
-    // z .env na serwerze — w repozytorium (publicznym) ich nie ma.
-    if (sciezka === "/prywatnosc" || sciezka === "/prywatnosc/") {
-      const szablon = readFileSync(join(PUBLIC, "prywatnosc", "index.html"), "utf-8");
-      const ucieczka = (t: string) => t.replace(/[&<>"]/g, (z) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[z]!));
-      const administrator = process.env.DANE_ADMINISTRATORA?.trim();
-      const kontakt = process.env.KONTAKT_ADMINISTRATORA?.trim();
-      const html = szablon
-        .replace("{{ADMINISTRATOR}}", administrator ? ucieczka(administrator) : "Twój trener — osoba, od której masz link do planu")
-        .replace("{{KONTAKT}}", kontakt ? ucieczka(kontakt) : "napisz do trenera tak, jak kontaktujesz się z nim na co dzień");
-      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
-      return void res.end(html);
-    }
-
-    if (sciezka === "/instrukcja" || sciezka === "/instrukcja/") {
-      if (plikStatyczny("/instrukcja/index.html", res, req)) return;
-    }
-    // Po angielsku (27.10.2026) — dla klientów z planem po angielsku.
-    if (sciezka === "/instrukcja/en" || sciezka === "/instrukcja/en/") {
-      if (plikStatyczny("/instrukcja/en/index.html", res, req)) return;
-    }
+    if (await trasyStron(z) !== DALEJ) return;
 
     // ── 1RM z serii maksymalnej (podgląd na żywo) ────────────────────
     if (sciezka === "/api/1rm") {
