@@ -9,7 +9,7 @@ Migawka z 15.08.2026. Przeanalizowane źródła:
 | `MasterTemplate 5.17.xlsx` | Właściwy silnik — 14 zakładek, ~200 wierszy BAZY, 6 tygodni | **Referencja. To jest produkt.** |
 | `CLAUDE.md` (PDF) | Instrukcja pracy z szablonem | Opisuje 3 dni i zakładkę PANEL — plik ma 5 dni i zakładkę Analiza |
 | `STAN-PROJEKTU.md` (PDF) | Migawka stanu, klienci, znane błędy | 1 z 3 znanych błędów jest już naprawiony w 5.17 |
-| Dysk Google | ~30 planów klientów (Zofia 1.0→3.0, Marek 1.0→3.0, Igor, Tomek, Ewa…) | Wersjonowanie iteracyjne per klient, wszystkie oparte na tym samym szkielecie |
+| Dysk Google | ~30 planów klientów (np. Klient A 1.0→3.0, Klient B 1.0→3.0…) | Wersjonowanie iteracyjne per klient, wszystkie oparte na tym samym szkielecie |
 | Base44 „CraftMyPlan" (`6a005660818ba6a6c28f8b7d`) | 6 encji, 1 ćwiczenie, 1 plan testowy | Prototyp UI. **Nie ma silnika z arkusza.** |
 | Base44 „Główna wersja 10.05.26r." (`69ff4766434f5b4424fe682a`) | Starsza kopia tych samych encji | Poprzednia iteracja, bez Stripe/lokalizacji |
 

@@ -315,22 +315,6 @@ export function rysujHistorieFrekwencji(cykle) {
   }
 }
 
-export function rysujHistorieWagi(waga) {
-  const kontener = $("#historia-wagi");
-  kontener.replaceChildren();
-  if (waga.length === 0) {
-    kontener.append(el("p", "wskazowka", "Klient nie wpisał jeszcze żadnego pomiaru."));
-    return;
-  }
-
-  const zmiana = liczba(waga.at(-1).kg - waga[0].kg, 1);
-  kontener.append(el("p", "poziom-modulu",
-    `${liczba(waga.at(-1).kg)} kg${waga.length > 1 ? ` (${zmiana > 0 ? "+" : ""}${zmiana} kg)` : ""}`));
-  kontener.append(el("p", "wskazowka",
-    `${waga.length} ${odmiana(waga.length, ["pomiar", "pomiary", "pomiarów"])} od ${waga[0].data}. `
-    + "Historia jest ciągła — nie zeruje się przy nowym cyklu."));
-}
-
 /** Profil klienta → Analiza: „Ćwiczenia, które robił” (24.11.2026). */
 export function rysujCwiczeniaKlienta(lista) {
   const kontener = $("#cwiczenia-klienta");

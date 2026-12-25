@@ -8,7 +8,7 @@ import {
 } from "./stan.js";
 import { otworzPlan, pokazListe, rysujPlan } from "./nawigacja.js";
 import {
-  rysujCwiczeniaKlienta, rysujDziennik, rysujHistorieFrekwencji, rysujHistorieObciazenia, rysujHistorieWagi,
+  rysujCwiczeniaKlienta, rysujDziennik, rysujHistorieFrekwencji, rysujHistorieObciazenia,
   rysujHistorieWzorcow, rysujSciezki1RM, rysujTeraz,
 } from "./analiza-klienta.js";
 import { rysujAnalizyBiegu } from "./analizy-biegu.js";
@@ -97,7 +97,7 @@ function rysujKartoteke() {
     "progres 1RM, stres, skoki obciążenia",
     ileTreningow ? `dziennik (${ileTreningow} ${odmiana(ileTreningow, ["trening", "treningi", "treningów"])})` : "dziennik treningów",
     ileBiegu ? `analizy biegu (${ileBiegu})` : "analizy biegu",
-    "ćwiczenia, frekwencja, waga",
+    "ćwiczenia, frekwencja",
   ].join(", ");
   // Włącznik nagrań od klienta (29.11.2026).
   const nagraniaWl = !!kartoteka.klient.nagrania;
@@ -107,7 +107,6 @@ function rysujKartoteke() {
   rysujHistorieObciazenia(historia.cykle);
   rysujHistorieWzorcow(historia.wzorce);
   rysujHistorieFrekwencji(historia.cykle);
-  rysujHistorieWagi(kartoteka.waga);
   pokazZakladke(zakladkaProfilu);
 }
 

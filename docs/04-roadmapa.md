@@ -204,8 +204,8 @@ Przed wgraniem, jedna decyzja: **16 pozycji czekających na decyzję** (14 `DO W
 Dodatkowo **26 ćwiczeń bez filmu** — nie blokuje migracji, ale walidator `BEZ_FILMU` będzie o nich przypominał przy każdym planie, w którym się pojawią.
 
 **Dwa otwarte tematy klientów z `STAN-PROJEKTU.md` są nieaktualne — 5.17 je zamyka:**
-- *Kamil Lis, brakuje „Tricep pushdown" w BAZIE.* Jest: **`EX-0194 Tricep cable pushdown`** (Tricep, part `b`, coeff 0,25, progresja kg). Wskazany tam zamiennik `EX-0170` to `Rope pushdown` — też Tricep/`b`/0,25. Kategoria Tricep ma w 5.17 dziewięć pozycji.
-- *Marek Nowak, propozycje zamienników.* Wszystkie trzy są w bazie: `EX-0004 Arnold press`, `EX-0019 Bayesian curl`, `EX-0195 Tricep JM press`.
+- *Klient C, brakuje „Tricep pushdown" w BAZIE.* Jest: **`EX-0194 Tricep cable pushdown`** (Tricep, part `b`, coeff 0,25, progresja kg). Wskazany tam zamiennik `EX-0170` to `Rope pushdown` — też Tricep/`b`/0,25. Kategoria Tricep ma w 5.17 dziewięć pozycji.
+- *Klient B, propozycje zamienników.* Wszystkie trzy są w bazie: `EX-0004 Arnold press`, `EX-0019 Bayesian curl`, `EX-0195 Tricep JM press`.
 
 Numeracja `EX-` sięga `EX-0203` przy 164 wypełnionych wierszach — ID nie są ciągłe, bo część pozycji została zwinięta przez `scalone_id`. Import musi iść po ID, nie po pozycji w zakresie.
 
@@ -215,8 +215,8 @@ Numeracja `EX-` sięga `EX-0203` przy 164 wypełnionych wierszach — ID nie są
 
 Rekomendacja: przenieść **najnowszą wersję każdego aktywnego klienta** plus jedną wstecz (żeby walidator powtórek miał na czym pracować). Reszta zostaje na Dysku jako archiwum.
 
-Aktywni wg `STAN-PROJEKTU.md`: Marek Nowak (3.0), Kamil Lis, Ewa Mazur (1.0), Plan-trenera-3tyg.
-Widoczne na Dysku i warte sprawdzenia, czy nadal aktywne: Zofia K (3.0), Jan Wrona (1.0), Tomek (3.0), Igor (2.0), Ola Zielińska (2.0), Piotr Sowa, Adam, Michał T.
+Aktywni wg `STAN-PROJEKTU.md`: Klient B (3.0), Klient C, Klient D (1.0), Plan-trenera-3tyg.
+Widoczne na Dysku i warte sprawdzenia, czy nadal aktywne: jeszcze ośmiu klientów.
 
 Mapowanie: sloty po `position_id`, ćwiczenia po nazwie z ręcznym rozstrzyganiem. Plany 4.0, warianty 3-dniowe i Rehab mają inny układ kolumn — **importer ich nie obsługuje i nie powinien próbować**. Osobna ścieżka albo świadome pominięcie.
 
@@ -1942,6 +1942,11 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Każdy nowy scenariusz ma test, który bez poprawki nie przechodzi (`npm run przeglad-zapisu`).
 
 207. **Raport testów z Windowsa od drugiego asystenta** (25.12.2026, stabilizacja). 25 nieudanych i 7 anulowanych testów na wersji z rana 25.12: wszystkie z przyczyn środowiska albo samych testów, w obecnej wersji przechodzą. Do poprawy w aplikacji było jedno: na Windowsie bez Pythona eksport pisał o „braku uprawnień do zapisu” — teraz mówi, że nie znalazł Pythona. Dwa testy kopii padały czasem bez powodu (ułamki milisekund, wygasające połączenie).
+
+208. **Decyzje trenera po stabilizacji** (25.12.2026).
+    - Panel „Waga ciała” zniknął z profilu klienta („na razie usuń”): klienci nie mają gdzie wpisać wagi, odkąd ekran „Twój postęp” jest schowany (73). Zapisane pomiary zostają w bazie, trasa zapisu też — panel da się przywrócić.
+    - Gdy GitHub przez godzinę nie poda wyniku testów, nowa wersja wchodzi bez niego (202) — zostaje.
+    - W dokumentach zamiast listy klientów z początku projektu są oznaczenia „Klient B, C…”.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 

@@ -13,7 +13,6 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 | Co | Stan | Dlaczego |
 |---|---|---|
-| **Wpisywanie wagi przez klienta** | otwarte, **do decyzji trenera** | Pole wagi stoi na ekranie „Twój postęp”, schowanym 17.10.2026 (73). Klienci nie mają więc gdzie jej wpisać, a wykres wagi w profilu nie dostaje nowych danych. |
 | **Nagrania w kopii zapasowej** | otwarte | Kopie automatyczne obejmują samą bazę. Nagrania są w kopii tylko wtedy, gdy trener kliknie „Pobierz nagrania”. |
 | **Dostęp klienta przez sam link** | otwarte, **do decyzji trenera** | Link bez hasła przyjęto, gdy otwierał tylko plan. Teraz otwiera też notatki i nagrania klienta (157–160). |
 | **Wersja testowa przed klientami** | otwarte, **do decyzji trenera** | Osobne miejsce do sprawdzenia zmiany, zanim zobaczą ją klienci (13, „Cztery rzeczy do przypomnienia”). 25.09.2026 trener zostawił obecny sposób. |
@@ -30,6 +29,7 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 - Kalendarz treningów z przesuwaniem dat i przypomnieniami. Odłożony przez trenera (15).
 - Dopracowany ekran „Twój postęp” (73).
+- Waga klienta: pole w telefonie i wykres w konsoli. Panel usunięty 25.12.2026 na życzenie trenera, dane zostały (208).
 - Dźwięk na koniec przerwy. Dziś jest tylko wibracja, której iPhone nie obsługuje.
 
 **Analiza ruchu** ([opis](06-analiza-ruchu.md#9-co-dalej))

@@ -436,7 +436,7 @@ dystans ≈ MROUND(czasPracy / tempoStrefy + czasDodatkowy / tempoZ2; 0,5)
 
 Jądro jest przenoszalne dokładnie dlatego, że da się je zweryfikować co do liczby. Proponowana procedura:
 
-1. Wziąć 3–4 realne plany z Dysku (Zofia 3.0, Marek 2.0, Tomek 3.0, Ewa 1.0).
+1. Wziąć 3–4 realne plany z Dysku (różnych klientów i wersji).
 2. Wyeksportować `.xlsx`, przeliczyć (LibreOffice headless), odczytać `data_only=True`.
 3. Zrzucić do JSON: dla każdego slotu × tygodnia → `{ciężar, powtórzenia, stres_t, stres_c, stres_p}`.
 4. Puścić te same wejścia przez jądro i porównać.
