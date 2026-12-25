@@ -39,12 +39,13 @@ let wysylka: Promise<boolean>;
 before(async () => {
   baza();
   serwer = createServer((req, res: ServerResponse) => {
-    // Każde pobranie na nowym połączeniu: zapisy do bazy zatrzymują ten proces na
-    // kilka sekund (Windows), a stare połączenie serwer zdążyłby już zamknąć.
-    res.setHeader("connection", "close");
     wysylka = req.url === "/baza" ? k.wyslijBaze(res, "b.db") : k.wyslijNagraniaTar(res, "n.tar");
     wysylka.catch(() => res.destroy());
   });
+  // Zapisy do bazy zatrzymują ten proces na kilka sekund (wolny dysk na
+  // Windowsie). Przy domyślnych 5 s serwer zdążyłby zamknąć połączenie, którego
+  // `fetch` właśnie chce użyć drugi raz.
+  serwer.keepAliveTimeout = 120_000;
   await new Promise<void>((g) => serwer.listen(0, "127.0.0.1", g));
   adres = `http://127.0.0.1:${(serwer.address() as AddressInfo).port}`;
 });
