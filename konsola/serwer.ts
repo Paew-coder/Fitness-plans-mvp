@@ -70,11 +70,10 @@ import { trasyKopii } from "./serwer/trasy-kopii.ts";
 import { trasyCwiczen } from "./serwer/trasy-cwiczen.ts";
 import { trasyNagran } from "./serwer/trasy-nagran.ts";
 import { trasyBiegu } from "./serwer/trasy-biegu.ts";
-import { realizacja, cyklWCzasie, nazwaPlanu } from "./serwer/realizacja.ts";
+import { realizacja } from "./serwer/realizacja.ts";
 import { bezArkuszaPowod, porownanieZPoprzednim, obrazPlanu, jezykPlanu } from "./serwer/obraz-planu.ts";
 import { widokKlienta, jezykKlienta } from "./serwer/widok-klienta.ts";
-import { kartotekaKlienta, pozycjaListyKlientow } from "./serwer/kartoteka.ts";
-import { skrzynka, wymagajaUwagi } from "./serwer/uwaga.ts";
+import { trasyList, trasyKlienta, trasyUwagi } from "./serwer/trasy-klientow.ts";
 
 const PORT = Number(process.env.PORT ?? 4173);
 /** Wersja do zapisu w analizie ruchu — ustalana raz, przy starcie (commit się w trakcie nie zmienia). */
@@ -394,28 +393,7 @@ const serwer = createServer(async (req, res) => {
       });
     }
 
-    // ── lista planów ─────────────────────────────────────────────────
-    if (sciezka === "/api/plany" && req.method === "GET") {
-      const plany = magazyn.lista(trenerId).map((zapisany) => {
-        const { plan, wykonania, ukonczoneDni, waga, wersjaKlienta, ...reszta } = zapisany;
-        return {
-          ...reszta,
-          zmianyCzekaja: Boolean(wersjaKlienta),
-          nazwaPlanu: nazwaPlanu(zapisany),
-          cwiczen: plan.sloty.filter((s) => s.cwiczenieId).length,
-          realizacja: realizacja(zapisany),
-          cykl: cyklWCzasie(zapisany),
-        };
-      });
-      return json(res, plany);
-    }
-
-    // ── klienci ──────────────────────────────────────────────────────
-    if (sciezka === "/api/klienci" && req.method === "GET") {
-      return json(res, magazyn.listaKlientow(trenerId)
-        .map((k) => pozycjaListyKlientow(trenerId, k)));
-    }
-
+    if (await trasyList(z) !== DALEJ) return;
     if (await trasyBiegu(z) !== DALEJ) return;
     if (await trasyNagran(z) !== DALEJ) return;
 
@@ -433,58 +411,6 @@ const serwer = createServer(async (req, res) => {
       const klient = magazyn.wczytajKlienta(trenerId, klientId!);
       if (!klient) return blad(res, "Nie ma takiego klienta", 404);
 
-      if (!akcja && req.method === "GET") {
-        return json(res, kartotekaKlienta(trenerId, klientId!));
-      }
-
-      // Włącznik nagrań od klienta (29.11.2026). Wyłączenie chowa przycisk
-      // w telefonie; nagrania, które już są, zostają w konsoli.
-      // Trener przejrzał notatki i nagrania klienta (08.12.2026) — znika z „Wymaga uwagi”.
-      if (akcja === "/przejrzane" && req.method === "POST") {
-        if (!magazyn.wczytajKlienta(trenerId, klientId!)) return blad(res, "Nie ma takiego klienta", 404);
-        odKlienta.oznaczPrzejrzane(trenerId, klientId!);
-        return json(res, { przejrzane: true });
-      }
-      if (akcja === "/nagrania" && req.method === "PUT") {
-        const { wlaczone } = await cialo(req);
-        if (typeof wlaczone !== "boolean") return blad(res, "Podaj „wlaczone”: prawda albo fałsz.");
-        magazyn.ustawNagrania(trenerId, klientId!, wlaczone);
-        return json(res, kartotekaKlienta(trenerId, klientId!));
-      }
-
-      // Zmiana nazwy nie rusza identyfikatora — inaczej poprawienie literówki
-      // rozdzieliłoby historię klienta na dwie osoby.
-      if (!akcja && req.method === "PUT") {
-        const sprawdzona = nazwaKlienta((await cialo(req)).nazwa);
-        if ("blad" in sprawdzona) return blad(res, sprawdzona.blad);
-        const nazwa = sprawdzona.nazwa;
-
-        // Dwie kartoteki o tej samej nazwie to stan, w którym trener nie wie,
-        // którą otwiera. Od łączenia jest osobna operacja, która zachowuje
-        // historię — a nie zmiana nazwy, która by ją zdublowała.
-        const kolizja = magazyn.wczytajKlienta(trenerId, magazyn.idKlienta(nazwa));
-        if (kolizja && kolizja.id !== klient.id) {
-          return blad(res, `Klient „${kolizja.nazwa}" już istnieje. `
-            + "Jeśli to ta sama osoba, użyj „Połącz z innym klientem” — historia zostanie zachowana.");
-        }
-
-        magazyn.zapiszKlienta({ ...klient, nazwa });
-        return json(res, kartotekaKlienta(trenerId, klientId!));
-      }
-
-      // Scalenie dwóch kartotek tej samej osoby. Powstają z literówki
-      // w nazwisku, a zauważa się je zwykle po cyklu pracy — wtedy „usuń
-      // i wpisz od nowa" znaczyłoby stratę wykonań, wagi i historii.
-      if (akcja === "/polacz" && req.method === "POST") {
-        const { celId } = await cialo(req);
-        try {
-          const wynik = magazyn.scalKlientow(trenerId, klientId!, String(celId ?? ""));
-          return json(res, { ...wynik, celId, kartoteka: kartotekaKlienta(trenerId, String(celId)) });
-        } catch (e) {
-          return blad(res, e instanceof Error ? e.message : "Nie udało się scalić klientów");
-        }
-      }
-
       if (!akcja && req.method === "DELETE") {
         odKlienta.usunNagraniaKlienta(trenerId, klientId!);   // pliki od razu (29.11.2026)
         analizyBiegu.usunAnalizyKlienta(trenerId, klientId!);  // i analizy biegu (05.12.2026)
@@ -492,29 +418,10 @@ const serwer = createServer(async (req, res) => {
         return json(res, { usuniety: klientId });
       }
 
-      if (akcja === "/link" && req.method === "POST") {
-        const token = klient.token ?? magazyn.nowyToken();
-        magazyn.zapiszKlienta({ ...klient, token });
-        return json(res, {
-          token,
-          sciezka: `/k/${token}`,
-          widocznyPlan: magazyn.aktywnyPlan(trenerId, klientId!)?.id ?? null,
-        });
-      }
-
-      if (akcja === "/link" && req.method === "DELETE") {
-        magazyn.zapiszKlienta({ ...klient, token: undefined });
-        return json(res, { uniewazniony: true });
-      }
+      if (await trasyKlienta({ ...z, klientId, klient, akcja }) !== DALEJ) return;
     }
 
-    /** Krótka lista tego, na co trener powinien dziś spojrzeć. */
-    if (sciezka === "/api/uwaga" && req.method === "GET") {
-      return json(res, wymagajaUwagi(trenerId));
-    }
-    if (sciezka === "/api/od-klientow" && req.method === "GET") {
-      return json(res, skrzynka(trenerId));
-    }
+    if (await trasyUwagi(z) !== DALEJ) return;
 
     // ── nowy plan ────────────────────────────────────────────────────
     if (sciezka === "/api/plany" && req.method === "POST") {
