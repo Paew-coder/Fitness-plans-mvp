@@ -7,6 +7,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -42,6 +43,16 @@ describe("kopia poza serwerem — trasy serwera", () => {
     return r;
   };
 
+  /** Data zapisuje się tuż po ostatnim bajcie — przeglądarka bywa szybsza. */
+  const stanPo = async (rodzaj: "baza" | "nagrania") => {
+    for (let i = 0; i < 50; i++) {
+      const s = await (await zapytaj("/api/kopia/stan")).json() as any;
+      if (s[rodzaj]) return s;
+      await new Promise((g) => setTimeout(g, 50));
+    }
+    throw new Error(`Brak daty pobrania: ${rodzaj}`);
+  };
+
   before(async () => {
     const wolny = createServer();
     await new Promise<void>((g) => wolny.listen(0, "127.0.0.1", g));
@@ -66,20 +77,20 @@ describe("kopia poza serwerem — trasy serwera", () => {
     writeFileSync(join(NAGRANIA, "1", "pusty.webm"), Buffer.alloc(0));
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    if (konsola?.exitCode === null) { konsola.kill("SIGKILL"); await once(konsola, "exit"); }
+    rmSync(KATALOG, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
   test("stan: bez pobranej kopii — przypomnienie, rozmiary bazy i nagrań", async () => {
     const s = await (await zapytaj("/api/kopia/stan")).json() as any;
     assert.equal(s.baza, null);
-    assert.equal(s.przypomnij, true);
+    assert.deepEqual([s.przypomnijBaza, s.przypomnijNagrania, s.przypomnij], [true, true, true]);
     assert.ok(s.rozmiarBazy > 0);
     assert.deepEqual([s.plikowNagran, s.rozmiarNagran], [2, 1300]);
   });
 
-  test("baza: plik .db otwiera się i ma plan; po pobraniu przypomnienie znika", async () => {
+  test("baza: plik .db otwiera się i ma plan; po pobraniu znika przypomnienie o bazie, o nagraniach zostaje", async () => {
     const r = await zapytaj("/api/kopia/baza");
     assert.equal(r.status, 200);
     assert.match(r.headers.get("content-disposition") ?? "", /attachment; filename="craftmyplan-baza-\d{4}-\d{2}-\d{2}\.db"/);
@@ -93,11 +104,9 @@ describe("kopia poza serwerem — trasy serwera", () => {
     d.close();
     assert.equal(plany.ile, 1);
     assert.equal(klient.nazwa, "Jan Przykładowy");
-    await new Promise((g) => setTimeout(g, 100));
-    const s = await (await zapytaj("/api/kopia/stan")).json() as any;
-    assert.ok(s.baza);
+    const s = await stanPo("baza");
     assert.equal(s.dniOdBazy, 0);
-    assert.equal(s.przypomnij, false);
+    assert.deepEqual([s.przypomnijBaza, s.nagrania, s.przypomnijNagrania, s.przypomnij], [false, null, true, true]);
   });
 
   test("nagrania: paczka .tar rozpakowuje się do tych samych plików, rozmiar zgodny z nagłówkiem", async () => {
@@ -109,6 +118,8 @@ describe("kopia poza serwerem — trasy serwera", () => {
     assert.deepEqual(wpisy.map((w) => w.nazwa), ["nagrania/1/przysiad.mp4", "nagrania/1/pusty.webm"]);
     assert.ok(wpisy[0]!.tresc.equals(Buffer.alloc(1300, 7)));
     assert.equal(wpisy[1]!.tresc.length, 0);
+    const s = await stanPo("nagrania");
+    assert.deepEqual([s.dniOdNagran, s.przypomnijNagrania, s.przypomnij], [0, false, false]);
   });
 
   test("kilku trenerów w instalacji — odmowa zamiast cudzych danych", async () => {
