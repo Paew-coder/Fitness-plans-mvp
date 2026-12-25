@@ -8,17 +8,15 @@
  * serwer tylko podaje dane i zwraca wynik przeliczenia.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { execFileSync } from "node:child_process";
-// Ta sama reguła na serwerze i w telefonie — jeden plik.
-// @ts-ignore — moduł przeglądarki, zwykły JavaScript
-import { scalSerie } from "./public/klient/zapis.js";
 import { pipeline } from "node:stream";
-import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync, createReadStream } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, existsSync, statSync, createReadStream } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { basename, dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Ta sama reguła na serwerze i w telefonie — jeden plik.
+// @ts-ignore — moduł przeglądarki, zwykły JavaScript
+import { scalSerie } from "./public/klient/zapis.js";
 import {
   przeliczPlan, porownajLiczenieJednostronnych, tydzienWyliczony, tygodniePlanu,
   numerTygodniaNaEkranie, TYDZIEN_DELOADU, TYDZIEN_MAKSOW, type Plan, type SlotPlanu,
@@ -32,7 +30,6 @@ import { kopiaJesliTrzeba } from "./baza/kopie.ts";
 import { SCIEZKA_BAZY } from "./baza/sciezka.ts";
 import { powodNieuruchomienia, usunSlad, zapiszSlad } from "./baza/slad-pracy.ts";
 import { powodNieotwarciaBazy } from "./baza/blad-bazy.ts";
-import { bladSrodowiskaPythona } from "./blad-pythona.ts";
 import { BladArkusza, wczytajPlanZArkusza, type WynikWczytania } from "./wczytaj-arkusz.ts";
 import { bladKsztaltuPlanu, bladKsztaltuPropozycji, bladDatyStartu }
   from "./ksztalt-planu.ts";
@@ -72,7 +69,6 @@ import { skrzynkaOdKlientow, type DaneKlienta } from "./skrzynka-od-klientow.ts"
 import * as powiadomienia from "./powiadomienia.ts";
 import * as konwersja from "./konwersja-nagran.ts";
 import * as analizyBiegu from "./analizy-biegu.ts";
-import { planZArkusza, nierozpoznaneCwiczenia, type ZrzutArkusza } from "../silnik/src/import-arkusza.ts";
 import { porownajCykle, podsumujPorownanie } from "../silnik/src/porownanie-cykli.ts";
 import { historiaKlienta, podsumujHistorie } from "../silnik/src/historia-klienta.ts";
 import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../silnik/src/progresja.ts";
