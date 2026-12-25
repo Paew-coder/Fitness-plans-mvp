@@ -1954,6 +1954,7 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - „Otwórz w analizie ruchu” przywraca płeć, ciężar, stronę ciała i zaznaczony koniec gryfu; film liczy się od nowa. Ręczne poprawki toru sztangi zostają tylko w pliku .json.
     - Kod osoby z badania nie trafia do profilu — obok nazwiska przestałby być anonimowy.
     - Przy okazji poprawiony błąd zapisu biegu: po zapisaniu jednego filmu i wczytaniu następnego „Zapisz” podmieniało wyniki pierwszej osoby, a drugi film nie zapisywał się wcale. Teraz każde nagranie ma osobny wpis, a klient i notatka się czyszczą.
+    - Podgląd odtwarzania kopii (`npm run przywroc`) nie pisze już „nic nie powinno zniknąć”, gdy liczba planów się zgadza: treningi, notatki i analizy dodane po kopii znikną z bazy.
     - Baza w wersji 24: kolumna `cwiczenie` w `analiza_biegu` (dotychczasowe wpisy to bieg). Limity te same co przy biegu: 400 MB na film, usuwanie po roku bez aktywności.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**

@@ -132,7 +132,10 @@ if (stanObecnej && "blad" in stanObecnej) {
     ? `  ⚠ Po odtworzeniu zniknie: ${ubytek > 0 ? `${ubytek} planów` : ""}`
       + `${ubytek > 0 && ubytekKlientow > 0 ? " i " : ""}`
       + `${ubytekKlientow > 0 ? `${ubytekKlientow} klientów` : ""}.\n`
-    : "  Kopia jest nie starsza od obecnej bazy — nic nie powinno zniknąć.\n");
+    : "  Liczba klientów i planów się nie zmniejszy.\n");
+  // Same liczby planów i klientów nie mówią o treningach, notatkach i analizach (25.12.2026).
+  console.log("  Zniknie wszystko, co doszło po zrobieniu tej kopii: treningi, notatki, analizy, zmiany w planach.");
+  console.log("  Obecna baza zostanie odłożona obok, więc da się do niej wrócić.\n");
 }
 
 if (!WYKONAJ) {
