@@ -86,6 +86,8 @@ import { DALEJ, type Zadanie } from "./serwer/zadanie.ts";
 import { trasyStron } from "./serwer/trasy-stron.ts";
 import { trasyKopii } from "./serwer/trasy-kopii.ts";
 import { trasyCwiczen } from "./serwer/trasy-cwiczen.ts";
+import { trasyNagran } from "./serwer/trasy-nagran.ts";
+import { trasyBiegu } from "./serwer/trasy-biegu.ts";
 
 const PORT = Number(process.env.PORT ?? 4173);
 /** Wersja do zapisu w analizie ruchu — ustalana raz, przy starcie (commit się w trakcie nie zmienia). */
@@ -431,42 +433,6 @@ function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: stri
   res.writeHead(200, { "content-type": typ, "content-length": rozmiar, "accept-ranges": "bytes",
     "cache-control": "private, no-store" });
   pusc(createReadStream(sciezka));
-}
-
-/**
- * Powiadomienie na telefon klienta o odpowiedzi trenera na nagranie
- * (29.11.2026): komentarz, ocena, zdjęcie albo film. Bez imienia i bez treści
- * komentarza — tylko ćwiczenie i tydzień; dotknięcie otwiera to ćwiczenie.
- */
-function powiadomONagraniu(trenerId: number, nagranieId: string): void {
-  const n = odKlienta.nagranieTrenera(trenerId, nagranieId);
-  const zapisany = n ? magazyn.wczytaj(trenerId, n.planId) : null;
-  const klient = zapisany ? magazyn.wczytajKlienta(trenerId, zapisany.klientId) : null;
-  if (!n || !zapisany || !klient?.token) return;
-  const nazwa = katalog.poId(n.cwiczenieId ?? "")?.nazwa ?? "";
-  const numer = numerTygodniaNaEkranie(zapisany.plan, n.tydzien);
-  const en = zapisany.jezyk === "en";
-  powiadomienia.zaplanuj(trenerId, klient.id, {
-    tytul: en ? "Your coach replied to your video" : "Trener odpowiedział na Twoje nagranie",
-    tresc: `${nazwa}${nazwa ? " · " : ""}${en ? "week" : "tydzień"} ${numer}`,
-    url: `/k/${klient.token}?nagranie=${encodeURIComponent(n.id)}`,
-    tag: `nagranie-${n.id}`,
-  });
-}
-
-/** Powiadomienie: trener odpisał na notatkę (11.12.2026) — jak przy nagraniu, bez treści. */
-function powiadomONotatce(trenerId: number, n: odKlienta.NotatkaKlienta): void {
-  const zapisany = magazyn.wczytaj(trenerId, n.planId);
-  const klient = zapisany ? magazyn.wczytajKlienta(trenerId, zapisany.klientId) : null;
-  if (!zapisany || !klient?.token) return;
-  const nazwa = katalog.poId(n.cwiczenieId ?? "")?.nazwa ?? "";
-  const en = zapisany.jezyk === "en";
-  powiadomienia.zaplanuj(trenerId, klient.id, {
-    tytul: en ? "Your coach replied to your note" : "Trener odpisał na Twoją notatkę",
-    tresc: `${nazwa}${nazwa ? " · " : ""}${en ? "week" : "tydzień"} ${numerTygodniaNaEkranie(zapisany.plan, n.tydzien)}`,
-    url: `/k/${klient.token}?nagranie=${encodeURIComponent(`notatka-${n.positionId}-${n.tydzien}`)}`,
-    tag: `notatka-${n.positionId}-${n.tydzien}`,
-  });
 }
 
 /** Notatki i nagrania klienta z nazwami ćwiczeń i numerami tygodni — do konsoli. */
@@ -1568,130 +1534,8 @@ const serwer = createServer(async (req, res) => {
         .map((k) => pozycjaListyKlientow(trenerId, k)));
     }
 
-    // Nagrania klientów (29.11.2026): odtwarzanie, komentarz z oceną, usunięcie.
-    /*
-     * Analiza biegu (05.12.2026): film z bieżni przy kliencie — istniejącym
-     * (`?klientId=`) albo nowym (`?nowyKlient=Imię Nazwisko`). Ciało to film.
-     * Potem `PUT` z wynikami (podsumowanie z `public/ruch/bieg.js`) i notatką.
-     */
-    if (sciezka === "/api/analizy-biegu" && req.method === "POST") {
-      let klientId = url.searchParams.get("klientId") ?? "";
-      const nowy = url.searchParams.get("nowyKlient");
-      if (nowy !== null) {
-        const sprawdzona = nazwaKlienta(nowy);
-        if ("blad" in sprawdzona) return blad(res, sprawdzona.blad);
-        klientId = magazyn.zapewnijKlienta(trenerId, sprawdzona.nazwa).id;
-      }
-      const klient = klientId ? magazyn.wczytajKlienta(trenerId, klientId) : null;
-      if (!klient) return blad(res, "Wybierz klienta albo wpisz nowego.", 404);
-      let a: analizyBiegu.AnalizaBiegu;
-      try {
-        a = await analizyBiegu.zapiszAnalize(req, trenerId, klient.id,
-          String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
-      } catch (e) {
-        if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
-        throw e;
-      }
-      konwersja.sprawdz("analiza_biegu", trenerId, a.id);
-      return json(res, { ...a, klient: klient.nazwa });
-    }
-    const analizaBiegu = sciezka.match(/^\/api\/analizy-biegu\/([A-Za-z0-9_-]{8,})(\/film)?$/);
-    if (analizaBiegu) {
-      const a = analizyBiegu.analiza(trenerId, analizaBiegu[1]!);
-      if (!a) return blad(res, "Nie ma takiej analizy", 404);
-      if (analizaBiegu[2] && req.method === "GET") return wyslijNagranie(req, res, a.sciezka, a.typ);
-      const opis = () => {
-        const b = analizyBiegu.analiza(trenerId, a.id)!;
-        const { sciezka: _s, ...reszta } = b;
-        return { ...reszta, klient: magazyn.wczytajKlienta(trenerId, b.klientId)?.nazwa ?? null,
-          ...(konwersja.przygotowywane(b.id) ? { przygotowywane: true } : {}) };
-      };
-      if (!analizaBiegu[2] && req.method === "GET") return json(res, opis());
-      if (!analizaBiegu[2] && req.method === "PUT") {
-        const { wyniki, notatka } = await cialo(req);
-        if (wyniki !== undefined && (typeof wyniki !== "object" || JSON.stringify(wyniki).length > 20_000)) {
-          return blad(res, "Wyniki analizy mają zły kształt.");
-        }
-        if (notatka !== undefined && notatka !== null && (typeof notatka !== "string" || notatka.length > analizyBiegu.NOTATKA_ANALIZY_MAKS)) {
-          return blad(res, `Notatka może mieć najwyżej ${analizyBiegu.NOTATKA_ANALIZY_MAKS} znaków.`);
-        }
-        analizyBiegu.aktualizujAnalize(trenerId, a.id, { wyniki, notatka });
-        return json(res, opis());
-      }
-      if (!analizaBiegu[2] && req.method === "DELETE") {
-        analizyBiegu.usunAnalize(trenerId, a.id);
-        return json(res, { usuniete: a.id });
-      }
-    }
-
-    // Odpowiedź trenera na notatkę klienta (11.12.2026). Pusta usuwa odpowiedź.
-    if (sciezka === "/api/notatki" && req.method === "PUT") {
-      const { planId, positionId, tydzien, odpowiedz } = await cialo(req);
-      if (odpowiedz != null && (typeof odpowiedz !== "string" || odpowiedz.length > odKlienta.ODPOWIEDZ_NA_NOTATKE_MAKS)) {
-        return blad(res, `Odpowiedź musi być tekstem do ${odKlienta.ODPOWIEDZ_NA_NOTATKE_MAKS} znaków.`);
-      }
-      if (typeof planId !== "string" || !magazyn.wczytaj(trenerId, planId)) return blad(res, "Nie ma takiego planu", 404);
-      const przed = odKlienta.notatkiPlanu(trenerId, planId).find((n) => n.positionId === positionId && n.tydzien === Number(tydzien));
-      const po = przed ? odKlienta.odpowiedzNaNotatke(trenerId, planId, String(positionId), Number(tydzien), odpowiedz ?? null) : null;
-      if (!po) return blad(res, "Klient usunął tę notatkę.", 404);
-      if (po.odpowiedz && po.odpowiedz !== przed!.odpowiedz) powiadomONotatce(trenerId, po);
-      return json(res, po);
-    }
-
-    // Odpowiedź trenera (29.11.2026): zdjęcie z zaznaczeniami albo film —
-    // ciało to sam plik, typ w content-type.
-    const odpowiedzNa = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})\/odpowiedz$/);
-    if (odpowiedzNa && req.method === "POST") {
-      const n = odKlienta.nagranieTrenera(trenerId, odpowiedzNa[1]!);
-      if (!n) return blad(res, "Nie ma takiego nagrania", 404);
-      try {
-        const o = await odKlienta.zapiszOdpowiedz(req, trenerId, n.id,
-          String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
-        if (o.typ.startsWith("video/")) konwersja.sprawdz("odpowiedz_nagrania", trenerId, o.id);
-      } catch (e) {
-        if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
-        throw e;
-      }
-      powiadomONagraniu(trenerId, n.id);
-      return json(res, odKlienta.nagranieTrenera(trenerId, n.id));
-    }
-    const odpowiedzTrenera = sciezka.match(/^\/api\/odpowiedzi\/([A-Za-z0-9_-]{8,})$/);
-    if (odpowiedzTrenera) {
-      const o = odKlienta.odpowiedzTrenera(trenerId, odpowiedzTrenera[1]!);
-      if (!o) return blad(res, "Nie ma takiej odpowiedzi", 404);
-      if (req.method === "GET") return wyslijNagranie(req, res, o.sciezka, o.typ);
-      if (req.method === "DELETE") {
-        odKlienta.usunOdpowiedz(trenerId, o.id);
-        return json(res, odKlienta.nagranieTrenera(trenerId, o.nagranieId));
-      }
-    }
-
-    const nagranieTrenera = sciezka.match(/^\/api\/nagrania\/([A-Za-z0-9_-]{8,})$/);
-    if (nagranieTrenera) {
-      const n = odKlienta.nagranieTrenera(trenerId, nagranieTrenera[1]!);
-      if (!n) return blad(res, "Nie ma takiego nagrania", 404);
-      if (req.method === "GET") return wyslijNagranie(req, res, n.sciezka, n.typ);
-      if (req.method === "PUT") {
-        const { komentarz, ocena } = await cialo(req);
-        if (komentarz != null && (typeof komentarz !== "string" || komentarz.length > 1000)) {
-          return blad(res, "Komentarz musi być tekstem do 1000 znaków.");
-        }
-        if (ocena != null && !odKlienta.OCENY_NAGRAN.includes(ocena)) {
-          return blad(res, `Ocena musi być jedną z: ${odKlienta.OCENY_NAGRAN.join(", ")}.`);
-        }
-        odKlienta.skomentujNagranie(trenerId, n.id, komentarz ?? null, ocena ?? null);
-        // Nowy albo zmieniony komentarz / ocena — powiadomienie; wyczyszczenie — nie.
-        const nowy = odKlienta.nagranieTrenera(trenerId, n.id)!;
-        if ((nowy.komentarz || nowy.ocena) && (nowy.komentarz !== n.komentarz || nowy.ocena !== n.ocena)) {
-          powiadomONagraniu(trenerId, n.id);
-        }
-        return json(res, nowy);
-      }
-      if (req.method === "DELETE") {
-        odKlienta.usunNagranie(trenerId, n.id);
-        return json(res, { usuniete: n.id });
-      }
-    }
+    if (await trasyBiegu(z) !== DALEJ) return;
+    if (await trasyNagran(z) !== DALEJ) return;
 
     // Historia jednego ćwiczenia przez wszystkie cykle klienta (18.12.2026).
     const historiaCw = sciezka.match(/^\/api\/klienci\/([a-z0-9-]+)\/cwiczenie\/([A-Za-z0-9_.-]+)$/i);
