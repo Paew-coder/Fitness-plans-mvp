@@ -4,6 +4,12 @@
  */
 import { el, liczba, procentZnak } from "./wspolne.js";
 
+/**
+ * Więcej z liczenia stresu (23.11.2026). Trener: „czy możemy jakieś sensowne
+ * dane jeszcze wyciągnąć z naszego systemu liczenia stresu? może jakieś
+ * poszczególne o ćwiczeniach?”, potem „zrób punkty 1, 2 i 3”. Liczby —
+ * `silnik/src/analiza-stresu.ts` i `konsola/profil-klienta.ts`.
+ */
 /** 1. Które ćwiczenia „robią” stres cyklu — pasek udziału, centralny / obwodowy. */
 export function rysujStresCwiczen(kontener, lista, { ile = Infinity } = {}) {
   kontener.replaceChildren();
