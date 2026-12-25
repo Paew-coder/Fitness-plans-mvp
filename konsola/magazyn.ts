@@ -769,6 +769,23 @@ export function zapiszWage(trenerId: number, klientId: string, data: string, kg:
   `).run(trenerId, klientId, data, kg);
 }
 
+/** Dłużej telefon nie trzyma zapisów, które kiedyś dotarły. */
+const DNI_PAMIECI_ZAPISOW = 90;
+
+/** Czy zapis z telefonu o tym numerze już przyjęliśmy (`serwer.ts`, `idZapisu`). */
+export function zapisJuzPrzyjety(trenerId: number, klientId: string, id: string): boolean {
+  return baza().prepare("SELECT 1 FROM zapis_z_telefonu WHERE trener_id = ? AND klient_id = ? AND id = ?")
+    .get(trenerId, klientId, id) !== undefined;
+}
+
+export function zapamietajZapis(trenerId: number, klientId: string, id: string): void {
+  const d = baza();
+  d.prepare("INSERT OR IGNORE INTO zapis_z_telefonu (trener_id, klient_id, id, data) VALUES (?, ?, ?, ?)")
+    .run(trenerId, klientId, id, new Date().toISOString());
+  d.prepare("DELETE FROM zapis_z_telefonu WHERE trener_id = ? AND klient_id = ? AND data < ?")
+    .run(trenerId, klientId, new Date(Date.now() - DNI_PAMIECI_ZAPISOW * 86_400_000).toISOString());
+}
+
 // ── pomocnicze dla konsoli ───────────────────────────────────────────
 
 /**

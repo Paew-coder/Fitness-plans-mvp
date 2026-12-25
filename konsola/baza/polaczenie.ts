@@ -36,6 +36,9 @@ export function baza(): DatabaseSync {
   // WAL: czytanie nie blokuje pisania. Ma znaczenie, gdy klient odhacza
   // trening w tej samej chwili, gdy trener przegląda listę.
   db.exec("PRAGMA journal_mode = WAL");
+  // Baza zajęta przez chwilę (kopia, narzędzie w terminalu) — czekamy, zamiast
+  // od razu odpowiadać klientowi błędem.
+  db.exec("PRAGMA busy_timeout = 5000");
 
   // Czy to pierwszy start na tym pliku. Sprawdzamy PRZED wykonaniem schematu,
   // bo zaraz potem wszystkie tabele już będą istniały i pytanie straci sens.
@@ -56,7 +59,7 @@ export function baza(): DatabaseSync {
 }
 
 /** Aktualna wersja schematu. Podniesienie = nowa pozycja w `migracje.ts`. */
-export const WERSJA_SCHEMATU = 22;
+export const WERSJA_SCHEMATU = 23;
 
 function wersjaBazy(d: DatabaseSync): number {
   // Baza sprzed wprowadzenia wersjonowania nie ma nawet tej tabeli — a nie

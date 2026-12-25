@@ -620,6 +620,21 @@ function doWersji22(d: DatabaseSync): void {
   if (!maKolumne(d, "notatka_klienta", "odpowiedz_data")) d.exec("ALTER TABLE notatka_klienta ADD COLUMN odpowiedz_data TEXT");
 }
 
+/**
+ * Wersja 23 — numery przyjętych zapisów z telefonu (25.12.2026, stabilizacja).
+ * Ponowiony zapis nie cofa poprawki zrobionej w międzyczasie na tablecie.
+ */
+function doWersji23(d: DatabaseSync): void {
+  d.exec(`CREATE TABLE IF NOT EXISTS zapis_z_telefonu (
+    trener_id INTEGER NOT NULL,
+    klient_id TEXT    NOT NULL,
+    id        TEXT    NOT NULL,
+    data      TEXT    NOT NULL,
+    PRIMARY KEY (trener_id, klient_id, id),
+    FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
+  )`);
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -642,4 +657,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 20, opis: "analiza biegu przy kliencie", wykonaj: doWersji20 },
   { doWersji: 21, opis: "nowe notatki klienta w „Wymaga uwagi”", wykonaj: doWersji21 },
   { doWersji: 22, opis: "odpowiedź trenera na notatkę klienta", wykonaj: doWersji22 },
+  { doWersji: 23, opis: "numery przyjętych zapisów z telefonu", wykonaj: doWersji23 },
 ];

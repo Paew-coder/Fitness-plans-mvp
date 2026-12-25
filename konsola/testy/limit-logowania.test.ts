@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { usunKatalog, zatrzymaj } from "./pomoc.ts";
+import { usunKatalog, wolnyPort, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "limit-logowania-test-"));
@@ -56,4 +56,23 @@ test("8 nieudanych prób — 401; dziewiąta — 429 z czasem do końca blokady"
 
 test("bez HTTPS za proxy podany x-forwarded-for nie omija blokady", async () => {
   assert.equal((await probuj({ "x-forwarded-for": "203.0.113.7" })).status, 429);
+});
+
+test("próby wysłane naraz też się liczą — najwyżej 8 sprawdzeń hasła", async () => {
+  // Inny serwer niż wyżej: tam limit jest już wyczerpany.
+  const port = await wolnyPort();
+  const drugi = spawn(process.execPath, ["--no-warnings", "serwer.ts"], { cwd: KONSOLA, stdio: "ignore",
+    env: { ...process.env, PORT: String(port), BAZA_CRAFTMYPLAN: join(KATALOG, "drugi.db"), KOPIE_CRAFTMYPLAN: join(KATALOG, "kopie2") } });
+  try {
+    adres = `http://127.0.0.1:${port}`;
+    for (let i = 0; i < 80; i++) {
+      try { if ((await fetch(`${adres}/zdrowie`)).ok) break; } catch { /* jeszcze nie */ }
+      await new Promise((g) => setTimeout(g, 150));
+    }
+    const kody = (await Promise.all(Array.from({ length: 30 }, () => probuj()))).map((o) => o.status);
+    assert.equal(kody.filter((k) => k === 401).length, 8);
+    assert.equal(kody.filter((k) => k === 429).length, 22);
+  } finally {
+    await zatrzymaj(drugi);
+  }
 });

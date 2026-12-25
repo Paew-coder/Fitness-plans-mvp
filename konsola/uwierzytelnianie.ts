@@ -15,7 +15,8 @@
  * zależności. Parametry poniżej to domyślne wartości uznawane za rozsądne
  * dla logowania interaktywnego.
  */
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import type { IncomingHttpHeaders } from "node:http";
 import { baza } from "./baza/polaczenie.ts";
 
 /** Koszt pamięciowy scrypta. Wyższe = wolniej dla atakującego i dla nas. */
@@ -49,6 +50,23 @@ export function pasuje(haslo: string, zapisany: string): boolean {
     N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P,
   });
   return timingSafeEqual(oczekiwany, policzony);
+}
+
+/**
+ * To samo przy logowaniu, ale poza głównym wątkiem i po jednym naraz. Seria
+ * prób zatrzymywała dotąd całą aplikację także klientom (25.12.2026).
+ */
+let kolejnaProba: Promise<unknown> = Promise.resolve();
+export function pasujeWTle(haslo: string, zapisany: string): Promise<boolean> {
+  const [algorytm, solHex, kluczHex] = zapisany.split("$");
+  if (algorytm !== "scrypt" || !solHex || !kluczHex) return Promise.resolve(false);
+  const oczekiwany = Buffer.from(kluczHex, "hex");
+  const proba = kolejnaProba.then(() => new Promise<boolean>((gotowe, blad) => {
+    scrypt(haslo.normalize("NFKC"), Buffer.from(solHex, "hex"), oczekiwany.length, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P },
+      (e, policzony) => (e ? blad(e) : gotowe(timingSafeEqual(oczekiwany, policzony))));
+  }));
+  kolejnaProba = proba.catch(() => {});
+  return proba;
 }
 
 export type Trener = {
@@ -163,4 +181,17 @@ const LOKALNE = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export function zLokalnejMaszyny(adres: string | undefined): boolean {
   return Boolean(adres && LOKALNE.has(adres));
+}
+
+/**
+ * Czy żądanie z tej maszyny nie przyszło przez tunel albo z obcej strony
+ * otwartej w przeglądarce (25.12.2026). Konsola bez hasła ufała samemu
+ * adresowi połączenia — a tunel (ngrok, cloudflared) łączy się lokalnie,
+ * więc wystawiałby dane wszystkim, którzy znają jego adres.
+ */
+const LOKALNA_NAZWA = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+export function zLokalnejStrony(h: IncomingHttpHeaders): boolean {
+  if (h.forwarded || Object.keys(h).some((k) => k.startsWith("x-forwarded-"))) return false;
+  if (h.host && !LOKALNA_NAZWA.test(h.host)) return false;
+  return !h.origin || LOKALNA_NAZWA.test(h.origin.replace(/^https?:\/\//i, ""));
 }

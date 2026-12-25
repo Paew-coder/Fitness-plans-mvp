@@ -171,7 +171,7 @@ describe("migracja v1 → v2", () => {
     // 20: analiza biegu przy kliencie (05.12.2026).
     // 21: nowe notatki klienta w „Wymaga uwagi” (08.12.2026).
     // 22: odpowiedź trenera na notatkę klienta (11.12.2026).
-    assert.equal(w, 22);
+    assert.equal(w, 23);
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

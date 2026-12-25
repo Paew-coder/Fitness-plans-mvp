@@ -62,6 +62,18 @@ export function sprawdzSerie(
   return { serie };
 }
 
+/**
+ * Lista, od której wychodził ekran klienta (`bylo`) — tylko do porównania.
+ * Seria, której serwer nigdy nie przyjął (literówka „800 powtórzeń”), znaczy
+ * „pusta”, a nie „odrzuć porównanie”: bez niego przepadałyby serie z tabletu.
+ */
+export function oczyscSerie(wejscie: unknown[], granice: { ciezar: Zakres; powtorzenia: Zakres }): SeriaWykonana[] {
+  return wejscie.slice(0, MAKS_SERII).map((s) => {
+    const wynik = sprawdzSerie([s], granice);
+    return ("serie" in wynik ? wynik.serie[0] : null) ?? { ciezar: null, powtorzenia: null };
+  });
+}
+
 /** `null` dla pustego pola i zera, `undefined` dla wartości spoza świata. */
 function liczbaAlboPusto(w: unknown, [dol, gora]: Zakres, calkowita: boolean): number | null | undefined {
   if (w === null || w === undefined || w === "") return null;

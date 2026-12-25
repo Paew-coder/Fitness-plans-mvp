@@ -236,6 +236,17 @@ CREATE TABLE IF NOT EXISTS pomiar_wagi (
   FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
 );
 
+-- Przyjęte zapisy z telefonu (od wersji 23) — żeby ponowiony nie cofnął
+-- poprawki zrobionej w międzyczasie na innym urządzeniu.
+CREATE TABLE IF NOT EXISTS zapis_z_telefonu (
+  trener_id INTEGER NOT NULL,
+  klient_id TEXT    NOT NULL,
+  id        TEXT    NOT NULL,
+  data      TEXT    NOT NULL,
+  PRIMARY KEY (trener_id, klient_id, id),
+  FOREIGN KEY (trener_id, klient_id) REFERENCES klient(trener_id, id) ON DELETE CASCADE
+);
+
 -- Ćwiczenia dodane przez trenera w konsoli (od wersji 11, 17.10.2026). Plan
 -- referuje je po `id` tak jak każde inne; silnik dostaje je przy starcie
 -- serwera (`cwiczenia-wlasne.ts`). Opis ćwiczenia jako JSON — te same pola,

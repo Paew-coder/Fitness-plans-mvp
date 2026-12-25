@@ -59,7 +59,7 @@ import { poprawCwiczenie, przywrocCwiczenie, uzycieCwiczenia, zarejestrujPoprawk
 import { zastosujSzablon } from "../silnik/src/szablony-planow.ts";
 import { dobierzCwiczenia } from "../silnik/src/dobor-cwiczen.ts";
 import { SZABLONY_BASE44 } from "../silnik/src/dane/szablony.ts";
-import { najciezsza, seriaRobocza, serieWpisu, sprawdzSerie } from "./serie-wykonane.ts";
+import { najciezsza, oczyscSerie, seriaRobocza, serieWpisu, sprawdzSerie } from "./serie-wykonane.ts";
 import { oblicz1RM, procent1RM, rozwiaz1RM, POWT_MAX, type SeriaMaksymalna } from "../silnik/src/rpe.ts";
 import { propozycja1RM, ocenPropozycje, oneRMzSerii, type SeriaRobocza } from "../silnik/src/odczyt-1rm.ts";
 import { zaokraglij } from "../silnik/src/pomocnicze.ts";
@@ -141,7 +141,7 @@ function rozpoznajTrenera(req: IncomingMessage): { trenerId: number } | { odmowa
 
   const tryb = auth.trybDostepu(TRENER);
   if (tryb.tryb === "lokalny") {
-    if (auth.zLokalnejMaszyny(req.socket.remoteAddress)) return { trenerId: tryb.trenerId };
+    if (auth.zLokalnejMaszyny(req.socket.remoteAddress) && auth.zLokalnejStrony(req.headers)) return { trenerId: tryb.trenerId };
     return {
       kod: 403,
       odmowa: "Ta konsola nie ma ustawionego hasła, więc działa tylko lokalnie. "
@@ -182,7 +182,8 @@ function json(res: ServerResponse, dane: unknown, kod = 200): void {
     return;
   }
   const tresc = JSON.stringify(dane);
-  res.writeHead(kod, { "content-type": "application/json; charset=utf-8" });
+  // Dane klientów nie zostają w pamięci przeglądarki ani pośredników.
+  res.writeHead(kod, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(tresc);
 }
 
@@ -254,9 +255,24 @@ function blad(res: ServerResponse, wiadomosc: string, kod = 400): void {
   json(res, { blad: wiadomosc }, kod);
 }
 
-async function bajty(req: IncomingMessage): Promise<Buffer> {
+/**
+ * Granice wielkości (25.12.2026). Bez nich jedno żądanie — także bez logowania
+ * — potrafiło zająć całą pamięć serwera. Największy plan to ok. 200 KB;
+ * nagrania mają własne limity i nie przechodzą przez pamięć.
+ */
+const MAKS_JSON = 2 * 1024 * 1024;
+const MAKS_ARKUSZ = 20 * 1024 * 1024;
+
+async function bajty(req: IncomingMessage, maks: number): Promise<Buffer> {
+  const zaDuzo = () => new BladZadania(`Za dużo danych — najwyżej ${maks / 1024 / 1024} MB.`, 413);
+  if (Number(req.headers["content-length"] ?? 0) > maks) throw zaDuzo();
   const kawalki: Buffer[] = [];
-  for await (const k of req) kawalki.push(k as Buffer);
+  let razem = 0;
+  for await (const k of req) {
+    razem += (k as Buffer).length;
+    if (razem > maks) throw zaDuzo();
+    kawalki.push(k as Buffer);
+  }
   return Buffer.concat(kawalki);
 }
 
@@ -271,8 +287,20 @@ async function bajty(req: IncomingMessage): Promise<Buffer> {
  * z powrotem tylnymi drzwiami.
  */
 class BladZadania extends Error {
-  readonly kod = 400;
+  readonly kod: number;
+  constructor(tresc: string, kod = 400) { super(tresc); this.kod = kod; }
 }
+
+/**
+ * Trasy, na których ciało to plik — czytają je same, prosto na dysk.
+ * Wszystkie inne dostają treść wczytaną z góry (niżej, w obsłudze żądania).
+ */
+const TRASY_Z_PLIKIEM = [
+  /^\/api\/klient\/[^/]+\/nagranie$/,
+  /^\/api\/nagrania\/[^/]+\/odpowiedz$/,
+  /^\/api\/analizy-biegu$/,
+  /^\/api\/import$/,
+];
 
 /**
  * Odczytane ciała żądań. Strumienia nie da się przeczytać dwa razy, a od
@@ -284,7 +312,7 @@ const odczytaneCiala = new WeakMap<IncomingMessage, any>();
 
 async function cialo(req: IncomingMessage): Promise<any> {
   if (odczytaneCiala.has(req)) return odczytaneCiala.get(req);
-  const dane = await bajty(req);
+  const dane = await bajty(req, MAKS_JSON);
   if (dane.length === 0) {
     odczytaneCiala.set(req, {});
     return {};
@@ -1681,7 +1709,7 @@ function blokadaLogowania(adres: string, teraz = Date.now()): number {
   if (teraz - p.od > OKNO_PROB_MS) { PROBY_LOGOWANIA.delete(adres); return 0; }
   return p.ile >= MAKS_PROB ? Math.max(1, Math.ceil((p.od + OKNO_PROB_MS - teraz) / 60_000)) : 0;
 }
-function nieudaneLogowanie(adres: string, teraz = Date.now()): void {
+function liczProbeLogowania(adres: string, teraz = Date.now()): void {
   const p = PROBY_LOGOWANIA.get(adres);
   if (!p || teraz - p.od > OKNO_PROB_MS) PROBY_LOGOWANIA.set(adres, { ile: 1, od: teraz });
   else p.ile++;
@@ -1691,7 +1719,14 @@ function nieudaneLogowanie(adres: string, teraz = Date.now()): void {
 function udaneLogowanie(adres: string): void { PROBY_LOGOWANIA.delete(adres); }
 
 const serwer = createServer(async (req, res) => {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+  // Adres bez `Host` z żądania: zniekształcony nagłówek albo `GET //` rzucał
+  // tu wyjątek poza `try` i kładł cały proces — bez logowania (25.12.2026).
+  let url: URL;
+  try {
+    url = new URL(req.url ?? "/", "http://localhost");
+  } catch {
+    return blad(res, "Nieprawidłowy adres.", 400);
+  }
   const sciezka = url.pathname;
 
   try {
@@ -1707,15 +1742,17 @@ const serwer = createServer(async (req, res) => {
       // z pomocą AI dostać się do konsoli?”). Bez limitu hasło dało się
       // zgadywać bez końca; teraz 8 nieudanych prób z jednego adresu = 15 min przerwy.
       const adres = adresZadania(req);
+      // Najpierw treść, potem sprawdzenie i **od razu** policzenie próby:
+      // próby wysłane równolegle przechodziły dotąd wszystkie naraz.
+      const { email, haslo } = await cialo(req);
       const blokada = blokadaLogowania(adres);
       if (blokada) return blad(res, `Za dużo nieudanych prób logowania. Spróbuj ponownie za ${blokada} min.`, 429);
-      const { email, haslo } = await cialo(req);
+      liczProbeLogowania(adres);
       const trener = auth.trenerPoEmailu(String(email ?? ""));
 
       // Ten sam komunikat przy złym mailu i przy złym haśle — inaczej dałoby
       // się sprawdzać, które konta istnieją.
-      if (!trener?.hashHasla || !auth.pasuje(String(haslo ?? ""), trener.hashHasla)) {
-        nieudaneLogowanie(adres);
+      if (!trener?.hashHasla || !(await auth.pasujeWTle(String(haslo ?? ""), trener.hashHasla))) {
         return blad(res, "Nieprawidłowy e-mail albo hasło.", 401);
       }
       udaneLogowanie(adres);
@@ -1756,6 +1793,15 @@ const serwer = createServer(async (req, res) => {
       }
       trenerId = kto.trenerId;
     }
+
+    /*
+     * Treść żądania PRZED wczytaniem planu (25.12.2026). Obsługa brała plan
+     * z bazy, czekała na resztę treści (słaby zasięg: sekundy) i zapisywała
+     * tamten, już nieaktualny plan — kasując serie z drugiego urządzenia albo
+     * zmiany trenera, które doszły w międzyczasie. Od tego miejsca odczyt
+     * i zapis planu idą bez żadnego czekania po drodze.
+     */
+    if (req.method !== "GET" && req.method !== "HEAD" && !TRASY_Z_PLIKIEM.some((t) => t.test(sciezka))) await cialo(req);
 
     /*
      * Kopia poza serwerem (24.12.2026) — „Pobierz kopię” w konsoli. Baza
@@ -2154,7 +2200,7 @@ const serwer = createServer(async (req, res) => {
       const wersja = Math.trunc(liczbaZadania(url.searchParams.get("wersja")) ?? 1);
       if (!(wersja >= 1 && wersja <= 999)) return blad(res, "Numer cyklu musi być z zakresu 1–999");
 
-      const zawartosc = await bajty(req);
+      const zawartosc = await bajty(req, MAKS_ARKUSZ);
 
       // Ta sama droga, którą idzie wczytywanie całego katalogu z linii poleceń.
       let wynik: WynikWczytania;
@@ -2724,6 +2770,18 @@ const serwer = createServer(async (req, res) => {
       const aktywny = magazyn.aktywnyPlan(osoba.trenerId, osoba.id, "klient");
       let zapisany = aktywny;
 
+      /*
+       * Ten sam zapis drugi raz (25.12.2026): odpowiedź nie doszła, więc
+       * telefon ponawia — a w międzyczasie klient mógł poprawić serię na
+       * tablecie. Zastosowany ponownie, cofnąłby tę poprawkę. Dlatego raz
+       * przyjęte `idZapisu` tylko potwierdzamy.
+       */
+      const { idZapisu: idZTelefonu } = req.method === "POST" ? await cialo(req) : {} as any;
+      const idZapisu = typeof idZTelefonu === "string" && idZTelefonu.length <= 64 ? idZTelefonu : "";
+      if (idZapisu && magazyn.zapisJuzPrzyjety(osoba.trenerId, osoba.id, idZapisu)) {
+        return json(res, aktywny ? widokKlienta(aktywny) : { klient: osoba.nazwa, czekaNaPlan: true, ...jezykKlienta(osoba) });
+      }
+
       if (!zapisany) {
         // Link działa, planu jeszcze nie ma — szkiców klientowi nie pokazujemy.
         if (req.method === "GET") {
@@ -2797,10 +2855,12 @@ const serwer = createServer(async (req, res) => {
        * poprawia plan — wraca to samo, co przy zwykłym wejściu: informacja,
        * że plan jest w przygotowaniu. Zapis się odbył, tylko nie ma czego pokazać.
        */
-      const naEkran = (zapisanyWynik: magazyn.ZapisanyPlan) =>
-        aktywny
+      const naEkran = (zapisanyWynik: magazyn.ZapisanyPlan) => {
+        if (idZapisu) magazyn.zapamietajZapis(osoba.trenerId, osoba.id, idZapisu);
+        return aktywny
           ? widokKlienta(zapisanyWynik.id === aktywny.id ? zapisanyWynik : aktywny)
           : { klient: osoba.nazwa, czekaNaPlan: true, ...jezykKlienta(osoba) };
+      };
 
       /**
        * Historia klienta przez wszystkie jego cykle — dla niego samego.
@@ -2903,8 +2963,10 @@ const serwer = createServer(async (req, res) => {
           if ("blad" in sprawdzone) return blad(res, sprawdzone.blad);
           // Dwa urządzenia naraz: zmieniamy tylko serie ruszone na tym ekranie.
           // Starsza aplikacja nie przysyła `bylo` — wtedy lista jak dotąd w całości.
-          const bylo = Array.isArray(cialoZadania.bylo) ? sprawdzSerie(cialoZadania.bylo, GRANICE) : null;
-          if (bylo && !("blad" in bylo)) sprawdzone.serie = scalSerie(bylo.serie, sprawdzone.serie, serieWpisu(wpis) ?? []);
+          // Niemożliwa wartość w `bylo` (odrzucona wcześniej literówka) znaczy pustą serię.
+          if (Array.isArray(cialoZadania.bylo)) {
+            sprawdzone.serie = scalSerie(oczyscSerie(cialoZadania.bylo, GRANICE), sprawdzone.serie, serieWpisu(wpis) ?? []);
+          }
           const top = najciezsza(sprawdzone.serie);
           wpis.serie = sprawdzone.serie.length > 0 ? sprawdzone.serie : undefined;
           wpis.ciezarWykonany = top?.ciezar ?? undefined;
@@ -3036,6 +3098,7 @@ const serwer = createServer(async (req, res) => {
         const c = await cialo(req);
         const cel = doZapisu(c);
         if (!cel) return blad(res, "Ten plan już nie istnieje.", 404);
+        if (sprzedResetu(c, cel)) return blad(res, ZAPIS_SPRZED_RESETU, 409);
         const tydzien = wZakresie(c.tydzien, GRANICE.tydzien);
         const slot = cel.plan.sloty.find((x) => x.positionId === c.positionId);
         if (!slot?.cwiczenieId || tydzien === null || !tygodniePlanu(cel.plan).includes(tydzien as 1)) {
@@ -3233,7 +3296,11 @@ const serwer = createServer(async (req, res) => {
   } catch (e) {
     // Błędy asystenta są już po polsku i niosą własny kod — brak klucza to 503,
     // nie 500. Reszta idzie do logu, bo to znaczy, że coś jest zepsute tutaj.
-    if (e instanceof BladZadania) return blad(res, e.message, e.kod);
+    if (e instanceof BladZadania) {
+      // Reszty za dużej treści nie czytamy — połączenie kończy się na odpowiedzi.
+      if (e.kod === 413 && !res.headersSent) res.setHeader("connection", "close");
+      return blad(res, e.message, e.kod);
+    }
     if (e instanceof BladAI) return blad(res, e.message, Math.min(Math.max(e.kod, 400), 599));
     console.error(e);
     try {
