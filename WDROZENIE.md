@@ -280,6 +280,11 @@ tail -20 ~/Fitness-plans-mvp/aktualizacja.log
 cat ~/Fitness-plans-mvp/aktualizacja-ostatnio.txt
 ```
 
+Gdy przebudowa się nie uda (np. brak miejsca na dysku), zostaje poprzednia
+wersja, a w obu plikach pojawia się wpis „UWAGA: przebudowa… się nie udała”.
+Skrypt ponawia sam: po 15 minutach, potem coraz rzadziej, najwyżej co 6 godzin.
+Ręczne uruchomienie z `--wymus` ponawia od razu.
+
 Kopia bazy przed każdą aktualizacją ma własną pulę (`craftmyplan-przed-aktualizacja-…`,
 30 ostatnich) — przy kilku aktualizacjach dziennie nie wypycha codziennych.
 

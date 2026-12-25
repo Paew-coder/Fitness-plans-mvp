@@ -29,6 +29,11 @@
 #     poprawek na zawsze, a kopia bazy i tak powstaje przed każdą zmianą. Wersja,
 #     o której raz wiadomo, że testy NIE przeszły, nigdy tak nie wejdzie.
 #
+# Nieudana przebudowa (brak miejsca, przerwane pobieranie obrazu) jest ponawiana
+# sama: po kwadransie, potem coraz rzadziej, najwyżej co 6 godzin. Do 25.12.2026
+# kod był już wtedy „nowy”, więc następny przebieg widział „bez zmian”, a serwer
+# zostawał na starej wersji bez słowa.
+#
 # Nic nie robi po cichu: każdy przebieg dopisuje się do logu razem z powodem,
 # dla którego się skończył.
 set -euo pipefail
@@ -150,6 +155,36 @@ zapytaj_github() {
   fi
 }
 
+# ── Niedokończona przebudowa ─────────────────────────────────────────────────
+# Jedna linijka: commit, która to próba, kiedy następna. Plik powstaje, zanim
+# cokolwiek ruszy, i znika dopiero po udanej przebudowie — przeżywa więc także
+# restart serwera w połowie.
+PRZEBUDOWA="$KATALOG/aktualizacja-przebudowa.txt"
+proba=0
+ponow=0
+czeka=""        # opis dla `ostatnio`, gdy na ponowienie jeszcze za wcześnie
+if [ -f "$PRZEBUDOWA" ]; then
+  p_commit="" p_proba="" p_nastepna=""
+  read -r p_commit p_proba p_nastepna < "$PRZEBUDOWA" || true
+  if [ "$p_commit" = "$przed" ] && [[ "$p_proba $p_nastepna" =~ ^[0-9]+\ [0-9]+$ ]]; then
+    proba="$p_proba"
+    if [ "$(date +%s)" -ge "$p_nastepna" ] || [ "$recznie" -eq 1 ]; then
+      ponow=1
+    else
+      czeka="UWAGA: przebudowa wersji $(skrot "$przed") się nie udała (prób: $proba), ponowię za $(( (p_nastepna - $(date +%s) + 59) / 60 )) min"
+    fi
+  elif [ "$przed" = "$po" ]; then
+    rm -f "$PRZEBUDOWA"   # wpis o wersji, której tu już nie ma
+  fi
+fi
+zapisz_probe() {
+  local minut=360
+  if [ "$proba" -le 5 ]; then minut=$((15 * 2 ** (proba - 1))); fi   # 15, 30, 60, 120, 240, potem 360
+  za_ile="$minut min"
+  # Przez drugi plik: na pełnym dysku zostaje poprzedni wpis, a nie pusty.
+  echo "$po $proba $(($(date +%s) + minut * 60))" > "$PRZEBUDOWA.nowa" && mv -f "$PRZEBUDOWA.nowa" "$PRZEBUDOWA"
+}
+
 if [ "$przed" = "$po" ]; then
   rm -f "$STAN_TESTOW"
 elif [ "$bez_testow" -eq 1 ]; then
@@ -195,24 +230,33 @@ else
     if [ "$werdykt" != "nie-przeszly" ] && [ "$czerwone" -eq 0 ] && [ $((teraz - od)) -ge "$LIMIT_CZEKANIA" ]; then
       powiedz "UWAGA: od godziny nie ma wyniku testów wersji $(skrot "$po") ($powod) — wdrażam bez niego, żeby nie blokować poprawek"
     else
-      ostatnio "zostaje $(skrot "$przed"); wersja $(skrot "$po") niewdrożona: $powod"
-      if [ "$wymus" -eq 0 ]; then
+      ostatnio "zostaje $(skrot "$przed"); wersja $(skrot "$po") niewdrożona: $powod${czeka:+. $czeka}"
+      if [ "$wymus" -eq 0 ] && [ "$ponow" -eq 0 ]; then
         if [ "$recznie" -eq 1 ]; then echo "W nagłym wypadku można ją wdrożyć mimo to: $0 --bez-testow"; fi
         exit 0
       fi
-      po="$przed"   # --wymus przebudowuje, ale tylko to, co już tu jest
+      po="$przed"   # --wymus i ponowienie przebudowują, ale tylko to, co już tu jest
     fi
   fi
 fi
 
-if [ "$przed" = "$po" ] && [ "$wymus" -eq 0 ]; then
+if [ "$przed" = "$po" ] && [ "$wymus" -eq 0 ] && [ "$ponow" -eq 0 ]; then
   # Co minutę — więc nie do logu (1440 linijek na dobę), tylko do jednego
   # pliku, nadpisywanego: widać, że automat żyje i kiedy ostatnio sprawdzał.
-  ostatnio "bez zmian ($(skrot "$przed"))"
+  ostatnio "${czeka:-bez zmian ($(skrot "$przed"))}"
   exit 0
 fi
 
-powiedz "nowa wersja: $(skrot "$przed") → $(skrot "$po")"
+if [ "$przed" != "$po" ]; then
+  proba=0   # nowa wersja — próby poprzedniej jej nie dotyczą
+  powiedz "nowa wersja: $(skrot "$przed") → $(skrot "$po")"
+elif [ "$ponow" -eq 1 ]; then
+  powiedz "ponawiam przebudowę wersji $(skrot "$po") (próba $((proba + 1)))"
+else
+  powiedz "przebudowa wersji $(skrot "$po") na żądanie (--wymus)"
+fi
+proba=$((proba + 1))
+zapisz_probe
 
 # Kopia PRZED czymkolwiek. Aplikacja da się odtworzyć z repozytorium, plany nie.
 # Osobna pula kopii „przed aktualizacją” — przy częstych aktualizacjach
@@ -250,7 +294,13 @@ powiedz "kod pobrany"
 # Skrót commita do obrazu (w obrazie nie ma gita) — analiza ruchu zapisuje
 # go w każdym pliku jako wersję narzędzia (24.10.2026, badanie trenera).
 git -C "$KATALOG" rev-parse --short=7 HEAD > "$KATALOG/konsola/wersja-commit.txt"
-"${COMPOSE[@]}" up -d --build >> "$LOG" 2>&1
+if ! "${COMPOSE[@]}" up -d --build >> "$LOG" 2>&1; then
+  zapisz_probe || true
+  powiedz "UWAGA: przebudowa wersji $(skrot "$po") się nie udała (próba $proba) — zostaje poprzednia. Ponowię za $za_ile; szczegóły wyżej w logu"
+  ostatnio "UWAGA: przebudowa wersji $(skrot "$po") się nie udała (prób: $proba), ponowię za $za_ile"
+  exit 1
+fi
+rm -f "$PRZEBUDOWA"
 powiedz "konsola przebudowana i uruchomiona"
 # Stare obrazy po przebudowie — inaczej każda aktualizacja zostawia ~20 MB.
 sprzataj
@@ -258,6 +308,6 @@ sprzataj
 # Migracja bazy dzieje się przy starcie i wypisuje, co przenosi — warto mieć
 # to w logu obok reszty, a nie w osobnym miejscu.
 sleep 5
-"${COMPOSE[@]}" logs --tail 20 konsola >> "$LOG" 2>&1
+"${COMPOSE[@]}" logs --tail 20 konsola >> "$LOG" 2>&1 || true
 powiedz "gotowe"
 ostatnio "wdrożone $(skrot "$po")"

@@ -150,4 +150,5 @@ konsola/wersja-commit.txt
 # sprawdzenia i blokada przebiegu.
 aktualizacja-ostatnio.txt
 aktualizacja-testy.txt
+aktualizacja-przebudowa.txt*
 .aktualizacja.lock
