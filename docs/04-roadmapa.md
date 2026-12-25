@@ -1885,7 +1885,24 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
        zapisane”, a na pasku — ile wpisów czeka, „✓ Trening zapisany u trenera” albo co się nie zapisało
        i dlaczego (zostaje, aż klient dotknie „Rozumiem”).
      - Nowy przegląd `npm run przeglad-zapisu` i testy `zapis-klienta`, `ponowiony-zapis`.
-     - Zostaje: data serii i wagi to dzień wysłania, nie treningu; dwa urządzenia naraz (etap 4).
+     - Zostaje: data serii i wagi to dzień wysłania, nie treningu.
+
+200. **Kopie na komputerze trenera: baza i nagrania osobno, odtworzenie sprawdzone** (25.12.2026, etap 2 stabilizacji).
+     - Osobna data i osobne przypomnienie po 7 dniach dla bazy i dla nagrań (o nagraniach tylko, gdy jakieś są).
+       Dotąd pobranie samej bazy uciszało przypomnienie o nagraniach.
+     - Przerwane pobieranie nie liczy się jako kopia i nie zostawia na serwerze otwartych plików.
+     - Pobrana baza nie zawiera sesji logowania — znaleziony plik nie wpuści nikogo do konsoli.
+     - Test `odtworzenie-z-kopii` przechodzi całą drogę: pobranie, pusty katalog, odtworzenie, drugi serwer,
+       te same plany, linki, serie i nagrania. Kolejność w `konsola/README.md` poprawiona: baza, nagrania,
+       dopiero potem start — odwrotna kasowała nagrania.
+     - Odtwarzanie nagrań w przeglądarce też nie zostawia już otwartych plików po przewinięciu i zamknięciu.
+
+201. **Telefon i tablet naraz** (25.12.2026, etap 4 stabilizacji). Zapis niesie całą listę serii ćwiczenia, więc
+     ekran otwarty wcześniej kasował serie wpisane na drugim urządzeniu. Telefon dosyła teraz, z jakiej listy
+     wychodził (`bylo`), a serwer zmienia tylko serie ruszone na tym ekranie (`scalSerie` w `klient/zapis.js`,
+     jedna reguła dla serwera i telefonu). Ta sama seria poprawiona w obu miejscach — wygrywa zapis, który
+     dotarł później. Starsza aplikacja w telefonie działa jak dotąd. Po minucie w tle plan odświeża się sam.
+     Ocena i notatka: dalej wygrywa ostatni zapis.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
