@@ -6,21 +6,53 @@
  * czeka w kolejce, aż wróci połączenie.
  */
 
+import { podlaczAkcje } from "./akcje.js";
+import { ADRES_INSTRUKCJI, rysujInstalacje, rysujInstrukcje } from "./banery.js";
+import {
+  czyNaPewnoLatwe, dobieraCiezar, doborCiezaru, jakDobrac, krokCzasu, krokLiczby, naPowtorzeniaPlanu,
+  notkaKalibracji, objasnienieRPE, ocenaZmieniaLiczbe, oIle, podpowiedzSerii, poKorekcie, wlasnyCiezarDoWpisania,
+  wskazowkaMaksu, wskazowkaWlasnegoCiezaru,
+} from "./ciezary.js";
 import { kartaOtwarta, powrotZKarty, przyciskFilmu, zamknijKarte } from "./karta-cwiczenia.js";
+import {
+  kartaNagrania, komunikatNagrania, nowaOdpowiedz, otwarteNotatki, otworzNagranieZAdresu, oznaczObejrzane,
+  pozycjeOdTrenera, rysujNoweOdTrenera, uwagaTrenera, wyslijNagranieKlienta,
+} from "./nagrania.js";
+import { rysujModuly } from "./oddech-bieg.js";
+import {
+  BEZ_POLA_CIEZARU, cosZrobione, dopisekGumy, jednostka, kolumnyZadania, linijkaOstatnio, listaSerii, naCzas,
+  naMasieCiala, opisKroku, opisSerii, pustaSeria, seriaWpisana, serieWykonane, zapisSerii,
+} from "./opis-serii.js";
+import { rysujPomiary } from "./pomiary.js";
+import {
+  $, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko, zeZnakiem,
+} from "./pomocnicze.js";
+import { KLUCZ_HISTORII, rysujHistorie, wczytajHistorie } from "./postep.js";
+import {
+  odrzucPropozycjePowiadomien, propozycjaPowiadomienOdrzucona, przelaczPowiadomienia, rysujPowiadomienia,
+  sprawdzPowiadomienia, stanPowiadomien,
+} from "./powiadomienia.js";
+import {
+  korektaZListy, krokiDnia, nastepnaNiezrobiona, oznaczWProwadzeniu, prowadzenie, prowadzenieTegoDnia,
+  przejdzDoCwiczenia, stanProwadzenia, topSetyDnia, wczytajProwadzenie, zapiszProwadzenie,
+} from "./prowadzenie.js";
+import {
+  licznikPrzerw, panelPrzerwy, przelacznikPrzerw, uruchomOdliczanie, zatrzymajOdliczanie, zostaloSekund,
+} from "./przerwa.js";
+import { biezacy, dzienBiezacy, pierwszyNiezrobiony, TOKEN, tydzienWidoku, ustawBiezacy } from "./stan.js";
 import { nalozCzekajace, utworzKolejke } from "./zapis.js";
 
-const TOKEN = location.pathname.split("/")[2] ?? "";
+// Ekrany z osobnych plików wołają te funkcje przez `akcje.js`.
+podlaczAkcje({ wyslij, rysuj, otworz, zapiszWidokLokalnie, rysujPanel });
+
+/** Plan na ekranie. Podmienia go zapis i start aplikacji; ekrany czytają go ze `stan.js`. */
+export let widok = null;
+export function ustawWidok(nowy) { widok = nowy; }
+
 const KLUCZ_WIDOKU = `widok-${TOKEN}`;
-const KLUCZ_HISTORII = `historia-${TOKEN}`;
-const KLUCZ_INSTALACJI = `instalacja-${TOKEN}`;
 const KLUCZ_ZWINIECIA_POMIAROW = `pomiary-zwiniete-${TOKEN}`;
 const KLUCZ_USUNIECIA_POMIAROW = `pomiary-usuniete-${TOKEN}`;
 const KLUCZ_ZWINIECIA_JAK = `jak-trenowac-zwiniete-${TOKEN}`;
-const RZYMSKIE = ["I", "II", "III", "IV", "V"];
-
-let widok = null;
-let historia = null;           // wszystkie cykle — dociągana przy otwarciu postępu
-let biezacy = null;            // { tydzien, dzien }
 const otwarteWykonania = new Set();   // positionId z rozwiniętymi polami „co poszło"
 
 /**
@@ -51,18 +83,7 @@ let jakTrenowacZwiniete = (() => {
   try { return localStorage.getItem(KLUCZ_ZWINIECIA_JAK) === "1"; } catch { return false; }
 })();
 
-const $ = (s) => document.querySelector(s);
-const el = (tag, klasa, tekst) => {
-  const e = document.createElement(tag);
-  if (klasa) e.className = klasa;
-  if (tekst !== undefined) e.textContent = tekst;
-  return e;
-};
-const liczba = (n) => Number(n).toFixed(1).replace(".", ",").replace(",0", "");
-
 const TEKST_OFFLINE = "Offline — zapiszę, gdy wróci zasięg";
-/** Tabela RPE kończy się na piętnastu powtórzeniach — tyle samo, co POWT_MAX w silniku. */
-const MAKS_POWTORZEN = 15;
 
 // ── zapis: kolejka w telefonie ─────────────────────────────────────
 //
@@ -368,7 +389,7 @@ function ustawEkran(id) {
   // Po powrocie z treningu nie ma już wybranego dnia, więc „w przód" pokazałoby
   // pusty ekran. Zamiast tego wracamy do listy.
   const cel = ["#ekran-trening", "#ekran-seria"].includes(id) && !biezacy ? EKRAN_GLOWNY : id;
-  if (cel === EKRAN_GLOWNY) biezacy = null;
+  if (cel === EKRAN_GLOWNY) ustawBiezacy(null);
   pokazEkran(cel);
   PRZYGOTUJ[cel]?.();
   return cel;
@@ -491,64 +512,6 @@ function rysuj({ pomiary = true } = {}) {
  * Postęp klienta. Wszystko liczy się z tego, co sam wpisał przy ćwiczeniach —
  * nie ma tu osobnego formularza do wypełniania poza wagą.
  */
-/**
- * Historia przez wszystkie cykle.
- *
- * Pobierana osobno i tylko przy otwarciu ekranu postępu: widok treningu wraca
- * z serwera przy każdym dotknięciu oceny, a historii nie ma po co przeliczać
- * dwadzieścia razy w trakcie jednego treningu. Zapisujemy ją lokalnie, więc
- * przy następnym wejściu widać ją od razu, także bez zasięgu.
- */
-async function wczytajHistorie() {
-  const zapamietana = czytaj(KLUCZ_HISTORII);
-  if (zapamietana && !historia) {
-    try { historia = JSON.parse(zapamietana); } catch { /* uszkodzone — pobierzemy */ }
-  }
-  try {
-    const odp = await fetch(`/api/klient/${TOKEN}/historia`);
-    if (odp.ok) {
-      historia = await odp.json();
-      try { localStorage.setItem(KLUCZ_HISTORII, JSON.stringify(historia)); } catch { /* pełna pamięć */ }
-    }
-  } catch { /* brak sieci — zostaje zapamiętana */ }
-}
-
-/** `100 → 112,5 → 125` */
-function ciagLiczb(wartosci) {
-  return wartosci.map((w) => liczba(w)).join(" → ");
-}
-
-function rysujHistorie(kontener) {
-  if (!historia || historia.razem.cykli < 2) return;
-
-  const blok = el("div", "cwiczenie");
-  blok.append(el("div", "modul-tytul", "Przez wszystkie cykle"));
-
-  const miesiace = historia.razem.dniWspolpracy === null
-    ? null : Math.round(historia.razem.dniWspolpracy / 30);
-  const czesci = [`${historia.razem.cykli} cykle`];
-  if (miesiace) czesci.push(`${miesiace} ${miesiace === 1 ? "miesiąc" : "miesięcy"}`);
-  if (historia.razem.zaplanowanych > 0) {
-    czesci.push(`${historia.razem.ukonczonych} z ${historia.razem.zaplanowanych} treningów`);
-  }
-  blok.append(el("div", "modul-poziom", czesci.join(" · ")));
-
-  if (historia.cwiczenia.length === 0) {
-    blok.append(el("p", "brama",
-      "Gdy to samo ćwiczenie wróci w kolejnym cyklu, zobaczysz tu, jak zmienił się ciężar."));
-  }
-  for (const c of historia.cwiczenia) {
-    const w = el("div", "modul-blok");
-    w.append(el("span", "nazwa", c.nazwa));
-    const zmiana = c.zmianaProc === null ? ""
-      : `  (${c.zmianaProc > 0 ? "+" : ""}${String(c.zmianaProc).replace(".", ",")}%)`;
-    w.append(el("span", "tresc", `${ciagLiczb(c.punkty.map((p) => p.oneRM))} kg${zmiana}`));
-    blok.append(w);
-  }
-  blok.append(el("p", "brama", "Szacowany ciężar maksymalny na wejściu w każdy cykl."));
-  kontener.append(blok);
-}
-
 function rysujPostep() {
   const p = widok.postep;
   const kontener = $("#postep");
@@ -688,204 +651,6 @@ function rysujPostep() {
   }
 }
 
-const zeZnakiem = (n) => `${n > 0 ? "+" : ""}${liczba(n)}`;
-
-/**
- * Oddech i bieg — to, co klient robi między treningami na siłowni.
- * Trener wypełnia dane w konsoli; tutaj są tylko do czytania.
- */
-/**
- * „Twój postęp” schowany (trener, 17.10.2026: „usuńmy na razie zakładkę
- * »twój postęp« z treningu — dodamy ją kiedyś, jak będzie lepiej
- * dopracowana”). Ekran i jego kod zostają — wraca jednym przełącznikiem.
- * W pamięci telefonu `postep-widoczny` = „1” pokazuje go (przegląd klienta
- * i podgląd trenera), u klientów go nie ma.
- */
-const POSTEP_WIDOCZNY = (() => {
-  try { return localStorage.getItem("postep-widoczny") === "1"; } catch { return false; }
-})();
-
-function rysujModuly() {
-  $("#pokaz-postep").classList.toggle("ukryty", !POSTEP_WIDOCZNY);
-  const m = widok.moduly;
-  const dawka = m?.oddech?.dawka ?? null;
-  const tygodnie = m?.bieg?.tygodnie ?? [];
-  const jest = Boolean(dawka) || tygodnie.length > 0;
-
-  $("#pokaz-moduly").classList.toggle("ukryty", !jest);
-  const kontener = $("#moduly");
-  kontener.replaceChildren();
-  if (!jest) return;
-
-  if (dawka) kontener.append(kartaOddechu(dawka, m.oddech));
-
-  if (tygodnie.length > 0) {
-    // Zasady z arkusza (BIEG) jednym akapitem — raz, nad tygodniami.
-    kontener.append(el("p", "modul-wstep",
-      "Biegnij czas, nie kilometry — dystans to szacunek. Tempo jest celem, tętno podajemy "
-      + "tylko orientacyjnie. Jeśli na biegu spokojnym nie da się mówić pełnym zdaniem, zwolnij "
-      + "niezależnie od zegarka. Tydzień 4 jest celowo lżejszy."));
-  }
-  // Rozwinięty tydzień, w którym klient jest w planie siłowym; reszta zwinięta.
-  const biezacy = Math.min(pierwszyNiezrobiony()?.tydzien ?? 1, 6);
-  for (const t of tygodnie) {
-    const karta = el("details", "cwiczenie modul-bieg");
-    karta.open = t.tydzien === biezacy;
-    const naglowek = el("summary", "modul-tytul");
-    naglowek.append(el("span", "", `Bieg · tydzień ${t.tydzien}${t.tydzien === 4 ? " (lżejszy)" : ""}`),
-      el("span", "modul-ile", `${t.jednostki.length} ${odmiana(t.jednostki.length, ["bieg", "biegi", "biegów"])}`
-        + ` · ${t.jednostki.reduce((a, j) => a + j.minutRazem, 0)} min`));
-    karta.append(naglowek);
-    for (const j of t.jednostki) karta.append(jednostkaBiegu(j));
-    kontener.append(karta);
-  }
-}
-
-/** „05:15" → „5:15". */
-const tempoKrotko = (t) => (t || "").replace(/^0/, "");
-
-/**
- * Jedna jednostka biegowa — od 27.09.2026 rozpisana na tempie i czasie
- * (trener): nazwa i czas, duże tempo części głównej, przebieg krok po kroku,
- * a drobno szacowany dystans i tętno „orientacyjnie".
- */
-function jednostkaBiegu(j) {
-  const w = el("div", "jednostka-biegu");
-  const gora = el("div", "jb-gora");
-  gora.append(el("span", "nazwa", j.typ), el("span", "czas", `${j.minutRazem} min`));
-  w.append(gora);
-  if (j.tempoTekst) {
-    const tempo = el("div", "jb-tempo");
-    tempo.append(el("span", "duze", tempoKrotko(j.tempoTekst)), el("span", "jednostka", " /km"));
-    if (j.powtorzen) tempo.append(el("span", "dopisek", " na odcinkach"));
-    w.append(tempo);
-  }
-  if (j.kroki?.length > 1) {
-    const lista = el("ol", "jb-kroki");
-    for (const k of j.kroki) lista.append(el("li", "", k));
-    w.append(lista);
-  }
-  const drobne = [];
-  if (j.powtorzen && j.tempoSpokojneTekst) {
-    drobne.push(`rozgrzewka, trucht i schłodzenie: ${tempoKrotko(j.tempoSpokojneTekst)} /km`);
-  }
-  if (j.dystansKm !== null) drobne.push(`≈ ${liczba(j.dystansKm)} km`);
-  // Bez wieku i bez zmierzonego HR max tętna nie da się policzyć — to zwykłe
-  // niedopełnione pole, nie awaria. Pytamy o liczbę, bo to ona ma się pokazać.
-  if (j.strefa?.odUd != null) drobne.push(`tętno orientacyjnie ${j.strefa.odUd}–${j.strefa.doUd}`);
-  if (drobne.length) w.append(el("div", "jb-drobne", drobne.join(" · ")));
-  return w;
-}
-
-/**
- * Trening oddechowy — dawka z testu TWOT i przy każdym kroku to, JAK go
- * zrobić: teksty trenera z arkusza (zakładka ODDECH). Do 27.09.2026 klient
- * widział samą dawkę w skrótach („Breathe Light, głód powietrza 3/10") i nie
- * było wiadomo, o co chodzi.
- */
-function kartaOddechu(dawka, oddech) {
-  const o = oddech.objasnienia ?? {};
-  const karta = el("div", "cwiczenie modul-oddech");
-  karta.append(el("div", "modul-tytul", "Trening oddechowy"));
-  if (dawka.zatrzymane) {
-    karta.append(el("p", "brama", dawka.brama));
-    return karta;
-  }
-  if (o.wstep) karta.append(el("p", "modul-wstep", o.wstep));
-  karta.append(el("div", "modul-poziom", dawka.czestotliwosc.replace("×/tydz", "× w tygodniu")));
-  const twot = oddech.wejscie?.twot;
-  karta.append(el("div", "drobne",
-    `Poziom: ${dawka.poziom}${twot != null ? ` · Twój wynik TWOT: ${liczba(twot)} s` : ""}`));
-
-  const kroki = el("ol", "kroki-oddechu");
-  for (const [litera, nazwa, tresc] of [
-    ["A", "Rozgrzewka", dawka.blokA], ["B", "Praca", dawka.blokB], ["C", "Wyciszenie", dawka.blokC],
-  ]) {
-    const k = el("li", "krok-oddechu");
-    k.append(el("div", "krok-nazwa", nazwa), el("div", "krok-dawka", tresc));
-    // Technika tylko tam, gdzie jest co robić — „bez bezdechów" jej nie ma.
-    if (!/^bez /.test(tresc)) {
-      for (const t of o.technika?.[litera] ?? []) {
-        const p = el("p", "krok-jak");
-        p.append(el("strong", "", `${t.nazwa}: `), document.createTextNode(t.tekst));
-        k.append(p);
-      }
-    }
-    kroki.append(k);
-  }
-  karta.append(kroki);
-  karta.append(el("p", "brama", dawka.brama));
-
-  if (o.przerwij?.length) {
-    const stop = el("div", "oddech-stop");
-    stop.append(el("strong", "", "Przerwij, gdy: "), document.createTextNode(o.przerwij.join(" ")));
-    karta.append(stop);
-  }
-  for (const [tytul, punkty] of [
-    ["Jak zmierzyć TWOT?", [...(o.pomiar ?? []), ...(o.coMowi ?? [])]],
-    ["Kiedy powtórzyć test?", o.retest ?? []],
-  ]) {
-    if (!punkty.length) continue;
-    const d = el("details", "rpe");
-    d.append(el("summary", "", tytul));
-    const lista = el("ul", "punkty");
-    for (const p of punkty) lista.append(el("li", "", p));
-    d.append(lista);
-    karta.append(d);
-  }
-  return karta;
-}
-
-// ── dobieranie ciężaru według RPE ──────────────────────────────────
-//
-// Druga droga na start cyklu: bez serii maksymalnych. Klient bierze się od
-// razu za trening, dobiera ciężar tak, żeby zgadzał się z RPE z planu, i wpisuje
-// serię — serwer liczy z niej 1RM, a z niego resztę planu (`kalibracja.ts`).
-//
-// Cała ta droga stoi na jednym warunku: klient musi wiedzieć, co znaczy
-// „RPE 8". Stąd objaśnienie przy każdym miejscu, w którym ma dobrać ciężar —
-// zwinięte, bo po pierwszym treningu nikt go już nie potrzebuje.
-
-/**
- * Ile powtórzeń w zapasie przy danym RPE: 8 → „2", 7,5 → „2–3".
- * To definicja skali, nie reguła planu — dlatego może stać w telefonie.
- */
-const wZapasie = (rpe) => {
-  const z = 10 - rpe;
-  return Number.isInteger(z) ? String(z) : `${Math.floor(z)}–${Math.ceil(z)}`;
-};
-
-/** Jedno zdanie: jaki ciężar wziąć, żeby zgadzał się z planem. */
-function jakDobrac(powtorzenia, rpe) {
-  if (rpe >= 10) return `Weź taki ciężar, żeby ${powtorzenia}. powtórzenie było ostatnim, `
-    + "jakie zrobisz czysto.";
-  return `Weź taki ciężar, żeby po ${powtorzenia}. powtórzeniu mieć jeszcze `
-    + `${wZapasie(rpe)} w zapasie.`;
-}
-
-/**
- * Uwaga trenera do ćwiczenia (30.10.2026) — zwinięta, rozwija się dotknięciem.
- * Trener: „na liście i w panelu ma być widoczna — może nie od razu, ale
- * w formie rozwijanej, żeby nie zajmowała dużo miejsca”. Rozwinięta zostaje
- * rozwinięta, gdy lista się przerysuje (po każdej ocenie i serii) — i ta sama
- * na liście i w panelu, do zamknięcia aplikacji. Tekst trenera nie idzie przez
- * słownik (`translate="no"`): w planie po angielsku przychodzi z serwera
- * już przetłumaczony.
- */
-const otwarteUwagi = new Set();
-function uwagaTrenera(c) {
-  if (!c?.uwaga?.length) return null;
-  const blok = el("details", "uwaga-trenera");
-  blok.open = otwarteUwagi.has(c.positionId);
-  blok.ontoggle = () => (blok.open ? otwarteUwagi.add(c.positionId) : otwarteUwagi.delete(c.positionId));
-  blok.append(el("summary", "", "Uwaga trenera"));
-  const tresc = el("div", "uwaga-tresc");
-  tresc.setAttribute("translate", "no");
-  for (const linia of c.uwaga) tresc.append(el("p", "", linia));
-  blok.append(tresc);
-  return blok;
-}
-
 /**
  * Notatka i nagrania klienta przy ćwiczeniu (29.11.2026). Trener: „opcja przy
  * każdym ćwiczeniu, żeby klient mógł dopisać uwagi”, potem nagrania z jego
@@ -895,7 +660,6 @@ function uwagaTrenera(c) {
  * jako przypomnienie („Twoja notatka z T1: …”), bez przełączników. Zwinięte
  * jak uwaga trenera; rozwinięte zostaje rozwinięte do zamknięcia aplikacji.
  */
-const otwarteNotatki = new Set();
 const ZGODA_NAGRAN = "zgoda-nagrania";
 function notatkaINagrania(c) {
   if (!c || !biezacy) return null;
@@ -1008,402 +772,6 @@ function notatkaINagrania(c) {
   }
   return blok;
 }
-
-/*
- * Nowe od trenera (29.11.2026). Trener: „klient powinien dostawać
- * powiadomienie o tym, że trener dodał komentarz do filmu”. Na górze
- * aplikacji karta z odpowiedzią, której klient jeszcze nie oglądał
- * (`odpowiedzData` nowsza niż zapamiętana na tym telefonie); „Zobacz”
- * otwiera trening z tym ćwiczeniem i rozwija notatkę z nagraniem.
- */
-const KLUCZ_OBEJRZANYCH = `obejrzane-${TOKEN}`;
-let obejrzane = (() => {
-  try { return JSON.parse(localStorage.getItem(KLUCZ_OBEJRZANYCH) ?? "{}") ?? {}; } catch { return {}; }
-})();
-const nowaOdpowiedz = (n) => Boolean(n.odpowiedzData && n.odpowiedzData > (obejrzane[n.id] ?? ""));
-function oznaczObejrzane(n) {
-  if (!n.odpowiedzData) return;
-  obejrzane[n.id] = n.odpowiedzData;
-  try { localStorage.setItem(KLUCZ_OBEJRZANYCH, JSON.stringify(obejrzane)); } catch { /* do zamknięcia aplikacji */ }
-}
-/** Nagrania z odpowiedzią i odpowiedź na notatkę — wszystko „od trenera” przy ćwiczeniu w tygodniu. */
-function pozycjeOdTrenera(c, tydzien) {
-  return [...(c.nagrania ?? []),
-    ...(c.notatkaOdpowiedz ? [{ id: `notatka-${c.positionId}-${tydzien}`, odpowiedzData: c.notatkaOdpowiedz.data, rodzaj: "notatka" }] : [])];
-}
-function noweOdTrenera() {
-  const lista = [];
-  for (const t of widok?.tygodnie ?? []) {
-    for (const d of t.dni) {
-      for (const c of d.cwiczenia) {
-        for (const n of pozycjeOdTrenera(c, t.tydzien)) {
-          if (n.id === otwieraneNagranie || nowaOdpowiedz(n)) lista.push({ t, d, c, n });
-        }
-      }
-    }
-  }
-  return lista.sort((a, b) => (b.n.odpowiedzData ?? "").localeCompare(a.n.odpowiedzData ?? ""));
-}
-function pokazNagranie({ t, d, c, n }) {
-  oznaczObejrzane(n);
-  biezacy = { tydzien: t.tydzien, dzien: d.dzien };
-  otwarteNotatki.add(`${c.positionId}/${t.tydzien}`);
-  otworz("#ekran-trening");
-  requestAnimationFrame(() => {
-    document.querySelector(`details.notatka-klienta[data-klucz="${CSS.escape(`${c.positionId}/${t.tydzien}`)}"]`)
-      ?.scrollIntoView({ block: "center" });
-  });
-  rysujNoweOdTrenera();
-}
-function rysujNoweOdTrenera() {
-  const karta = $("#nowe-od-trenera");
-  const lista = widok ? noweOdTrenera().filter(({ n }) => nowaOdpowiedz(n)) : [];
-  karta.classList.toggle("ukryty", !lista.length);
-  if (!lista.length) return karta.replaceChildren();
-  const { t, c, n } = lista[0];
-  const opis = el("span", "nowe-opis");
-  opis.append(el("strong", "", "💬 Nowe od trenera"),
-    el("span", "", n.rodzaj === "notatka" ? "Odpowiedź na Twoją notatkę:" : "Odpowiedź na Twoje nagranie:"));
-  // Nazwa ćwiczenia bez tłumaczenia, „tydzień N” — po angielsku też.
-  const gdzie = el("span", "nowe-gdzie");
-  const nazwa = el("span", "", c.nazwa);
-  nazwa.setAttribute("translate", "no");
-  gdzie.append(nazwa, el("span", "", ` · tydzień ${numerTygodnia(t)}`));
-  opis.append(gdzie);
-  if (lista.length > 1) opis.append(el("span", "drobne", `i jeszcze ${lista.length - 1}`));
-  const zobacz = el("button", "glowny maly", "Zobacz");
-  zobacz.onclick = () => pokazNagranie(lista[0]);
-  karta.replaceChildren(opis, zobacz);
-}
-
-/**
- * Wejście z powiadomienia: `/k/<token>?nagranie=<id>` — od razu to ćwiczenie.
- * Raz; potem adres bez parametru, żeby odświeżenie nie skakało.
- */
-let otwieraneNagranie = new URLSearchParams(location.search).get("nagranie");
-function otworzNagranieZAdresu() {
-  if (!otwieraneNagranie || !widok) return;
-  const cel = noweOdTrenera().find(({ n }) => n.id === otwieraneNagranie);
-  otwieraneNagranie = null;
-  history.replaceState(null, "", location.pathname);
-  if (cel) pokazNagranie(cel);
-}
-
-/*
- * Powiadomienia na telefon (29.11.2026): Web Push. Android — w przeglądarce;
- * iPhone/iPad — dopiero z aplikacji dodanej do ekranu początkowego (iOS 16.4+).
- * Stan: „nieobslugiwane”, „ios-dodaj”, „zablokowane”, „wylaczone”, „wlaczone”.
- */
-const KLUCZ_PROPOZYCJI_POWIADOMIEN = `powiadomienia-nie-${TOKEN}`;
-let stanPowiadomien = "nieobslugiwane";
-const propozycjaPowiadomienOdrzucona = () => {
-  try { return localStorage.getItem(KLUCZ_PROPOZYCJI_POWIADOMIEN) === "1"; } catch { return false; }
-};
-const odrzucPropozycjePowiadomien = () => {
-  try { localStorage.setItem(KLUCZ_PROPOZYCJI_POWIADOMIEN, "1"); } catch { /* trudno */ }
-};
-const wspieraPowiadomienia = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const zB64u = (s) => {
-  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
-  return Uint8Array.from(b, (z) => z.charCodeAt(0));
-};
-async function subskrypcjaTelefonu() {
-  if (!wspieraPowiadomienia()) return null;
-  const reg = await navigator.serviceWorker.getRegistration("/");
-  return reg ? reg.pushManager.getSubscription() : null;
-}
-async function sprawdzPowiadomienia() {
-  const ua = navigator.userAgent;
-  const apple = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  if (!wspieraPowiadomienia()) stanPowiadomien = apple && !jestDodana() ? "ios-dodaj" : "nieobslugiwane";
-  else if (Notification.permission === "denied") stanPowiadomien = "zablokowane";
-  else {
-    let sub = null;
-    try { sub = await subskrypcjaTelefonu(); } catch { /* jak bez subskrypcji */ }
-    stanPowiadomien = sub && Notification.permission === "granted" ? "wlaczone" : "wylaczone";
-    // Serwer mógł zgubić subskrypcję (np. przeniesienie) — odnawiamy po cichu.
-    if (sub && stanPowiadomien === "wlaczone") {
-      fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subskrypcja: sub.toJSON() }) }).catch(() => {});
-    }
-  }
-  rysujPowiadomienia();
-}
-const OPIS_POWIADOMIEN = {
-  nieobslugiwane: "Ta przeglądarka nie pokazuje powiadomień",
-  "ios-dodaj": "Na iPhonie najpierw dodaj aplikację do ekranu początkowego i otwórz ją stamtąd",
-  zablokowane: "Zablokowane w ustawieniach telefonu — odblokuj je dla tej strony",
-  wylaczone: "Wyłączone — dotknij, żeby wiedzieć, kiedy trener odpowie",
-  wlaczone: "Włączone na tym telefonie — dotknij, żeby wyłączyć",
-};
-function rysujPowiadomienia() {
-  // Tylko gdy trener włączył nagrania — o nich są powiadomienia.
-  $("#pokaz-powiadomienia").classList.toggle("ukryty", !widok?.nagrania);
-  $("#opis-powiadomien").textContent = OPIS_POWIADOMIEN[stanPowiadomien];
-}
-async function przelaczPowiadomienia() {
-  if (stanPowiadomien === "ios-dodaj") {
-    await okienko({ tytul: "Powiadomienia na iPhonie", akapity: [
-      "iPhone pokazuje powiadomienia tylko z aplikacji dodanej do ekranu początkowego.",
-      "Dotknij ikony udostępniania (kwadrat ze strzałką), potem „Do ekranu początkowego”. Otwórz aplikację z ikony i włącz powiadomienia w „Więcej”.",
-    ], tak: "Rozumiem" });
-    return;
-  }
-  if (stanPowiadomien === "nieobslugiwane" || stanPowiadomien === "zablokowane") {
-    await okienko({ tytul: "Powiadomienia", akapity: [OPIS_POWIADOMIEN[stanPowiadomien] + "."], tak: "Rozumiem" });
-    return;
-  }
-  try {
-    if (stanPowiadomien === "wlaczone") {
-      const sub = await subskrypcjaTelefonu();
-      if (sub) {
-        await fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "DELETE", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ endpoint: sub.endpoint }) });
-        await sub.unsubscribe();
-      }
-    } else {
-      if (await Notification.requestPermission() !== "granted") { await sprawdzPowiadomienia(); return; }
-      const { klucz } = await (await fetch(`/api/klient/${TOKEN}/powiadomienia`)).json();
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: zB64u(klucz) });
-      const odp = await fetch(`/api/klient/${TOKEN}/powiadomienia`, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subskrypcja: sub.toJSON() }) });
-      if (!odp.ok) { await sub.unsubscribe(); throw new Error(); }
-      odrzucPropozycjePowiadomien();
-    }
-  } catch {
-    alert("Nie udało się zmienić powiadomień — sprawdź zasięg i spróbuj jeszcze raz.");
-  }
-  await sprawdzPowiadomienia();
-  rysuj();
-}
-$("#pokaz-powiadomienia").onclick = () => przelaczPowiadomienia();
-// „Więcej” → „Licznik przerw”: włącza / wyłącza i przywraca ukryty przycisk w treningu.
-$("#ustaw-przerwy").onclick = () => { pisz(KLUCZ_PRZYCISKU_PRZERW, null); ustawLicznikPrzerw(!licznikPrzerw()); };
-
-function komunikatNagrania(p, tekst) {
-  p.textContent = tekst;
-  p.classList.remove("ukryty");
-}
-
-/** Jedno nagranie: odtwarzacz, komentarz i ocena trenera, usunięcie. */
-function kartaNagrania(n) {
-  const k = el("div", "nagranie-klienta");
-  const wideo = el("video");
-  wideo.controls = true;
-  wideo.preload = "metadata";
-  wideo.playsInline = true;
-  wideo.src = `/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`;
-  k.append(wideo);
-  if (n.ocena || n.komentarz) {
-    const kom = el("div", `komentarz-trenera ${n.ocena === "technika OK" ? "ok" : n.ocena ? "popraw" : ""}`);
-    kom.append(el("strong", "", n.ocena ? `Trener: ${n.ocena === "technika OK" ? "✓ technika OK" : "△ do poprawy"}` : "Trener:"));
-    if (n.komentarz) {
-      const t = el("p", "", n.komentarz);
-      t.setAttribute("translate", "no");
-      kom.append(t);
-    }
-    k.append(kom);
-  }
-  // Zdjęcia z zaznaczeniami i filmy od trenera w odpowiedzi (29.11.2026).
-  if (n.odpowiedzi?.length) {
-    const odp = el("div", "komentarz-trenera odpowiedzi-trenera");
-    odp.append(el("strong", "", "Od trenera:"));
-    for (const o of n.odpowiedzi) {
-      const adres = `/api/klient/${TOKEN}/odpowiedz?id=${encodeURIComponent(o.id)}`;
-      if (o.typ.startsWith("image/")) {
-        const a = el("a");
-        a.href = adres;
-        a.target = "_blank";
-        a.rel = "noopener";
-        const img = el("img");
-        img.src = adres;
-        img.alt = "Zaznaczenia trenera";
-        img.loading = "lazy";
-        a.append(img);
-        odp.append(a);
-      } else {
-        const v = el("video");
-        v.controls = true;
-        v.preload = "metadata";
-        v.playsInline = true;
-        v.src = adres;
-        odp.append(v);
-      }
-    }
-    k.append(odp);
-  }
-  if (!n.ocena && !n.komentarz && !n.odpowiedzi?.length) {
-    k.append(el("p", "drobne", "Trener jeszcze nie skomentował."));
-  }
-  const usun = el("button", "poboczny maly", "Usuń nagranie");
-  usun.onclick = async () => {
-    const tak = await okienko({ tytul: "Usunąć nagranie?", akapity: ["Trener też przestanie je widzieć."],
-      tak: "Usuń", nie: "Zostaw" });
-    if (!tak) return;
-    try {
-      const odp = await fetch(`/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`, { method: "DELETE" });
-      if (!odp.ok) throw new Error();
-      const nowy = await odp.json();
-      if (nowy?.tygodnie) { widok = nowy; zapiszWidokLokalnie(); }
-      rysuj();
-    } catch {
-      alert("Nie udało się usunąć — sprawdź zasięg i spróbuj jeszcze raz.");
-    }
-  };
-  k.append(usun);
-  return k;
-}
-
-/** Wysłanie nagrania: długość i rozmiar sprawdzone przed wysłaniem, pasek postępu. */
-async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
-  const { maksS, maksMB } = widok.nagrania;
-  if (plikWideo.size > maksMB * 1024 * 1024) {
-    komunikatNagrania(postep, `Nagranie jest za duże (najwięcej ${maksMB} MB). Nagraj krótszy fragment — do ${maksS} s.`);
-    return;
-  }
-  const dlugosc = await new Promise((gotowe) => {
-    const v = document.createElement("video");
-    v.preload = "metadata";
-    v.onloadedmetadata = () => { gotowe(v.duration); URL.revokeObjectURL(v.src); };
-    v.onerror = () => gotowe(null);
-    v.src = URL.createObjectURL(plikWideo);
-  });
-  if (dlugosc && Number.isFinite(dlugosc) && dlugosc > maksS + 2) {
-    komunikatNagrania(postep, `Nagranie trwa ${Math.round(dlugosc)} s — najwyżej ${maksS} s. Przytnij je w galerii telefonu.`);
-    return;
-  }
-  const adres = `/api/klient/${TOKEN}/nagranie?planId=${encodeURIComponent(widok.planId)}`
-    + `&positionId=${encodeURIComponent(c.positionId)}&tydzien=${tydzien}`;
-  komunikatNagrania(postep, "Wysyłam… 0%");
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", adres);
-  xhr.setRequestHeader("content-type", plikWideo.type || "video/mp4");
-  xhr.upload.onprogress = (e) => {
-    if (e.lengthComputable) postep.textContent = `Wysyłam… ${Math.round((e.loaded / e.total) * 100)}%`;
-  };
-  xhr.onload = () => {
-    let odp = null;
-    try { odp = JSON.parse(xhr.responseText); } catch { /* nie JSON */ }
-    if (xhr.status >= 200 && xhr.status < 300 && odp?.tygodnie) {
-      widok = odp;
-      zapiszWidokLokalnie();
-      otwarteNotatki.add(`${c.positionId}/${tydzien}`);
-      rysuj();
-    } else {
-      komunikatNagrania(postep, odp?.blad ?? "Nie udało się wysłać nagrania. Spróbuj jeszcze raz.");
-    }
-  };
-  xhr.onerror = () => komunikatNagrania(postep, "Nie udało się wysłać — sprawdź zasięg i spróbuj jeszcze raz.");
-  xhr.send(plikWideo);
-}
-
-/** „Co to jest RPE?" — zwinięte objaśnienie skali. */
-function objasnienieRPE() {
-  const d = el("details", "rpe");
-  d.append(el("summary", "", "Co to jest RPE?"));
-  d.append(el("p", "", "RPE mówi, jak ciężka ma być seria. Najprościej liczyć, "
-    + "ile powtórzeń zostaje Ci w zapasie — ile jeszcze zrobiłbyś czysto, "
-    + "gdybyś nie przerwał."));
-  const tabela = el("div", "rpe-tabela");
-  for (const [rpe, opis] of [
-    ["10", "nic w zapasie — więcej się nie da"],
-    ["9", "1 w zapasie"],
-    ["8", "2 w zapasie"],
-    ["7", "3 w zapasie"],
-    ["6", "4 i więcej"],
-  ]) {
-    tabela.append(el("span", "rpe-liczba", `RPE ${rpe}`), el("span", "", opis));
-  }
-  d.append(tabela);
-  d.append(el("p", "", "Połówki leżą pomiędzy: RPE 7,5 to 2–3 w zapasie."));
-  d.append(el("p", "", "Przykład: „8 powt. · RPE 8” — ciężar, przy którym po ósmym "
-    + "powtórzeniu czujesz, że dwa kolejne jeszcze byś zrobił. Wyszło za lekko? "
-    + "Dołóż w następnej serii i wpisz ją — policzę od nowa."));
-  return d;
-}
-
-/** Dla ćwiczenia bez ciężaru: jak go dobrać i co się stanie z wpisaną serią. */
-function wskazowkaDoboru(c) {
-  const blok = el("div", "dobor");
-  blok.append(el("p", "", `${jakDobrac(c.powtorzenia, c.rpe)} `
-    + "Wpisz, co podniosłeś — z tej serii policzę Twoje ciężary na cały plan."));
-  blok.append(objasnienieRPE());
-  return blok;
-}
-
-/** Na panelu stoi „dobierz” — ciężaru z planu jeszcze nie ma, klient go wybiera. */
-const dobieraCiezar = (c) => Boolean(c.dobierzCiezar || c.ciezarWybieraKlient);
-
-/** Czy przy ćwiczeniu jest już pełna seria — ta, z której policzymy ciężar. */
-const seriaWpisana = (c) =>
-  (c.serieWykonane ?? []).some((x) => x?.ciezar > 0 && x?.powtorzenia > 0)
-  || (c.ciezarWykonany > 0 && c.powtorzeniaWykonane > 0);
-
-/**
- * Instrukcja doboru ciężaru — tylko do chwili, w której klient wpisze serię.
- *
- * Zgłoszone z testów na żywym planie: po wpisaniu serii instrukcja wisiała
- * dalej i wyglądało to tak, jakby wpis nie zadziałał. Po wpisie zostaje jedno
- * zdanie. Zwykle widać je ułamek sekundy, zanim wróci policzony ciężar —
- * na dłużej zostaje tylko bez zasięgu, kiedy seria czeka w kolejce.
- */
-function doborCiezaru(c) {
-  if (seriaWpisana(c)) {
-    return el("p", "dobor dobor-zapisane", "✓ Seria zapisana — z niej policzę Twój ciężar.");
-  }
-  // Seria bez pary — sam ciężar albo same powtórzenia. Z niej nic się nie
-  // policzy, a bez tego zdania klient widzi tylko, że instrukcja dalej wisi.
-  const polowka = (c.serieWykonane ?? []).find((x) => !pustaSeria(x));
-  if (polowka) {
-    const blok = wskazowkaDoboru(c);
-    blok.prepend(el("p", "dobor-brakuje", polowka.ciezar
-      ? "Dopisz powtórzenia do serii — bez nich nie policzę ciężaru."
-      : "Dopisz ciężar do serii — bez niego nie policzę reszty planu."));
-    return blok;
-  }
-  return wskazowkaDoboru(c);
-}
-
-/**
- * Ciężar „ręcznie", a trener go nie wpisał — klient dobiera go sam.
- *
- * Zgłoszone przy „Dead bug izo + OH": w panelu pole kg stało na wierzchu,
- * a na liście w kolumnie ciężaru wisiał napis z BAZY „ręczne ustawienie",
- * a pola chowały się pod „+ zapisz, co poszło". Teraz w kolumnie stoi
- * „dobierz", pola są otwarte, a zdanie znika po pierwszej pełnej serii.
- * Bez RPE-owej instrukcji z `wskazowkaDoboru` — nic się tu nie liczy z 1RM.
- */
-const wlasnyCiezarDoWpisania = (c) => c.ciezarWybieraKlient && !seriaWpisana(c);
-const wskazowkaWlasnegoCiezaru = () => el("p", "dobor dobor-wlasny",
-  "Ciężar dobierasz sam — wpisz, z jakim robisz serie. Zostanie na kolejne tygodnie.");
-
-/** Skąd się wziął ciężar — w tym treningu, w którym go policzyliśmy. */
-const notkaKalibracji = (k) => el("p", "kalibracja", k.zmiana
-  // Inny ciężar niż w planie w środku cyklu (17.10.2026).
-  ? `✓ Reszta planu liczona od Twojej serii: ${liczba(k.ciezar)} kg × ${k.powtorzenia}`
-  : `✓ Policzone z Twojej serii: ${liczba(k.ciezar)} kg × ${k.powtorzenia} `
-    + `przy RPE ${liczba(k.rpe)}`);
-
-/**
- * Tygodnie po cyklu (decyzja trenera z 25.09.2026): deload — lżej, RPE niżej,
- * bez TOP SETU; maksy — jedno powtórzenie na maksa w każdym boju, jednego
- * dnia. Numer na ekranie przychodzi z serwera: bez deloadu maksy są siódme.
- */
-const tydzienWidoku = (nr) => widok.tygodnie.find((x) => x.tydzien === nr);
-/** `1 ćwiczenie · 2 ćwiczenia · 5 ćwiczeń` — ta sama reguła co w konsoli. */
-function odmiana(n, [jeden, kilka, wiele]) {
-  const ostatnia = n % 10;
-  const dwie = n % 100;
-  if (n === 1) return jeden;
-  if (ostatnia >= 2 && ostatnia <= 4 && !(dwie >= 12 && dwie <= 14)) return kilka;
-  return wiele;
-}
-const numerTygodnia = (t) => t?.numer ?? t?.tydzien;
-const dopisekTygodnia = (rodzaj) =>
-  rodzaj === "deload" ? " · deload" : rodzaj === "maksy" ? " · maksy" : "";
-const nazwaDnia = (t, d) =>
-  t?.rodzaj === "maksy" ? "Dzień maksów" : `Dzień ${RZYMSKIE[d.dzien - 1]}`;
 /**
  * Nagłówek treningu i panelu: tydzień małą linijką nad dniem, dzień duży.
  * Było „Dzień I · tydzień 3” jednym ciągiem, a pod spodem „0 z 7 ćwiczeń
@@ -1418,20 +786,6 @@ const OPIS_TYGODNIA = {
   deload: "Tydzień lżejszy: RPE niżej, bez TOP SETU — odpoczynek przed kolejnym cyklem.",
   maksy: "Jedno powtórzenie na maksa w każdym boju — wszystko jednego dnia.",
 };
-
-/**
- * Test 1RM dwuboju (trener, 16.10.2026). Przy rwaniu i zarzucie seria do
- * odmowy nie ma sensu i jest ryzykowna, a dobór według RPE nie działa —
- * plan stoi w procentach. Bez 1RM klient w pierwszym treningu dochodzi do
- * najcięższego czystego powtórzenia, a wpisane idzie jako seria maksymalna
- * (1 powtórzenie). Z niej serwer liczy cały plan; potem serie z planu.
- */
-// Trener, 16.10.2026: „nie podoba mi się ten opis »najpierw test 1RM« —
-// mało naturalny”. Teraz językiem sali: „sprawdź swój maks”.
-// 17.10.2026: tym samym językiem co blok przy ćwiczeniu (brzmienie trenera).
-const TEST_1RM_DWUBOJU = "Stopniowo zwiększaj ciężar, aż dojdziesz do najcięższego powtórzenia, "
-  + "które jesteś w stanie zrobić dynamicznie i z zachowaniem dobrej techniki. "
-  + "Wpisz ten ciężar — powtórzenia: 1.";
 const TOP_SET_DWUBOJU_BEZ_1RM = "Najpierw sprawdź swój maks — przy seriach tego ćwiczenia. "
   + "Od niego policzę ciężar TOP SETU.";
 
@@ -1485,22 +839,6 @@ function blokProbyMaksu(c) {
 }
 
 /**
- * Próba maksymalna — co zrobić i co wpisać. Ciężar w planie to obecne 1RM:
- * punkt odniesienia, nie polecenie. Wynik wchodzi do kolejnego cyklu.
- */
-function wskazowkaMaksu(c) {
-  if (seriaWpisana(c)) {
-    return el("p", "dobor dobor-zapisane", "✓ Wynik zapisany — trener dostanie go do kolejnego cyklu.");
-  }
-  return el("p", "dobor dobor-maks",
-    "Rozgrzej się stopniowo, potem jedno powtórzenie na maksa (RPE 10). "
-    + (typeof c.ciezar === "number"
-      ? `Twoje obecne 1RM to ${liczba(c.ciezar)} kg — jeśli idzie lekko, dołóż. `
-      : "")
-    + "Wpisz ciężar, który udało się podnieść.");
-}
-
-/**
  * Licznik pod tytułem dnia. Próby maksymalnej się nie ocenia — liczy się,
  * ile wyników jest wpisanych. Osobno, bo wpis wyniku nie przerysowuje listy.
  */
@@ -1537,19 +875,6 @@ function kartaRozgrzewki(r, otwarta) {
   return karta;
 }
 
-/** Czy w dniu jest już cokolwiek zrobione — wtedy rozgrzewka się zwija. */
-const cosZrobione = (d) => d.ukonczony
-  || d.cwiczenia.some((c) => seriaWpisana(c) || (c.serieWykonane ?? []).some((x) => !pustaSeria(x)));
-
-/** Pierwszy trening, którego klient jeszcze nie zrobił — tam prowadzi „zacznij od razu". */
-function pierwszyNiezrobiony() {
-  for (const t of widok.tygodnie) {
-    const d = t.dni.find((x) => !x.ukonczony);
-    if (d) return { tydzien: t.tydzien, dzien: d.dzien };
-  }
-  return null;
-}
-
 /** Tygodnie rozwinięte albo zwinięte ręką klienta — wygrywają z domyślnym. */
 const rozwinieteTygodnie = new Map();
 
@@ -1575,7 +900,7 @@ function rysujTygodnie() {
       el("span", "cta-sklad", d.cwiczenia.map((c) => c.nazwa).filter(Boolean).join(" · ")),
     );
     nastepny.onclick = () => {
-      biezacy = { ...cel };
+      ustawBiezacy({ ...cel });
       otworz("#ekran-trening");
     };
   }
@@ -1642,18 +967,13 @@ function rysujTygodnie() {
       const sklad = d.cwiczenia.map((c) => c.nazwa).filter(Boolean).join(" · ");
       if (sklad) kafel.append(el("span", "sklad", sklad));
       kafel.onclick = () => {
-        biezacy = { tydzien: t.tydzien, dzien: d.dzien };
+        ustawBiezacy({ tydzien: t.tydzien, dzien: d.dzien });
         otworz("#ekran-trening");
       };
       blok.append(kafel);
     }
     kontener.append(blok);
   }
-}
-
-function dzienBiezacy() {
-  const t = widok.tygodnie.find((x) => x.tydzien === biezacy.tydzien);
-  return t?.dni.find((d) => d.dzien === biezacy.dzien) ?? null;
 }
 
 function rysujTrening() {
@@ -1766,56 +1086,6 @@ function rysujJakTrenowac(t, d) {
 }
 
 /**
- * Zadanie serii jako równe kolumny z podpisem nad liczbą, a pod nimi drobno RPE.
- *
- * Dwie rundy uwag z testów. Najpierw: duży ciężar obok drobnych powtórzeń
- * i serii czytał się jak ciężar z dopiskiem — stąd równe kolumny. Potem:
- * w panelu za mało widać, **która to seria**, a za bardzo RPE, które po
- * pierwszym tygodniu nie jest już tak ważne (ciężar jest policzony). Seria
- * dostała więc własną kolumnę, a RPE zeszło do drobnej linijki pod spodem.
- */
-function kolumnyZadania({
-  seria, zSerii, ciezar, dobierz, serie, powtorzenia, rpe, jednostronne, podpisCiezaru = "Ciężar",
-  dopisekCiezaru = null, dopisekPowtorzen = null, procent = null, proba = false, czas = false, naprzemienne = false,
-}) {
-  const blok = el("div", "zadanie-blok");
-  const siatka = el("div", "zadanie-kolumny");
-  const kolumna = (klasa, podpis, wartosc, jednostka, dopisek) => {
-    const k = el("div", `kolumna ${klasa}`);
-    k.append(el("span", "podpis", podpis));
-    const w = el("span", "wartosc", wartosc);
-    if (jednostka) w.append(el("small", "", ` ${jednostka}`));
-    k.append(w);
-    if (dopisek) k.append(el("span", "dopisek", dopisek));
-    siatka.append(k);
-  };
-  if (seria != null) kolumna("kolumna-seria", "Seria", String(seria), `z ${zSerii}`);
-  // Na czas bez gumy (27.10.2026) — kolumny ciężaru nie ma, czas stoi obok.
-  if (czas && ciezar === "czas") { /* bez kolumny ciężaru */ }
-  else if (typeof ciezar === "number") {
-    kolumna("kolumna-ciezar", podpisCiezaru, liczba(ciezar), "kg", dopisekCiezaru);
-  }
-  else if (dobierz) kolumna("kolumna-ciezar slowo dobierz", podpisCiezaru, "dobierz");
-  // Dwubój bez 1RM (16.10.2026): ciężar wyjdzie z testu pojedynczego.
-  else if (proba) kolumna("kolumna-ciezar slowo dobierz", podpisCiezaru, "sprawdź maks");
-  else kolumna("kolumna-ciezar slowo", podpisCiezaru, String(ciezar || "—"), null, dopisekCiezaru);
-  if (serie != null) kolumna("kolumna-serie", "Serie", String(serie));
-  kolumna(`kolumna-powt${czas ? " kolumna-czas" : ""}`, czas ? "Czas" : serie != null ? "Powt." : "Powtórzenia",
-    String(powtorzenia ?? "—"), czas ? "s" : null,
-    [jednostronne ? "na stronę" : null,
-      // Naprzemienne (20.11.2026): liczba łącznie, obok ile na każdą stronę.
-      naprzemienne && !czas && powtorzenia > 0 ? `naprzemiennie, ${powtorzenia / 2} na stronę` : null,
-      dopisekPowtorzen].filter(Boolean).join(" · ") || null);
-  blok.append(siatka);
-  // Samo „RPE 8", bez „2 w zapasie" — trener: dopisek zbędny. Co znaczy
-  // RPE, mówi „Co to jest RPE?" tam, gdzie klient dobiera ciężar.
-  // Dwubój (16.10.2026): procent 1RM zamiast RPE — z niego idzie ciężar.
-  if (procent) blok.append(el("div", "rpe-linia", `${liczba(procent)} % 1RM`));
-  else if (rpe) blok.append(el("div", "rpe-linia", `RPE ${liczba(rpe)}`));
-  return blok;
-}
-
-/**
  * „▶ Tu jesteś" albo „✓ zrobione" — dotknięcie wraca do panelu prowadzenia.
  * Przy „tu jesteś" dokładnie tam, gdzie klient wyszedł (z trwającą przerwą),
  * przy pozostałych — do tego ćwiczenia.
@@ -1830,24 +1100,6 @@ function przyciskStanu(tekst, tuJestes, pasuje) {
     otworz("#ekran-seria");
   };
   return b;
-}
-
-/**
- * Jedna karta ćwiczenia na liście dnia.
- *
- * `stan` to prowadzenie tego dnia (albo `null`). Klient wychodzi z panelu na
- * listę w środku treningu i ma od razu widzieć, gdzie jest: które ćwiczenia
- * ma za sobą, przy którym stoi i którą serię robi.
- */
-/**
- * TOP SETY dnia z widoku. Od 27.09.2026 lista, każdy przy swoim ćwiczeniu.
- * Widok zapisany w telefonie przed tą zmianą ma jeden `topSet` bez ćwiczenia
- * — wtedy stoi on przed pierwszym ćwiczeniem dnia, jak dawniej.
- */
-function topSetyDnia(d) {
-  const lista = d.topSety ?? (d.topSet ? [{ ...d.topSet,
-    positionId: d.topSet.positionId ?? d.cwiczenia[0]?.positionId }] : []);
-  return lista.filter((ts) => ts?.cwiczenie);
 }
 
 /**
@@ -2042,6 +1294,13 @@ function kartaTopSetu(ts, d, stan) {
   return karta;
 }
 
+/**
+ * Jedna karta ćwiczenia na liście dnia.
+ *
+ * `stan` to prowadzenie tego dnia (albo `null`). Klient wychodzi z panelu na
+ * listę w środku treningu i ma od razu widzieć, gdzie jest: które ćwiczenia
+ * ma za sobą, przy którym stoi i którą serię robi.
+ */
 function kartaCwiczenia(c, stan = null) {
   const tuJestes = stan?.tu?.positionId === c.positionId;
   const karta = el("div", `cwiczenie ${tuJestes ? "biezace" : ""}`);
@@ -2177,155 +1436,6 @@ function oznaczGrupy(kontener) {
 }
 
 /**
- * Serie w jednej linijce: „80 · 90 · 85 · 80 kg × 6", a przy różnych
- * powtórzeniach „80×6 · 90×6 · 85×5".
- *
- * Jedna linijka, nie wiersz na serię: trener prosił, żeby nie zasypywać
- * klienta liczbami, a cztery serie w jednym zdaniu czyta się jednym rzutem oka.
- */
-function opisSerii(serie, jedn = "powt.") {
-  const wszystkie = listaSerii(serie ?? []);
-  // Dziura w środku zostaje na swoim miejscu jako „—": „— · 10×10 · 10×10"
-  // mówi, że pierwsza seria nie jest wpisana, a nie że były dwie.
-  if (wszystkie.some(pustaSeria)) {
-    return wszystkie.map((x) => (pustaSeria(x) ? "—" : zapisSerii(x, jedn))).join(" · ");
-  }
-  const s = wszystkie;
-  if (s.length === 0) return "";
-  if (s.every((x) => !x.ciezar)) return `${s.map((x) => x.powtorzenia).join(" · ")} ${jedn}`;
-  const powt = s[0].powtorzenia;
-  if (powt && s.every((x) => x.ciezar && x.powtorzenia === powt)) {
-    return `${s.map((x) => liczba(x.ciezar)).join(" · ")} kg × ${powt}`;
-  }
-  return s.map((x) => zapisSerii(x, jedn)).join(" · ");
-}
-
-/**
- * „Ostatnio (T1): 60 · 62,5 kg × 8" — co klient zrobił przy tym ćwiczeniu
- * ostatnim razem. Jedna linijka, zawsze widoczna: na siłowni nikt niczego nie
- * rozwija (w Base44 była to zwijana sekcja). Liczy serwer, patrz `ostatnio`.
- *
- * Bez oceny. Dopisek „· za trudne" czytał się jak ocena zaznaczona z góry
- * w nowym treningu (trener, 25.09.2026). Ocena robi swoje w ciężarze —
- * tego tygodnia nie dotyczy i nie ma tu czego oglądać.
- */
-function linijkaOstatnio(c) {
-  const o = c.ostatnio;
-  if (!o) return null;
-  const kiedy = o.cykl ? `poprzedni cykl, T${o.tydzien}` : `T${o.tydzien}`;
-  return el("p", "ostatnio", `Ostatnio (${kiedy}): ${opisSerii(o.serie, jednostka(c))}`);
-}
-
-/** Serie ćwiczenia wpisane w tym treningu — ze wszystkich stron te same dane. */
-const serieWykonane = (c) => c.serieWykonane ?? [];
-
-/**
- * Jedna seria słowami: „9×11", a bez ciężaru „11 powt.", bez powtórzeń „10 kg".
- * Goła liczba („1: 11") nie mówiła, czy to kilogramy, czy powtórzenia.
- */
-const zapisSerii = (x, jedn = "powt.") => (x.ciezar && x.powtorzenia ? `${liczba(x.ciezar)}×${x.powtorzenia}`
-  : x.ciezar ? `${liczba(x.ciezar)} kg` : `${x.powtorzenia} ${jedn}`);
-
-/**
- * Liczby, które pokazujemy w polach serii `i`: to, co już wpisane, a gdy
- * czegoś brak — poprzednia seria, a przy pierwszej plan.
- *
- * Zgłoszone z testów: pole ciężaru pokazywało szare „9" z planu, klient
- * wpisał tylko powtórzenia i zapisało się „11" bez ciężaru — bo szara liczba
- * była tylko podpowiedzią. Od tego czasu obowiązuje jedna zasada: **liczba,
- * którą widać w polu, to liczba, która się zapisze.**
- */
-function podpowiedzSerii(c, i, serie) {
-  const wlasna = serie[i];
-  const poprzednia = serie[i - 1];
-  // Ocena „za trudne / za łatwe" przy poprzedniej serii: ta dostaje ciężar
-  // ±5 % od tego, co klient właśnie podniósł (trener, 26.09.2026).
-  const korekta = prowadzenie?.korekty?.[c.positionId];
-  // Poprzednia seria z inną liczbą powtórzeń niż w planie: ta wraca do
-  // powtórzeń z planu, z ciężarem o tym samym wysiłku (04.10.2026).
-  const dopasowany = !wlasna?.ciezar && !wlasna?.powtorzenia && poprzednia?.ciezar
-    ? naPowtorzeniaPlanu(poprzednia.ciezar, poprzednia.powtorzenia, c) : null;
-  const baza = dopasowany ?? poprzednia?.ciezar;
-  const skorygowana = !wlasna?.ciezar && poprzednia?.ciezar && korekta?.od === i + 1;
-  // Na masie ciała ocena zmienia powtórzenia następnej serii o ±1 (trener,
-  // 02.10.2026: „miałem 10 powtórzeń, zaznaczyłem »za trudne«, a w kolejnej
-  // serii znowu 10”). Dalsze serie idą za tym, co klient zrobił.
-  // Na czas (27.10.2026) tak samo, krokiem rosnącym z czasem (45 s → 40 s).
-  const naPowtorzenia = !skorygowana && ocenaZmieniaLiczbe(c) && !wlasna?.powtorzenia
-    && poprzednia?.powtorzenia && korekta?.od === i + 1;
-  const zmianaLiczby = naPowtorzenia ? krokLiczby(c, poprzednia.powtorzenia) : 0;
-  return {
-    ciezar: skorygowana
-      ? poKorekcie(baza, korekta.kierunek, c.skokKg)
-      : wlasna?.ciezar ?? baza ?? (typeof c.ciezar === "number" ? c.ciezar : null),
-    powtorzenia: naPowtorzenia
-      ? Math.max(1, poprzednia.powtorzenia + korekta.kierunek * zmianaLiczby)
-      : dopasowany !== null ? Number(c.powtorzenia)
-      : wlasna?.powtorzenia ?? poprzednia?.powtorzenia ?? (c.powtorzenia || null),
-    korekta: skorygowana || naPowtorzenia ? korekta.kierunek : 0,
-    /** Ciężar, od którego liczona jest korekta — do opisu „o 5%” albo „o 1 kg”. */
-    zCiezaru: skorygowana ? baza : null,
-    /** Dopasowanie do powtórzeń z planu: z jakiej serii i na ile kg. */
-    dopasowanie: dopasowany !== null
-      ? { zKg: poprzednia.ciezar, zPowt: poprzednia.powtorzenia, kg: dopasowany } : null,
-    /** Korekta poszła w powtórzenia, nie w ciężar (masa ciała) — albo w czas. */
-    korektaPowtorzen: Boolean(naPowtorzenia),
-    /** O ile — przy czasie krok rośnie z czasem. */
-    zmianaLiczby,
-    /** Skąd ciężar w polu — do dopisku pod dużą liczbą. */
-    zrodlo: skorygowana ? "korekta" : wlasna?.ciezar ? "wlasna" : dopasowany !== null ? "dopasowana"
-      : poprzednia?.ciezar ? "poprzednia" : "plan",
-  };
-}
-
-/** Korekta serii po ocenie: 5 %, jak korekta tygodnia z ocen. */
-const KOREKTA_SERII = 0.05;
-
-/**
- * Ciężar po korekcie ±5 %, zaokrąglony do skoku z BAZY (co najmniej 0,5 kg).
- * Gdy 5 % nie sięga skoku, ciężar i tak idzie o krok — klient powiedział
- * „za trudne" i ta sama liczba byłaby odpowiedzią „nie słyszę". Krok jak
- * w silniku (`krokWidoczny`, trener 02.10.2026: „nie wyłapało 5 kg — niech
- * przeskakuje na 4 kg”): do 10 kg o 1 kg do pełnych kilogramów, wyżej o skok.
- * Dotąd zawsze o skok, więc 5 kg przy skoku 2,5 spadało do 2,5.
- */
-const MALY_CIEZAR_KG = 10;
-/** „o 5%”, gdy tyle wyszło; przy małym ciężarze albo całym skoku — „o 1 kg”, „o 2,5 kg”. */
-const oIle = (przed, po) => (przed && Math.abs(po - przed) / przed > 0.07
-  ? `o ${liczba(Math.abs(po - przed))} kg` : "o 5%");
-/**
- * Ciężar na powtórzenia z planu o tym samym wysiłku co zrobiona seria —
- * z tabeli RPE silnika (`widok.tabelaRPE`), przy RPE z planu. `null`, gdy
- * nie ma czego dopasowywać (te same powtórzenia, brak liczb, poza tabelą).
- *
- * Trener, 04.10.2026: „3 serie po 8 powtórzeń, a ktoś zrobi 10 w pierwszej —
- * aplikacja powinna dopasować ciężar do 8 powtórzeń, żeby spełniało to
- * założenia planu”. 12 kg × 10 przy RPE 8 to tyle co ~12,9 kg × 8 → 12,5 kg.
- */
-function naPowtorzeniaPlanu(kg, powt, c) {
-  const t = widok?.tabelaRPE;
-  const plan = Number(c.powtorzenia);
-  const rpe = Number(c.rpe);
-  // Dwubój (16.10.2026): RPE to tylko odpowiednik procentu — nie przeliczamy.
-  if (!t || !(kg > 0) || !(powt > 0) || !(plan > 0) || powt === plan || c.maks || c.procent) return null;
-  const zrobione = t[powt]?.[rpe];
-  const docelowe = t[plan]?.[rpe];
-  if (!zrobione || !docelowe) return null;
-  const s = Math.max(Number(c.skokKg) || 0, 0.5);
-  return Number((Math.round((kg * docelowe) / zrobione / s) * s).toFixed(2));
-}
-
-function poKorekcie(kg, kierunek, skok) {
-  const s = Math.max(Number(skok) || 0, 0.5);
-  let nowy = Math.round((kg * (1 + kierunek * KOREKTA_SERII)) / s) * s;
-  if (nowy === kg) {
-    nowy = kg > MALY_CIEZAR_KG ? kg + kierunek * s
-      : kierunek < 0 ? Math.max(0.5, Math.ceil(kg - 1)) : Math.floor(kg + 1);
-  }
-  return Math.max(0, Number(nowy.toFixed(2)));
-}
-
-/**
  * Ocena w panelu — przy każdej serii, nie tylko przy ostatniej.
  *
  * Trener, 26.09.2026: „ktoś pierwszą serię zrobił normalnie, ale w drugiej
@@ -2444,144 +1554,6 @@ function ocenaWPanelu(k, c, wCiezar, bezCiezaru, wPowt) {
   blok.append(oceny, notka);
   pokaz();
   return blok;
-}
-
-/**
- * Okienko z pytaniem — własne, nie `confirm()`: systemowe na iPadzie ma
- * nagłówek z adresem strony i nie mieści kilku akapitów. `true` po „tak”.
- */
-function okienko({ tytul, akapity, tak, nie }) {
-  return new Promise((rozstrzygnij) => {
-    const tlo = el("div", "okienko-tlo");
-    const karta = el("div", "okienko");
-    karta.setAttribute("role", "dialog");
-    karta.setAttribute("aria-modal", "true");
-    karta.append(el("h2", "", tytul), ...akapity.map((t) => el("p", "", t)));
-    const zamknij = (wynik) => { tlo.remove(); rozstrzygnij(wynik); };
-    const bTak = el("button", "glowny szeroki", tak);
-    const bNie = el("button", "poboczny szeroki", nie);
-    bTak.onclick = () => zamknij(true);
-    bNie.onclick = () => zamknij(false);
-    tlo.onclick = (e) => { if (e.target === tlo) zamknij(false); };
-    // Bez „nie” — samo „Rozumiem” (informacja, nie pytanie).
-    karta.append(bTak, ...(nie ? [bNie] : []));
-    tlo.append(karta);
-    document.body.append(tlo);
-    (nie ? bNie : bTak).focus();
-  });
-}
-
-/**
- * „Za łatwe” w pierwszych tygodniach — najpierw słowo wyjaśnienia.
- *
- * Trener, 02.10.2026: „pierwsze tygodnie nie powinny być skrajnie ciężkie,
- * więc użytkownik musi się liczyć z tym, że ćwiczenie i tak progresuje
- * trudnością do ostatniego tygodnia, a jak oznaczy od razu, że jest za lekkie,
- * to na koniec może się okazać już za ciężkie. Mimo wszystko musi mieć
- * możliwość zmiany — to tylko informacja”. Raz na ćwiczenie w tygodniu:
- * kto potwierdził, nie słyszy tego drugi raz przy kolejnej serii.
- */
-const TYGODNIE_ROZRUCHU = [1, 2];
-const uprzedzoneLatwe = new Set();
-
-async function czyNaPewnoLatwe(c, tydzien) {
-  if (c.maks || !TYGODNIE_ROZRUCHU.includes(tydzien) || tydzienWidoku(tydzien)?.rodzaj) return true;
-  const klucz = `${widok?.planId}:${tydzien}:${c.positionId}`;
-  if (uprzedzoneLatwe.has(klucz)) return true;
-  const zapas = wZapasie(c.rpe);
-  const ostatnia = Number(zapas.split("–").pop());
-  const slowo = zapas === "1" ? "powtórzenie" : ostatnia <= 4 ? "powtórzenia" : "powtórzeń";
-  const rpe = !c.procent && Number(c.rpe) > 0 && Number(c.rpe) < 10
-    ? `W tym tygodniu celujemy w RPE ${liczba(c.rpe)}, czyli ${zapas} ${slowo} `
-      + "w zapasie. Jeśli tyle mniej więcej Ci zostało, ćwiczenie jest "
-      + "dokładnie takie, jakie ma być."
-    : null;
-  const tak = await okienko({
-    tytul: "Plan dopiero się rozkręca",
-    akapity: [
-      "Pierwsze tygodnie są celowo lżejsze. Z każdym tygodniem ciężar i wysiłek "
-        + "rosną — aż do ostatniego, najbardziej wymagającego tygodnia.",
-      ...(rpe ? [rpe] : []),
-      "„Za łatwe” podniesie ciężar we wszystkich kolejnych tygodniach. Wtedy "
-        + "najtrudniejszy tydzień może okazać się za ciężki.",
-      "Jeśli zapasu było wyraźnie więcej — śmiało, oznacz. To Twój plan.",
-    ],
-    tak: "Oznacz „za łatwe”",
-    nie: "Zostaw bez zmiany",
-  });
-  if (tak) uprzedzoneLatwe.add(klucz);
-  return tak;
-}
-
-/**
- * Ocena z listy dnia poprawia też dalsze serie tego dnia (trener, 02.10.2026:
- * „6 serii wyciskania, na 3 serii zaznaczy »za lekkie« — poprawia nie tylko
- * kolejne tygodnie, ale już kolejne serie w tym dniu”). Ten sam zapis co
- * w panelu prowadzenia (`prowadzenie.korekty`), więc lista i panel mówią to
- * samo: następna niewpisana seria ±5 % od ostatniej wpisanej, dalsze za nią.
- */
-function korektaZListy(c, ocena) {
-  const d = dzienBiezacy();
-  if (!d || c.maks) return;
-  const wpisane = listaSerii(serieWykonane(c)).length;
-  wczytajProwadzenie(d);
-  prowadzenie.korekty ??= {};
-  if ((ocena === "za trudne" || ocena === "za łatwe") && wpisane > 0 && wpisane < (c.serie || 1)) {
-    prowadzenie.korekty[c.positionId] = { od: wpisane + 1, kierunek: ocena === "za trudne" ? -1 : 1 };
-  } else {
-    delete prowadzenie.korekty[c.positionId];
-  }
-  zapiszProwadzenie();
-}
-
-/*
- * Ocena na liście odhacza ćwiczenie w prowadzeniu (24.12.2026). Trener:
- * „jeżeli ktoś z widoku całego treningu na liście oznacza ćwiczenie jako
- * OK / za lekkie / za trudne, to w panelach treningowych (tam, gdzie liczy się
- * przerwa) ćwiczenie również odhacza się jako zakończone”. Wyjątek z 02.10:
- * „za trudne / za łatwe” w połowie ćwiczenia (wpisane 3 z 6 serii) poprawia
- * kolejne serie tego dnia — wtedy odhaczamy tylko serie już wpisane.
- * Zdjęcie oceny zdejmuje to, co odhaczyła lista (`zListy`), i nic więcej.
- */
-function oznaczWProwadzeniu(c, ocena) {
-  const d = dzienBiezacy();
-  if (!d) return;
-  wczytajProwadzenie(d);
-  const kroki = krokiDnia(d);
-  const wlasne = kroki.filter((k) => (k.typ === "seria" && k.positionId === c.positionId) || k.slotTopSetu === c.positionId);
-  prowadzenie.zListy ??= {};
-  const poprzednie = prowadzenie.zListy[c.positionId] ?? [];
-  const zrobione = new Set(prowadzenie.zrobione.filter((x) => !poprzednie.includes(x)));
-  delete prowadzenie.zListy[c.positionId];
-  if (ocena) {
-    const wpisane = listaSerii(serieWykonane(c)).length;
-    const wPolowie = ocena !== "OK" && wpisane > 0 && wpisane < (c.serie || 1);
-    const doOdhaczenia = wPolowie ? wlasne.filter((k) => k.typ === "topset" || k.seria <= wpisane) : wlasne;
-    const dodane = doOdhaczenia.filter((k) => !zrobione.has(k.klucz)).map((k) => k.klucz);
-    for (const klucz of dodane) zrobione.add(klucz);
-    if (dodane.length) prowadzenie.zListy[c.positionId] = dodane;
-  }
-  prowadzenie.zrobione = [...zrobione];
-  // Panel stał na odhaczonej serii — przechodzi do następnej niezrobionej.
-  const tu = kroki[prowadzenie.krok];
-  if (tu && zrobione.has(tu.klucz)) {
-    prowadzenie.krok = nastepnaNiezrobiona(kroki, zrobione, prowadzenie.krok);
-    prowadzenie.doKiedy = null;
-    prowadzenie.przerwa = 0;
-  }
-  zapiszProwadzenie();
-}
-
-const pustaSeria = (s) => !s || (!s.ciezar && !s.powtorzenia);
-
-/**
- * Lista serii do wysłania: dziury wypełnione pustymi seriami (żeby kolejne nie
- * zmieniły numerów), puste z końca odcięte — serwer robi to samo.
- */
-function listaSerii(serie) {
-  const lista = Array.from(serie, (x) => x ?? { ciezar: null, powtorzenia: null });
-  while (lista.length > 0 && pustaSeria(lista.at(-1))) lista.pop();
-  return lista;
 }
 
 /**
@@ -2859,284 +1831,6 @@ function polaWykonania(c) {
   return blok;
 }
 
-// ── prowadzenie: seria po serii ────────────────────────────────────
-//
-// Drugi sposób na ten sam trening. Lista dnia zostaje i zostać musi — jest
-// przeglądem: pokazuje wszystko naraz, pozwala wrócić do dowolnego ćwiczenia
-// i niczego nie narzuca. Ale na sali klient nie przegląda, tylko wykonuje:
-// seria, przerwa, następna. Ekran z dwunastoma ćwiczeniami wymaga wtedy od
-// niego pamiętania, przy którym z nich jest — i to jest cała różnica między
-// „mam plan w telefonie" a „telefon mnie prowadzi".
-//
-// Wybór należy do klienta: przycisk „Prowadź mnie" stoi nad listą, a wyjście
-// z prowadzenia wraca dokładnie tam. Wpisane serie widać w obu miejscach,
-// bo to te same dane.
-
-const KLUCZ_PROWADZENIA = `prowadzenie-${TOKEN}`;
-
-/*
- * Licznik przerw — domyślnie wyłączony (24.12.2026). Trener: „dodaj opcję
- * wyłączenia licznika przerwy; wyjściowo wyłączony, ale z widocznym
- * przyciskiem, który go włącza — i z możliwością schowania tego przycisku,
- * jeżeli klient stwierdzi, że go nie potrzebuje”. Wybór zostaje w tym
- * telefonie; w „Więcej” → „Licznik przerw” zawsze da się to zmienić.
- */
-const KLUCZ_PRZERW = `przerwy-${TOKEN}`;
-const KLUCZ_PRZYCISKU_PRZERW = `przerwy-przycisk-${TOKEN}`;
-const czytaj = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const pisz = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* bez pamięci */ } };
-const licznikPrzerw = () => czytaj(KLUCZ_PRZERW) === "1";
-const przyciskPrzerwUkryty = () => czytaj(KLUCZ_PRZYCISKU_PRZERW) === "ukryty";
-function ustawLicznikPrzerw(wl) {
-  pisz(KLUCZ_PRZERW, wl ? "1" : null);
-  // Wyłączenie w trakcie przerwy — przerwa się kończy, następna seria od razu.
-  if (!wl && prowadzenie?.doKiedy) { prowadzenie.doKiedy = null; prowadzenie.przerwa = 0; zapiszProwadzenie(); }
-  opiszUstawieniePrzerw();
-}
-function opiszUstawieniePrzerw() {
-  const opis = $("#opis-przerw");
-  if (!opis) return;
-  opis.textContent = (licznikPrzerw() ? "Włączony — po serii odlicza przerwę" : "Wyłączony — dotknij, żeby włączyć")
-    + (przyciskPrzerwUkryty() ? " · przycisk w treningu ukryty" : "");
-}
-// Opis w „Więcej” od razu — tu, za definicjami (wcześniej stałe jeszcze nie istnieją).
-opiszUstawieniePrzerw();
-
-/** Przycisk pod serią w panelu prowadzenia — chyba że klient go ukrył. */
-function przelacznikPrzerw() {
-  const wiersz = el("div", "przelacznik-przerw");
-  if (przyciskPrzerwUkryty()) return wiersz;
-  const wl = licznikPrzerw();
-  const b = el("button", `poboczny przycisk-przerw${wl ? " wlaczony" : ""}`, wl ? "⏱ Licznik przerw: włączony" : "⏱ Włącz licznik przerw");
-  b.type = "button";
-  b.setAttribute("aria-pressed", String(wl));
-  b.title = wl ? "Dotknij, żeby wyłączyć odliczanie przerw" : "Po każdej serii odliczy przerwę z planu";
-  b.onclick = () => { ustawLicznikPrzerw(!wl); rysujPanel(); };
-  const ukryj = el("button", "link", "ukryj ten przycisk");
-  ukryj.type = "button";
-  ukryj.title = "Przywrócisz go w „Więcej” → „Licznik przerw”";
-  ukryj.onclick = () => { pisz(KLUCZ_PRZYCISKU_PRZERW, "ukryty"); opiszUstawieniePrzerw(); rysujPanel(); };
-  wiersz.append(b, ukryj);
-  return wiersz;
-}
-/** O ile jedno dotknięcie „+30 s" przedłuża przerwę. */
-const DOLOZ_SEKUND = 30;
-/**
- * Przerwa dla widoku zapisanego lokalnie, zanim serwer zaczął ją podawać.
- * Jedyne miejsce, w którym klient zna tę liczbę — regułę trzyma silnik
- * (`przerwa.ts`), tu stoi wyłącznie ratunek na stary zapis w pamięci.
- */
-const PRZERWA_GDY_BRAK = 90;
-/** Progresje, przy których kilogramów nie ma czego wpisywać. */
-const BEZ_POLA_CIEZARU = ["masa ciała", "czas", "dystans", "guma"];
-
-/**
- * Ćwiczenie na masie ciała — także z gumą („Spanish Squat”, „RNT Step-Up”):
- * w kolumnie ciężaru stoi wtedy „guma”, a ocena dalej zmienia powtórzenia.
- */
-const naMasieCiala = (c) => c.ciezar === "masa ciała" || (c.ciezar === "guma" && c.progresja === "masa ciała");
-
-/**
- * Ćwiczenie na czas (27.10.2026, trener: „klient powinien mieć możliwość
- * wpisania ilości sekund, jakie udało mu się utrzymać”) — liczba w kolumnie
- * powtórzeń to sekundy, a ocena zmienia je krokiem rosnącym z czasem.
- */
-const naCzas = (c) => c?.progresja === "czas";
-/** Jednostka liczby w kolumnie powtórzeń. */
-const jednostka = (c) => (naCzas(c) ? "s" : "powt.");
-/** Krok oceny przy czasie: okrągły, co najmniej 10 % — ta sama reguła co `krokCzasu` w silniku (`czas.ts`). */
-const krokCzasu = (s) => [1, 2, 5, 10, 15, 30, 60].find((k) => k >= Math.max(s, 1) * 0.1) ?? 60;
-/** Ocena zmienia liczbę w kolumnie powtórzeń (masa ciała: o 1, czas: o krok) zamiast ciężaru. */
-const ocenaZmieniaLiczbe = (c) => naMasieCiala(c) || naCzas(c);
-/** O ile ocena zmienia tę liczbę. */
-const krokLiczby = (c, n) => (naCzas(c) ? krokCzasu(n) : c?.naprzemienne ? 2 : 1);
-
-/** Pod „guma” w kolumnie ciężaru — czym jest to ćwiczenie poza gumą (17.10.2026). */
-const dopisekGumy = (c) => c.ciezar !== "guma" ? null
-  : ({ czas: "na czas", asysta: "asysta", dystans: "na dystans" })[c.progresja] ?? null;
-
-/** Stan jednego prowadzonego treningu. Naraz pamiętamy jeden — patrz `wczytajProwadzenie`. */
-let prowadzenie = null;
-/** Uchwyt odliczania. Jedyny w aplikacji — dlatego trzyma go zmienna, nie panel. */
-let tykanie = null;
-
-const czasTekst = (sek) => {
-  const s = Math.max(0, Math.round(sek));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
-/**
- * Dzień rozłożony na kroki — po jednym na każdą serię.
- *
- * Superserie idą naprzemiennie: B1 seria 1, B2 seria 1, przerwa, B1 seria 2…
- * Tak się je robi na sali i tak stoją w arkuszu — wspólna litera w `lp` to
- * właśnie superseria. Odliczanie wchodzi dopiero po ostatnim ćwiczeniu rundy;
- * między B1 a B2 przerwy nie ma, bo na tym polega superseria. Przerwa rundy
- * trwa tyle, ile każe jej najcięższe ćwiczenie — liczona wg lżejszego
- * odsyłałaby klienta do sztangi niedoodpoczętego przez cały plan.
- */
-function krokiDnia(d) {
-  const kroki = [];
-  const topy = topSetyDnia(d);
-  const krokTopSetu = (ts) => ({
-    typ: "topset",
-    klucz: `topset-${ts.positionId}`,
-    // Nie `positionId` — ten klucz znaczy „seria tego ćwiczenia" i mapa dnia
-    // liczyłaby TOP SET do jego serii.
-    slotTopSetu: ts.positionId,
-    lp: d.cwiczenia.find((c) => c.positionId === ts.positionId)?.lp ?? "",
-    // Karta z filmem także przy TOP SECIE (09.10.2026) — to samo ćwiczenie.
-    karta: d.cwiczenia.find((c) => c.positionId === ts.positionId)?.karta ?? null,
-    rpe: ts.rpe,
-    procent: ts.procent ?? null,
-    nazwa: ts.cwiczenie.nazwa,
-    ciezar: ts.ciezar,
-    przerwa: ts.przerwaSekundy ?? PRZERWA_GDY_BRAK,
-    koniecRundy: true,
-  });
-  // TOP SET, którego ćwiczenia nie ma na liście, idzie na początek dnia.
-  for (const ts of topy) {
-    if (!d.cwiczenia.some((c) => c.positionId === ts.positionId)) kroki.push(krokTopSetu(ts));
-  }
-
-  const grupy = [];
-  for (const c of d.cwiczenia) {
-    const ostatnia = grupy[grupy.length - 1];
-    if (ostatnia && c.grupa && ostatnia.litera === c.grupa) ostatnia.cwiczenia.push(c);
-    else grupy.push({ litera: c.grupa, cwiczenia: [c] });
-  }
-
-  for (const g of grupy) {
-    // TOP SET przed pracą swojego ćwiczenia, nie na początku dnia: A1 — TOP
-    // SET i robocze, B1 — TOP SET i robocze (trener, 27.09.2026).
-    for (const c of g.cwiczenia) {
-      for (const ts of topy.filter((x) => x.positionId === c.positionId)) kroki.push(krokTopSetu(ts));
-    }
-    const rundy = Math.max(...g.cwiczenia.map((c) => c.serie || 1));
-    for (let r = 1; r <= rundy; r++) {
-      const wRundzie = g.cwiczenia.filter((c) => (c.serie || 1) >= r);
-      const przerwa = Math.max(...wRundzie.map((c) => c.przerwaSekundy ?? PRZERWA_GDY_BRAK));
-      wRundzie.forEach((c, i) => kroki.push({
-        typ: "seria",
-        klucz: `${c.positionId}#${r}`,
-        positionId: c.positionId,
-        seria: r,
-        zSerii: c.serie || 1,
-        wGrupie: g.cwiczenia.length > 1,
-        litera: g.litera,
-        koniecRundy: i === wRundzie.length - 1,
-        ostatniaSeria: r === (c.serie || 1),
-        przerwa,
-      }));
-    }
-  }
-  return kroki;
-}
-
-/**
- * Stan prowadzenia dla dnia, który klient właśnie otworzył.
- *
- * Pamiętamy **jeden** trening naraz. Klient robi jeden trening na raz i wraca
- * do tego samego; osobny wpis na każdy dzień cyklu byłby zapasem na sytuację,
- * która się nie zdarza, a kosztowałby pytanie „który z siedmiu zaczętych
- * treningów masz na myśli".
- *
- * Wpis z innego cyklu odpada po `planId`: gdy trener wyśle nowy plan w środku
- * tygodnia, numer kroku ze starego nie znaczy już nic.
- */
-function prowadzenieTegoDnia(d) {
-  // Po „↺ Resetuj plan” (10.10.2026) postęp sprzed resetu nie pasuje — klient
-  // zaczyna trening od pierwszej serii, a nie tam, gdzie stał przed resetem.
-  const pasuje = (p) => p && p.planId === widok.planId
-    && (p.resetOd ?? null) === (widok.resetOd ?? null)
-    && p.tydzien === biezacy.tydzien && p.dzien === d.dzien;
-  if (pasuje(prowadzenie)) return prowadzenie;
-  try {
-    const zapisane = JSON.parse(localStorage.getItem(KLUCZ_PROWADZENIA) || "null");
-    return pasuje(zapisane) ? zapisane : null;
-  } catch { return null; }   // uszkodzony zapis — zaczynamy od zera
-}
-
-function wczytajProwadzenie(d) {
-  prowadzenie = prowadzenieTegoDnia(d) ?? {
-    planId: widok.planId,
-    resetOd: widok.resetOd ?? null,
-    tydzien: biezacy.tydzien,
-    dzien: d.dzien,
-    krok: 0,          // seria na ekranie — nie postęp; postęp to `zrobione`
-    zrobione: [],     // klucze serii zatwierdzonych przyciskiem
-    doKiedy: null,    // znacznik czasu końca przerwy, nie liczba sekund — patrz odliczanie
-    przerwa: 0,
-  };
-  // Zapis sprzed 23.09 znał tylko numer kroku: wszystko przed nim było zrobione.
-  if (!Array.isArray(prowadzenie.zrobione)) {
-    prowadzenie.zrobione = krokiDnia(d).slice(0, prowadzenie.krok).map((k) => k.klucz);
-  }
-}
-
-/**
- * Pierwsza niezrobiona seria po `od`, a gdy za nią nic nie zostało — pierwsza
- * niezrobiona od początku dnia. Klient, który przeskoczył ćwiczenie, bo
- * maszyna była zajęta, wraca do niego na końcu, zamiast je zgubić.
- * `kroki.length`, gdy zrobione jest wszystko.
- */
-function nastepnaNiezrobiona(kroki, zrobione, od) {
-  const po = kroki.findIndex((k, i) => i > od && !zrobione.has(k.klucz));
-  const cel = po >= 0 ? po : kroki.findIndex((k) => !zrobione.has(k.klucz));
-  return cel >= 0 ? najwczesniejszaSeria(kroki, zrobione, cel) : kroki.length;
-}
-
-/**
- * Serie jednego ćwiczenia zawsze po kolei (06.11.2026). Trener: „na karcie
- * B1 i B3 jest 1/3, a po wejściu w panel w jednym seria 1 z 3, w drugim
- * 2 z 3 — pojawia się przy przeskakiwaniu po ćwiczeniach w różnej
- * kolejności”. Po skoku do B3 „dalej” szło w kolejności superserii od
- * miejsca skoku, czyli do B1 seria 2 — choć seria 1 B1 była niezrobiona.
- * Teraz, gdy to ćwiczenie ma wcześniejszą niezrobioną serię, idziemy do niej:
- * „1/3” na kafelku i „seria 2 z 3” w panelu znaczą wtedy zawsze to samo.
- */
-function najwczesniejszaSeria(kroki, zrobione, i) {
-  const k = kroki[i];
-  if (k?.typ !== "seria") return i;
-  const wczesniej = kroki.findIndex((x) => x.typ === "seria" && x.positionId === k.positionId && !zrobione.has(x.klucz));
-  return wczesniej >= 0 && wczesniej < i ? wczesniej : i;
-}
-
-/**
- * Przejście do ćwiczenia: do pierwszej jego niezrobionej serii, a gdy
- * wszystkie są zrobione — do pierwszej, żeby dało się ją obejrzeć i poprawić.
- * Trwająca przerwa przepada: klient sam zdecydował, że idzie gdzie indziej.
- */
-function przejdzDoCwiczenia(kroki, pasuje) {
-  const zrobione = new Set(prowadzenie.zrobione);
-  const niezrobiona = kroki.findIndex((k) => pasuje(k) && !zrobione.has(k.klucz));
-  const pierwsza = kroki.findIndex(pasuje);
-  if (pierwsza < 0) return;
-  prowadzenie.krok = niezrobiona >= 0 ? niezrobiona : pierwsza;
-  prowadzenie.doKiedy = null;
-  prowadzenie.przerwa = 0;
-  zapiszProwadzenie();
-}
-
-/**
- * Gdzie klient jest w prowadzonym treningu tego dnia — dla listy dnia.
- * `null`, gdy prowadzenia w tym dniu jeszcze nie było.
- */
-function stanProwadzenia(d) {
-  const p = prowadzenieTegoDnia(d);
-  if (!p) return null;
-  const kroki = krokiDnia(d);
-  const zrobione = new Set(Array.isArray(p.zrobione)
-    ? p.zrobione : kroki.slice(0, p.krok).map((k) => k.klucz));
-  if (zrobione.size === 0) return null;
-  return { kroki, zrobione, tu: p.krok < kroki.length ? kroki[p.krok] : null };
-}
-
-function zapiszProwadzenie() {
-  try { localStorage.setItem(KLUCZ_PROWADZENIA, JSON.stringify(prowadzenie)); }
-  catch { /* pełna pamięć — trening i tak się odbędzie */ }
-}
-
 /**
  * Serie wpisane w tym treningu przy tym ćwiczeniu — z widoku, czyli z serwera.
  * Do 23.09 żyły osobno w pamięci prowadzenia, tylko dla jednego treningu
@@ -3382,13 +2076,6 @@ async function cofnijSerie(k, kroki, d) {
   }
   zapiszProwadzenie();
   rysujPanel();
-}
-
-/** „C1. Incline dumbbell curl · seria 3 z 3" albo „TOP SET". */
-function opisKroku(k, d) {
-  if (k.typ === "topset") return `TOP SET · ${k.nazwa}`;
-  const c = d.cwiczenia.find((x) => x.positionId === k.positionId);
-  return `${c?.lp ?? ""} ${c?.nazwa ?? ""} · seria ${k.seria} z ${k.zSerii}`.trim();
 }
 
 /** Nagłówek panelu: numer w planie, nazwa, film (karta w aplikacji albo link). */
@@ -3740,86 +2427,6 @@ function dalej(k, kroki) {
   rysujPanel();
 }
 
-function panelPrzerwy(nastepny, d) {
-  const karta = el("div", "panel-karta przerwa");
-
-  const pierscien = el("div", "pierscien");
-  pierscien.id = "pierscien";
-  const srodek = el("div", "pierscien-srodek");
-  const licznik = el("div", "licznik", czasTekst(zostaloSekund()));
-  licznik.id = "licznik";
-  srodek.append(licznik, el("div", "etykieta", "PRZERWA"));
-  pierscien.append(srodek);
-  karta.append(pierscien);
-
-  const opis = nastepny.typ === "topset"
-    ? `TOP SET · ${nastepny.nazwa}`
-    : (() => {
-      const c = d.cwiczenia.find((x) => x.positionId === nastepny.positionId);
-      return c ? `${c.lp} ${c.nazwa} · seria ${nastepny.seria} z ${nastepny.zSerii}` : "";
-    })();
-  karta.append(el("p", "dalej", `Dalej: ${opis}`));
-
-  const akcje = el("div", "akcje-przerwy");
-  const pomin = el("button", "glowny", "Pomiń przerwę");
-  pomin.onclick = () => zakonczPrzerwe(false);
-  const dodaj = el("button", "poboczny", `+${DOLOZ_SEKUND} s`);
-  dodaj.onclick = () => {
-    prowadzenie.doKiedy += DOLOZ_SEKUND * 1000;
-    prowadzenie.przerwa += DOLOZ_SEKUND;
-    zapiszProwadzenie();
-    odswiezOdliczanie();
-  };
-  akcje.append(pomin, dodaj);
-  karta.append(akcje);
-  return karta;
-}
-
-/**
- * Odliczanie liczone ze **znacznika końca**, nie z odejmowania sekundy co tyknięcie.
- *
- * Telefon na siłowni leży zablokowany w kieszeni, a przeglądarka w tle zwalnia
- * albo zatrzymuje `setInterval`. Licznik odejmujący po jednym pokazałby po
- * powrocie czas, który nie minął — i odesłał klienta do sztangi za wcześnie
- * albo kazał mu czekać w nieskończoność. Ze znacznika wychodzi zawsze prawda,
- * choćby aplikacja nie tykała ani razu.
- */
-const zostaloSekund = () =>
-  prowadzenie?.doKiedy ? (prowadzenie.doKiedy - Date.now()) / 1000 : 0;
-
-function uruchomOdliczanie() {
-  if (tykanie) return;
-  tykanie = setInterval(odswiezOdliczanie, 500);
-}
-
-function zatrzymajOdliczanie() {
-  if (tykanie) { clearInterval(tykanie); tykanie = null; }
-}
-
-function odswiezOdliczanie() {
-  if (!prowadzenie?.doKiedy) { zatrzymajOdliczanie(); return; }
-  const zostalo = zostaloSekund();
-  if (zostalo <= 0) { zakonczPrzerwe(true); return; }
-  const licznik = $("#licznik");
-  if (!licznik) { zatrzymajOdliczanie(); return; }   // panel zniknął spod licznika
-  licznik.textContent = czasTekst(zostalo);
-  const przeszlo = 100 * (1 - zostalo / Math.max(1, prowadzenie.przerwa));
-  $("#pierscien")?.style.setProperty("--wypelnienie", `${Math.min(100, przeszlo)}%`);
-}
-
-/** `samo` = przerwa doszła do zera. Wtedy telefon ma dać znać — leży w kieszeni. */
-function zakonczPrzerwe(samo) {
-  zatrzymajOdliczanie();
-  prowadzenie.doKiedy = null;
-  prowadzenie.przerwa = 0;
-  zapiszProwadzenie();
-  // Wibracja działa na Androidzie; iPhone ją ignoruje i nic się nie dzieje.
-  // Lepsze to niż nic — dźwięku nie odtworzymy, bo przeglądarka wymaga
-  // dotknięcia ekranu tuż przed, a klient trzyma wtedy sztangę.
-  if (samo) { try { navigator.vibrate?.([200, 100, 200]); } catch { /* brak wsparcia */ } }
-  rysujPanel();
-}
-
 function panelKonca(d) {
   const karta = el("div", "panel-karta koniec-panel");
   karta.append(el("div", "duzy-znak", "✓"));
@@ -3890,402 +2497,6 @@ async function zakonczTrening() {
   wroc();
 }
 
-function rysujPomiary() {
-  const kontener = $("#pomiary");
-  kontener.replaceChildren();
-
-  if (widok.doZmierzenia.some((p) => !p.bezSerii && !p.dwuboj)) {
-    kontener.append(el("p", "wskazowka-pomiarow",
-      `Jedna seria do odmowy, przy dobrej technice. Najwyżej ${MAKS_POWTORZEN} `
-      + "powtórzeń — jeśli wychodzi więcej, dołóż kilogramów i spróbuj ponownie. "
-      + "Seria liczy się dopiero po „Zapisz”."));
-  }
-
-  for (const p of widok.doZmierzenia) kontener.append(kartaPomiaru(p));
-}
-
-/**
- * 1RM z ciężaru i powtórzeń — podgląd przed zapisem, z tabeli silnika, którą
- * przysyła serwer (`procent1RM`). `null`, gdy nie ma z czego (stary widok
- * w pamięci telefonu albo powtórzenia poza tabelą). Zapisane 1RM liczy serwer.
- */
-function podglad1RM(ciezar, powtorzenia) {
-  const procent = widok?.procent1RM?.[powtorzenia];
-  if (!(ciezar > 0) || !(procent > 0)) return null;
-  const x = ciezar / (procent / 100);
-  return Math.round((x + Number.EPSILON * x) * 10) / 10;
-}
-
-/**
- * Skąd jest 1RM, które plan liczy teraz — w osobnej linijce nad polami.
- *
- * Trener 02.10.2026: 1RM policzone z serii na treningu stało w kolumnie obok
- * pustych pól serii maksymalnej, jakby z nich wyszło. Teraz liczba obok pól
- * to wyłącznie podgląd tego, co jest w polach.
- */
-function zrodlo1RM(p) {
-  const blok = el("div", "obecne-1rm");
-  if (!p.oneRM) {
-    blok.append(el("div", "wartosc-1rm", "Jeszcze bez 1RM"));
-    blok.append(el("p", "powod",
-      "Wpisz serię maksymalną albo zrób serię na treningu — policzę 1RM z niej."));
-    return blok;
-  }
-  const wiersz = el("div", "wartosc-1rm");
-  wiersz.append("Twoje 1RM teraz: ", el("strong", "", `${liczba(p.oneRM)} kg`));
-  blok.append(wiersz);
-  if (p.kalibracja) {
-    blok.append(el("p", "powod",
-      `Policzone z Twojej serii na treningu: ${liczba(p.kalibracja.ciezar)} kg × `
-      + `${p.kalibracja.powtorzenia} przy RPE ${liczba(p.kalibracja.rpe)}.`));
-  } else if (p.ciezar && p.powtorzenia) {
-    const z = p.zastapionaKalibracja;
-    blok.append(el("p", "powod",
-      `Z serii maksymalnej: ${liczba(p.ciezar)} kg × ${p.powtorzenia}.`
-      + (z?.oneRM ? ` Zastąpiła 1RM z treningu (${liczba(z.oneRM)} kg) — `
-        + "po usunięciu serii wróci." : "")));
-  } else {
-    blok.append(el("p", "powod", "Ustawione przez trenera."));
-  }
-  return blok;
-}
-
-function kartaPomiaru(p) {
-  const karta = el("div", "pomiar");
-  karta.dataset.cwiczenie = p.cwiczenieId;
-  const nazwa = el("div", "nazwa", p.nazwa);
-  const film = przyciskFilmu(p.film, p.karta, " ▶");
-  if (film) nazwa.append(film);
-  karta.append(nazwa);
-
-  /*
-   * Ćwiczenia, przy których nie ma czego mierzyć — masa ciała, czas,
-   * dystans, ciężar ustawiany wprost przez trenera.
-   *
-   * Zostają na liście, ale bez pól. Wcześniej pola były wszędzie: klient
-   * wpisywał „10 kg × 15" przy ćwiczeniu na masie ciała, a w planie widział
-   * „masa ciała" i miał prawo sądzić, że aplikacja zgubiła jego liczby.
-   * Jedno zdanie zamiast dwóch pól kosztuje mniej niż kwadrans zastanawiania
-   * się, co się zepsuło.
-   */
-  if (p.bezSerii) {
-    karta.classList.add("bez-serii");
-    karta.append(el("p", "powod", p.bezSerii));
-    return karta;
-  }
-
-  // Dwubój (16.10.2026): nie seria do odmowy, tylko najcięższe czyste powtórzenie.
-  if (p.dwuboj) karta.append(el("p", "powod proba-pomiaru", TEST_1RM_DWUBOJU));
-  karta.append(zrodlo1RM(p));
-
-  const naglowki = el("div", "etykiety");
-  naglowki.append(el("span", "", "ciężar"), el("span", "", "powt."), el("span", "", "1RM z serii"));
-  karta.append(naglowki);
-
-  const pola = el("div", "pola");
-  const wCiezar = el("input");
-  const wPowt = el("input");
-  for (const [input, wartosc, tytul] of [
-    // Dwubój: test to jedno powtórzenie — pole stoi od razu z jedynką.
-    [wCiezar, p.ciezar, "kg"], [wPowt, p.powtorzenia ?? (p.dwuboj ? 1 : null), "powt."],
-  ]) {
-    input.type = "number";
-    input.inputMode = "decimal";
-    input.min = "0";
-    input.placeholder = tytul;
-    input.value = wartosc ?? "";
-  }
-  // Tabela RPE kończy się na piętnastu powtórzeniach — powyżej nie ma
-  // z czego policzyć ciężaru. Lepiej powiedzieć to przy polu niż odmówić
-  // po wysłaniu.
-  wPowt.max = String(MAKS_POWTORZEN);
-  wPowt.title = `Najwyżej ${MAKS_POWTORZEN} powtórzeń — przy większej liczbie `
-    + "dołóż kilogramów.";
-  const rm = el("span", "rm", "—");
-  pola.append(wCiezar, wPowt, rm);
-  karta.append(pola);
-
-  /*
-   * Zapis dopiero przyciskiem (trener 02.10.2026: „wpisanie serii maksymalnej
-   * zmienia ten RM bezpowrotnie — jak coś wpiszę testowo i usunę, to się
-   * zapisuje”). Wcześniej seria szła na serwer przy wyjściu z pola i od razu
-   * przestawiała ciężary w całym planie. Teraz pola tylko liczą podgląd obok,
-   * a plan zmienia się po „Zapisz”.
-   */
-  const akcje = el("div", "akcje-pomiaru");
-  const zapiszPrzycisk = el("button", "zapisz-pomiar", "Zapisz serię");
-  const notka = el("p", "notka-pomiaru");
-  akcje.append(zapiszPrzycisk);
-  const maSerie = Boolean(p.ciezar && p.powtorzenia && !p.kalibracja);
-  if (maSerie) {
-    const usun = el("button", "link usun-pomiar", p.zastapionaKalibracja?.oneRM
-      ? `Usuń serię — wróci 1RM z treningu (${liczba(p.zastapionaKalibracja.oneRM)} kg)`
-      : "Usuń serię");
-    usun.onclick = () => {
-      // Bez kalibracji pod spodem usunięcie zostawia ćwiczenie bez 1RM —
-      // a plan bez ciężarów. To nie może się stać jednym przypadkowym dotknięciem.
-      if (!p.zastapionaKalibracja && !confirm(
-        "Usunąć serię maksymalną? Ćwiczenie zostanie bez 1RM, dopóki nie wpiszesz "
-        + "nowej serii albo nie zrobisz serii na treningu.")) return;
-      wyslijPomiar(p, karta, 0, 0);
-    };
-    akcje.append(usun);
-  }
-  karta.append(akcje, notka);
-
-  const odswiez = () => {
-    const ciezar = Number(wCiezar.value) || 0;
-    const powtorzenia = Number(wPowt.value) || 0;
-    const pelna = ciezar > 0 && powtorzenia > 0;
-    const bezZmian = ciezar === (maSerie ? p.ciezar : 0) && powtorzenia === (maSerie ? p.powtorzenia : 0);
-    const wynik = pelna ? podglad1RM(ciezar, powtorzenia) : null;
-    rm.textContent = wynik ? `${liczba(wynik)} kg` : "—";
-    rm.classList.toggle("niezapisane", pelna && !bezZmian);
-    zapiszPrzycisk.classList.toggle("ukryty", !pelna || bezZmian || powtorzenia > MAKS_POWTORZEN);
-    notka.textContent = !pelna || bezZmian ? ""
-      : powtorzenia > MAKS_POWTORZEN ? `Najwyżej ${MAKS_POWTORZEN} powtórzeń — dołóż kilogramów.`
-        : p.kalibracja ? "Niezapisane. „Zapisz” zastąpi 1RM z treningu — usunięcie serii je przywróci."
-          : "Niezapisane — plan zmieni się po „Zapisz”.";
-  };
-  wCiezar.oninput = odswiez;
-  wPowt.oninput = odswiez;
-  zapiszPrzycisk.onclick = () =>
-    wyslijPomiar(p, karta, Number(wCiezar.value) || 0, Number(wPowt.value) || 0);
-  wPowt.onkeydown = (e) => {
-    if (e.key === "Enter" && !zapiszPrzycisk.classList.contains("ukryty")) zapiszPrzycisk.click();
-  };
-  odswiez();
-  return karta;
-}
-
-/**
- * Zapis albo usunięcie (0 × 0) serii maksymalnej. Kartę rysuje od nowa —
- * zapis idzie przyciskiem, więc nikt nie pisze w tym momencie w polu.
- */
-async function wyslijPomiar(p, karta, ciezar, powtorzenia) {
-  await wyslij("/serie", { cwiczenieId: p.cwiczenieId, ciezar, powtorzenia }, () => {
-    // Bez zasięgu karta ma od razu pokazać to, co pokaże serwer. Zmiana idzie
-    // do widoku, który jest teraz w pamięci — karta mogła powstać z poprzedniego.
-    p = widok?.doZmierzenia.find((x) => x.cwiczenieId === p.cwiczenieId) ?? p;
-    if (ciezar > 0) {
-      if (p.kalibracja) {
-        p.zastapionaKalibracja = { oneRM: p.oneRM, ...p.kalibracja };
-        p.kalibracja = null;
-      }
-      p.ciezar = ciezar;
-      p.powtorzenia = powtorzenia;
-      p.oneRM = podglad1RM(ciezar, powtorzenia) ?? p.oneRM;
-    } else {
-      const z = p.zastapionaKalibracja;
-      p.ciezar = null;
-      p.powtorzenia = null;
-      p.oneRM = z?.oneRM ?? null;
-      p.kalibracja = z ? { ciezar: z.ciezar, powtorzenia: z.powtorzenia, rpe: z.rpe } : null;
-      p.zastapionaKalibracja = null;
-    }
-  }, { odswiez: false });
-  const swiezy = widok?.doZmierzenia.find((x) => x.cwiczenieId === p.cwiczenieId) ?? p;
-  if (karta.isConnected) karta.replaceWith(kartaPomiaru(swiezy));
-  rysuj({ pomiary: false });   // baner „uzupełnij 1RM" i ciężary w planie
-}
-
-/**
- * Podpowiedź o dodaniu do ekranu głównego.
- *
- * Aplikacja ma ikonę, otwiera się na pełnym ekranie i działa bez zasięgu —
- * ale **nikt tego sam nie odkrywa**. Bez jednego zdania klient do końca cyklu
- * będzie otwierał link z SMS-a, czyli używał zakładki zamiast aplikacji.
- *
- * Trener, 17.10.2026: „wchodząc teraz w link do planu nie ma informacji
- * o możliwości dodania skrótu do ekranu startowego, tak jak było wcześniej —
- * dodaj z powrotem z możliwością chowania go”. Do tego dnia podpowiedź
- * czekała na pierwszy domknięty trening i znikała na zawsze po „Nie teraz” —
- * po resecie planu albo u kogoś, kto raz ją odłożył, nie było jej wcale.
- * Teraz:
- *   1. od pierwszego wejścia w link — rozwinięta;
- *   2. „Schowaj” albo dotknięcie nagłówka zwija ją do jednej linijki
- *      i tak zostaje (pamięć telefonu); dotknięcie linijki rozwija ją z powrotem;
- *   3. nigdy, gdy aplikacja jest już dodana (otwarta z ikony);
- *   4. „✕” w nagłówku usuwa ją na dobre (trener, 17.10.2026: „poza opcją
- *      chowania dodajmy też x, którym się ją usuwa”);
- *   5. ta sama treść jest na stałe w „Więcej” — „Dodaj do ekranu głównego”
- *      (19.10.2026; wcześniej, od 18.10, pozycja tam tylko przywracała
- *      usuniętą podpowiedź). „✕” stoi tuż przy strzałce zwijania — trafienie
- *      w niego przypadkiem nie zabiera już tej informacji.
- * Dawne „Nie teraz” (ten sam klucz w pamięci) liczy się jak zwinięcie.
- *
- * Android daje na to zdarzenie i przycisk. iOS nie daje nic — tam zostaje
- * napisanie wprost, w co dotknąć, bo inaczej podpowiedź jest bezużyteczna.
- */
-let zdarzenieInstalacji = null;
-
-addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  zdarzenieInstalacji = e;
-  if (widok) rysujInstalacje();   // przycisk „Dodaj” pojawia się, gdy Android pozwoli
-});
-// Dodana z przycisku albo z menu przeglądarki — podpowiedź znika od razu.
-addEventListener("appinstalled", () => $("#baner-instalacji").classList.add("ukryty"));
-
-const jestDodana = () =>
-  matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-
-/**
- * Stan karty na górze (zwinięta / usunięta) zapisany razem z resetem planu
- * (20.10.2026, trener: „jeżeli ktoś pozamyka te karty z instrukcjami na górze
- * X-em, to po resecie planu z konsoli trenera one wracają”). Zapis to
- * „usunieta|<resetOd>”: po „↺ Resetuj plan” serwer podaje nowe `resetOd`,
- * zapis przestaje pasować i karta wraca rozwinięta — jak „Skąd wziąć ciężary”,
- * która ma reset w kluczu (`kluczZwiniecia`). Zapis sprzed tej zmiany (bez
- * „|”) dostaje przy pierwszym odczycie znacznik bieżącego resetu — nie wraca
- * bez powodu, a po następnym resecie już tak.
- */
-const pamiecKart = new Map();   // gdy telefon nie da nic zapisać — do zamknięcia aplikacji
-const znacznikResetu = () => widok?.resetOd ?? "";
-function stanKarty(klucz) {
-  let zapis = pamiecKart.get(klucz);
-  if (zapis === undefined) {
-    try { zapis = localStorage.getItem(klucz); } catch { zapis = null; }
-    pamiecKart.set(klucz, zapis);
-  }
-  if (!zapis) return null;
-  const kreska = zapis.indexOf("|");
-  if (kreska < 0) {
-    ustawStanKarty(klucz, zapis);
-    return zapis;
-  }
-  return zapis.slice(kreska + 1) === znacznikResetu() ? zapis.slice(0, kreska) : null;
-}
-function ustawStanKarty(klucz, stan) {
-  const zapis = stan ? `${stan}|${znacznikResetu()}` : null;
-  pamiecKart.set(klucz, zapis);
-  try {
-    if (zapis) localStorage.setItem(klucz, zapis);
-    else localStorage.removeItem(klucz);
-  } catch { /* pełna pamięć — stan trwa do zamknięcia aplikacji */ }
-}
-
-/** Stan podpowiedzi: brak — rozwinięta, „zwinieta” (i dawne „nie”), „usunieta”. */
-const instalacjaZwinieta = () => Boolean(stanKarty(KLUCZ_INSTALACJI));
-const instalacjaUsunieta = () => stanKarty(KLUCZ_INSTALACJI) === "usunieta";
-
-/** `przelacz` — czy ustawić `open` samemu; przy dotknięciu nagłówka robi to przeglądarka. */
-function zwinInstalacje(zwin, przelacz = true) {
-  ustawStanKarty(KLUCZ_INSTALACJI, zwin ? "zwinieta" : null);
-  if (przelacz) $("#baner-instalacji").open = !zwin;
-}
-
-/** iPhone: udostępnianie na dole; iPad (także podający się za Maca): u góry. */
-function tekstInstalacji() {
-  const ua = navigator.userAgent;
-  const iPad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  const iPhone = /iphone|ipod/i.test(ua);
-  if (zdarzenieInstalacji) {
-    return "Dodaj tę stronę do ekranu głównego — otworzy się jak aplikacja, "
-      + "na pełnym ekranie i bez szukania linku.";
-  }
-  if (iPhone || iPad) {
-    return `Dotknij ikony udostępniania ${iPad ? "u góry" : "na dole"} (kwadrat ze strzałką), `
-      + "potem „Do ekranu początkowego”. Trening otworzy się jak aplikacja, bez szukania linku.";
-  }
-  return "W menu przeglądarki (⋮) wybierz „Dodaj do ekranu głównego”. Trening "
-    + "otworzy się jak aplikacja, bez szukania linku.";
-}
-
-function usunInstalacje() {
-  ustawStanKarty(KLUCZ_INSTALACJI, "usunieta");
-  rysujInstalacje();
-}
-
-function rysujInstalacje() {
-  const baner = $("#baner-instalacji");
-  // Karta w „Więcej” — zawsze, także gdy trening jest już otwierany z ikony.
-  $("#info-instalacja-tresc").textContent = jestDodana()
-    ? "Trening jest już na ekranie głównym — otwierasz go z ikony, jak aplikację."
-    : tekstInstalacji();
-  $("#info-zainstaluj").classList.toggle("ukryty", jestDodana() || !zdarzenieInstalacji);
-  if (jestDodana() || instalacjaUsunieta()) {
-    baner.classList.add("ukryty");
-    return;
-  }
-  $("#instalacja-tresc").textContent = tekstInstalacji();
-  $("#zainstaluj").classList.toggle("ukryty", !zdarzenieInstalacji);
-  baner.open = !instalacjaZwinieta();
-  baner.classList.remove("ukryty");
-}
-
-// Klik, a nie „toggle” — jak przy banerze ciężarów: w chwili kliknięcia
-// `open` ma jeszcze stan sprzed przełączenia.
-$("#baner-instalacji > summary").addEventListener("click", () => {
-  zwinInstalacje($("#baner-instalacji").open, false);
-});
-$("#instalacja-nie").onclick = () => zwinInstalacje(true);
-// Instrukcja z adresem powrotu (18.10.2026, trener: „po wejściu w »jak
-// korzystać z aplikacji« ze skrótu dodanego do ekranu telefonu nie ma
-// strzałki powrotnej”). Otwierana w nowej karcie lądowała z ikony w oknie
-// bez historii i bez paska przeglądarki — nie było jak wrócić do planu.
-const ADRES_INSTRUKCJI = `/instrukcja?wroc=${encodeURIComponent(`/k/${TOKEN}`)}`;
-$("#pokaz-instrukcje").href = ADRES_INSTRUKCJI;
-$("#instrukcja-otworz").href = ADRES_INSTRUKCJI;
-// „✕” siedzi w nagłówku — bez `preventDefault` dotknięcie zwijałoby baner.
-$("#instalacja-usun").addEventListener("click", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  usunInstalacje();
-});
-async function zainstaluj() {
-  if (!zdarzenieInstalacji) return;
-  zdarzenieInstalacji.prompt();
-  const { outcome } = await zdarzenieInstalacji.userChoice;
-  zdarzenieInstalacji = null;
-  if (outcome === "accepted") $("#baner-instalacji").classList.add("ukryty");
-  rysujInstalacje();
-}
-$("#zainstaluj").onclick = zainstaluj;
-$("#info-zainstaluj").onclick = zainstaluj;
-
-/**
- * Instrukcja na górze strony głównej (18.10.2026). Trener: „klient napisał,
- * że na instrukcję i filmik natrafił dopiero po przeklikaniu samodzielnie
- * wszystkiego w planie, więc chyba musimy dać go gdzieś na górze, ale
- * z możliwością minimalizowania / usunięcia tej informacji”. Dotąd był tylko
- * link na samym dole, w „Więcej”.
- *   1. od pierwszego wejścia rozwinięta, zaraz pod „Następnym treningiem”;
- *   2. „Schowaj”, dotknięcie nagłówka albo obejrzenie instrukcji zwija ją
- *      do jednej linijki i tak zostaje (pamięć telefonu);
- *   3. „✕” usuwa ją — instrukcja zostaje w „Więcej”;
- *   4. po „↺ Resetuj plan” w konsoli wraca rozwinięta (`stanKarty`).
- * Układ i zachowanie jak przy podpowiedzi o ekranie głównym.
- */
-const KLUCZ_INSTRUKCJI = `instrukcja-${TOKEN}`;
-/** Brak — rozwinięta, „zwinieta”, „usunieta”. */
-const ustawInstrukcje = (stan) => ustawStanKarty(KLUCZ_INSTRUKCJI, stan);
-
-function rysujInstrukcje() {
-  const baner = $("#baner-instrukcji");
-  const stan = stanKarty(KLUCZ_INSTRUKCJI);
-  baner.classList.toggle("ukryty", stan === "usunieta");
-  baner.open = !stan;
-}
-
-// Klik, a nie „toggle” — w chwili kliknięcia `open` ma jeszcze stan sprzed przełączenia.
-$("#baner-instrukcji > summary").addEventListener("click", () => {
-  ustawInstrukcje($("#baner-instrukcji").open ? "zwinieta" : null);
-});
-$("#instrukcja-schowaj").onclick = () => {
-  ustawInstrukcje("zwinieta");
-  rysujInstrukcje();
-};
-// Obejrzana — po powrocie do planu zostaje sama linijka.
-$("#instrukcja-otworz").addEventListener("click", () => ustawInstrukcje("zwinieta"));
-// „✕” siedzi w nagłówku — bez `preventDefault` dotknięcie zwijałoby baner.
-$("#instrukcja-usun").addEventListener("click", (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  ustawInstrukcje("usunieta");
-  rysujInstrukcje();
-});
-
 // ── obsługa przycisków ─────────────────────────────────────────────
 $("#wroc-z-treningu").onclick = wroc;
 $("#wroc-z-pomiarow").onclick = wroc;
@@ -4325,7 +2536,7 @@ $("#pomiary-usun").addEventListener("click", (e) => {
 function zacznijOdRazu() {
   const cel = widok.zakonczony ? null : pierwszyNiezrobiony();
   if (!cel) return;
-  biezacy = cel;
+  ustawBiezacy(cel);
   otworz("#ekran-seria");
 }
 $("#od-razu").onclick = zacznijOdRazu;
@@ -4364,14 +2575,6 @@ $("#pokaz-moduly").onclick = () => otworz("#ekran-moduly");
 $("#pokaz-postep").onclick = () => otworz("#ekran-postep");
 $("#wroc-z-serii").onclick = () => otworz("#ekran-trening");
 $("#prowadz").onclick = () => otworz("#ekran-seria");
-
-// Powrót do aplikacji po zablokowanym ekranie. Bez tego licznik przerwy
-// dochodził do zera w tle, a klient po odblokowaniu telefonu widział przez
-// chwilę czas sprzed blokady — czyli dokładnie to, czemu znacznik końca
-// zamiast odejmowania miał zapobiec.
-addEventListener("visibilitychange", () => {
-  if (!document.hidden && prowadzenie?.doKiedy) odswiezOdliczanie();
-});
 
 $("#zakoncz").onclick = () => zakonczTrening();
 

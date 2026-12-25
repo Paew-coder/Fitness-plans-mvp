@@ -91,7 +91,7 @@ describe("to samo zdanie w silniku i w przeglądarce", () => {
 
   test("granica powtórzeń jest wszędzie ta sama", () => {
     assert.equal(POWT_MAX, 15);
-    for (const plik of ["public/serie-maksymalne.js", "public/klient/app.js"]) {
+    for (const plik of ["public/serie-maksymalne.js", "public/klient/pomiary.js"]) {
       const tresc = zrodlo(plik);
       const m = tresc.match(/const MAKS_POWTORZEN(?:_SERII)? = (\d+);/);
       assert.ok(m, `${plik} nie ma stałej z granicą powtórzeń`);

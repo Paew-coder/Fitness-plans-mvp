@@ -59,14 +59,24 @@ describe("offline klienta — zakres service workera", () => {
     }
   });
 
-  test("każdy moduł importowany przez app.js jest w szkielecie (inaczej offline nie wstanie nic)", () => {
+  test("każdy moduł aplikacji jest w szkielecie (inaczej offline nie wstanie nic)", () => {
     // Karta ćwiczenia z filmem (09.10.2026) to pierwszy osobny moduł klienta.
     // Bez niego w cache przeglądarka bez zasięgu nie wykona nawet app.js.
+    // Od podziału app.js (25.12.2026) moduły importują też siebie nawzajem —
+    // idziemy po wszystkich importach, także zapisanych w kilku linijkach.
     const sw = zrodlo("public/klient/sw.js");
     const szkielet = sw.match(/const SZKIELET = \[[^\]]*\]/s)?.[0] ?? "";
-    const importy = [...zrodlo("public/klient/app.js").matchAll(/^import .* from "\.\/([^"]+)";/gm)].map((m) => m[1]);
-    assert.ok(importy.includes("karta-cwiczenia.js"), "app.js importuje kartę ćwiczenia");
-    for (const plik of importy) assert.ok(szkielet.includes(`/klient/${plik}`), `/klient/${plik} musi być w szkielecie`);
+    const importy = new Set(["app.js"]);
+    for (const plik of importy) {
+      const kod = zrodlo(`public/klient/${plik}`);
+      for (const m of kod.matchAll(/^import [^"]*from "([^"]+)";/gm)) {
+        assert.match(m[1]!, /^\.\/[a-z-]+\.js$/, `${plik}: import „${m[1]}” spoza katalogu klienta`);
+        importy.add(m[1]!.slice(2));
+      }
+    }
+    assert.ok(importy.has("karta-cwiczenia.js"), "app.js importuje kartę ćwiczenia");
+    assert.ok(importy.has("pomocnicze.js"), "importy w kilku linijkach też się liczą");
+    for (const plik of importy) assert.ok(szkielet.includes(`"/klient/${plik}"`), `/klient/${plik} musi być w szkielecie`);
   });
 
   test("wersja cache jest podbita przy zmianie szkieletu", () => {
@@ -90,10 +100,74 @@ describe("aktualizacja aplikacji u klienta", () => {
   test("odpowiedź z cache idzie w parze z odświeżeniem z sieci", () => {
     const sw = zrodlo("public/klient/sw.js");
     assert.match(sw, /caches\.open\(CACHE\)/, "worker nie sięga po swój magazyn");
-    assert.match(sw, /magazyn\.put\(zapytanie, odp\.clone\(\)\)/,
+    assert.match(sw, /magazyn\.put\(plik, odp\)/,
       "worker nie zapisuje świeżej odpowiedzi do cache");
-    assert.match(sw, /e\.waitUntil\(zSieci\)/,
+    assert.match(sw, /e\.waitUntil\(odswiezKomplet\(\)\)/,
       "odświeżenie musi dokończyć się także po oddaniu odpowiedzi z cache");
+  });
+
+  /**
+   * Uruchamia prawdziwy `sw.js` z podstawioną siecią i pamięcią. Aplikacja to
+   * moduły importujące się nawzajem — mieszanka starych i nowych nie wstanie,
+   * więc worker zapisuje albo cały komplet, albo nic.
+   */
+  function uruchomWorkera(siec: (plik: string) => Response | Promise<Response>) {
+    const zapisane = new Map<string, Response>();
+    const sluchacze: Record<string, (e: any) => void> = {};
+    const nazwa = (co: any) => (typeof co === "string" ? co : new URL(co.url).pathname);
+    const magazyn = {
+      match: async (co: any) => zapisane.get(nazwa(co))?.clone(),
+      put: async (co: any, odp: Response) => { zapisane.set(nazwa(co), odp); },
+    };
+    const self = { addEventListener: (n: string, f: any) => { sluchacze[n] = f; }, skipWaiting: async () => {} };
+    const caches = { open: async () => magazyn };
+    const fetch = async (co: any) => siec(nazwa(co));
+    new Function("self", "caches", "fetch", "location", zrodlo("public/klient/sw.js"))(self, caches, fetch, { origin: "https://x" });
+    const zdarzenie = async (rodzaj: string, sciezka = "") => {
+      const praca: Promise<unknown>[] = [];
+      let odpowiedz: Promise<Response> | undefined;
+      sluchacze[rodzaj]!({ request: { method: "GET", url: `https://x${sciezka}` },
+        waitUntil: (p: Promise<unknown>) => praca.push(p), respondWith: (p: Promise<Response>) => { odpowiedz = p; } });
+      const wynik = await odpowiedz;
+      return { wynik, praca: await Promise.allSettled(praca) };
+    };
+    const tresc = async (plik: string) => zapisane.get(plik)?.clone().text();
+    return { zapisane, zdarzenie, tresc };
+  }
+
+  test("przerwane pobieranie nowej wersji nie zostawia jej połowy", async () => {
+    const w = uruchomWorkera((plik) => {
+      if (plik === "/klient/stan.js") throw new TypeError("brak sieci");
+      return new Response("nowe");
+    });
+    const { praca } = await w.zdarzenie("install");
+    assert.equal(praca[0]!.status, "rejected", "instalacja ma się nie udać i wrócić przy następnym wejściu");
+    assert.equal(w.zapisane.size, 0);
+  });
+
+  test("odświeżenie w tle: wszystkie pliki albo żaden", async () => {
+    let wersja = "stare", brak = "";
+    const w = uruchomWorkera((plik) => (plik === brak ? new Response("", { status: 503 })
+      : new Response(plik === "/klient/sw.js" ? zrodlo("public/klient/sw.js") : wersja)));
+    await w.zdarzenie("install");
+    wersja = "nowe"; brak = "/klient/pomiary.js";
+    const { wynik } = await w.zdarzenie("fetch", "/klient/app.js");
+    assert.equal(await wynik!.text(), "stare", "odpowiedź od razu z pamięci");
+    assert.deepEqual([await w.tresc("/klient/app.js"), await w.tresc("/klient/stan.js")], ["stare", "stare"]);
+    brak = "";
+    await w.zdarzenie("fetch", "/klient/app.js");
+    assert.deepEqual([await w.tresc("/klient/app.js"), await w.tresc("/klient/pomiary.js")], ["nowe", "nowe"]);
+  });
+
+  test("nowsza wersja na serwerze nie miesza się ze starą w pamięci telefonu", async () => {
+    // Nowy app.js może importować moduł, którego stary worker nie zna.
+    let wersja = "stare", worker = zrodlo("public/klient/sw.js");
+    const w = uruchomWorkera((plik) => new Response(plik === "/klient/sw.js" ? worker : wersja));
+    await w.zdarzenie("install");
+    wersja = "nowe";
+    worker = worker.replace(/const CACHE = "[^"]+"/, 'const CACHE = "trening-v999"');
+    await w.zdarzenie("fetch", "/klient/app.js");
+    assert.equal(await w.tresc("/klient/app.js"), "stare");
   });
 
   test("szkielet do zapisania obejmuje wszystkie pliki aplikacji klienta", () => {
