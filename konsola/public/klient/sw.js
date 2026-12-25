@@ -15,6 +15,7 @@ const SZKIELET = [
   "/klient/prowadzenie.js",
   "/klient/akcje.js", "/klient/przerwa.js",
   "/klient/ciezary.js",
+  "/klient/banery.js",
   "/klient/angielski.js",
   "/klient/manifest.json",
   "/klient/ikona-180.png", "/klient/ikona-192.png", "/klient/ikona-512.png",
