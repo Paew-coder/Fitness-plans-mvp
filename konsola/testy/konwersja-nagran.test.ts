@@ -7,7 +7,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -131,5 +131,22 @@ describe("nagrania przerabiane na H.264", { skip: !maFfmpeg && "brak ffmpeg na t
       await new Promise((g) => setTimeout(g, 100));
     }
     assert.fail("odpowiedź nie została przerobiona");
+  });
+
+  test("plik, który udaje film i wskazuje na inny plik — odrzucony; prawdziwe filmy przechodzą", async () => {
+    const { obrazPliku, przerob } = await import("../konwersja-nagran.ts");
+    const cudzy = join(KATALOG, "cudzy.mp4");
+    film(cudzy, ["-c:v", "libx264", "-pix_fmt", "yuv420p"]);
+    const udawany = join(KATALOG, "udawany.mp4");
+    writeFileSync(udawany, "ffconcat version 1.0\nfile cudzy.mp4\n");
+    assert.equal(await obrazPliku(udawany), null);
+    assert.equal(await przerob(udawany, join(KATALOG, "wynik.mp4")), false);
+    // Formaty, które przyjmuje serwer (`TYPY_NAGRAN`) — kopia ścieżek, bez przeróbki.
+    for (const nazwa of ["film.mov", "film.3gp", "film.mp4"]) {
+      const plik = join(KATALOG, nazwa);
+      const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", cudzy, "-c", "copy", plik]);
+      assert.equal(r.status, 0, String(r.stderr));
+      assert.equal((await obrazPliku(plik))?.kodek, "h264", nazwa);
+    }
   });
 });

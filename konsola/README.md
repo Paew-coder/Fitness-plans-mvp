@@ -119,7 +119,7 @@ plan, brak serii maksymalnej, powtórzenia poza tabelą) i co warto sprawdzić
 **Eksport do arkusza** — `Eksportuj arkusz` tworzy plik w formacie 5.18
 z żywymi formułami, walidacjami i zakładkami ODDECH/BIEG i pobiera go na
 urządzenie, na którym otwarta jest konsola (laptop: Pobrane; iPad: Pliki →
-Pobrane). Kopia zostaje też w `konsola/dane/eksport/` po stronie serwera.
+Pobrane). Na serwerze nic po nim nie zostaje.
 
 **Wczytanie istniejącego planu** — od 19.10.2026 bez przycisku w konsoli
 (trener: „z konsoli trenera usuńmy opcję wczytaj z arkusza”). Mechanizm został:
@@ -629,7 +629,9 @@ Teksty, które wpisałeś Ty — **linie rozgrzewki** i **polskie nazwy ćwicze�
 tłumaczenia”, albo „Zaproponuj tłumaczenie (AI)” (gdy asystent jest włączony;
 propozycje widać w przerywanej ramce, zapisują się dopiero przyciskiem).
 Bez tłumaczenia taki tekst zostaje u klienta po polsku. Do AI idą wyłącznie
-te teksty — bez nazwiska klienta i bez liczb do liczenia.
+te teksty — bez nazwiska klienta i bez liczb do liczenia. Imię wpisane w samą
+uwagę („Jan, pilnuj kolana”) wychodzi jako `[KLIENT]` i wraca w odpowiedzi
+(`ai/bez-imienia.ts`).
 
 Jak to działa: serwer wysyła telefonowi `jezyk: "en"` i podmienione teksty
 trenera (`plan-po-angielsku.ts`, kolumny `jezyk` i `tlumaczenia_json`,
@@ -820,7 +822,7 @@ Ta sama kontrola na dowolnym własnym pliku:
 
 ```bash
 cd ../silnik
-npm run sprawdz -- "../konsola/dane/eksport/Zofia K 4.0.xlsx"
+npm run sprawdz -- "/ścieżka/do/Zofia K 4.0.xlsx"
 ```
 
 ## Asystent — co robi, a czego nie
@@ -1046,9 +1048,12 @@ tar -xf /ścieżka/do/craftmyplan-nagrania-RRRR-MM-DD.tar -C dane
 npm start
 ```
 
-**Kolejność ma znaczenie: baza, potem nagrania, na końcu start.** Konsola przy
-starcie kasuje filmy, których nie zna baza — nagrania wgrane przed bazą znikają.
-A gdy wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
+**Kolejność ma znaczenie: baza, potem nagrania, na końcu start.** Filmy, których
+nie zna baza, konsola przy starcie odkłada na 30 dni do `dane/nagrania-odlozone/`
+i dopiero potem kasuje; gdy wróci baza, która je zna, następny start przywróci
+je na miejsce. Gdy baza nie zna żadnego nagrania, konsola nie rusza niczego
+i pisze o tym w logu. Odłożonych filmów nie ma w „Pobierz nagrania”.
+A gdy konsola wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
 przerobi już tych z Androida na format, który pokazuje Chrome. Rozpakowany
 katalog `nagrania/` po wszystkim skasuj z serwera. Całą drogę przechodzi test
 `testy/odtworzenie-z-kopii.test.ts`.
@@ -1208,10 +1213,11 @@ konta.
 ```
 konsola/dane/craftmyplan.db                 baza SQLite — wszystkie plany
 konsola/dane/konsola-dziala.json            ślad po uruchomionej konsoli
-konsola/dane/eksport/<Klient> <wersja>.0.xlsx
+konsola/dane/nagrania/                      filmy klientów i odpowiedzi trenera
+konsola/dane/kopie/                         automatyczne kopie bazy
 ```
 
-Jeden plik z danymi. Kopia zapasowa to `npm run kopia`, powrót z niej —
+Plany, klienci i treningi to jeden plik (`craftmyplan.db`). Kopia zapasowa to `npm run kopia`, powrót z niej —
 `npm run przywroc`; przeniesienie na inny komputer albo na serwer to
 skopiowanie tego samego pliku. Katalog `dane/` jest poza repozytorium,
 plany klientów nie trafiają na GitHub.

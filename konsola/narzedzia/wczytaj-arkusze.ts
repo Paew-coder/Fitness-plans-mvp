@@ -84,7 +84,7 @@ function jestemGlowny(): boolean {
     && import.meta.url === pathToFileURL(process.argv[1]).href;
 }
 
-function main(): never {
+async function main(): Promise<never> {
   if (!KATALOG) {
     console.error("Użycie: npm run wczytaj-arkusze -- <katalog> [--wykonaj]");
     process.exit(1);
@@ -135,7 +135,7 @@ function main(): never {
     }
 
     try {
-      const wynik = wczytajPlanZArkusza({
+      const wynik = await wczytajPlanZArkusza({
         zawartosc: readFileSync(plik),
         trenerId, klient, wersja,
         poprzedniId: poprzedniCykl.get(klient),
@@ -171,4 +171,4 @@ function main(): never {
   process.exit(bledow > 0 ? 1 : 0);
 }
 
-if (jestemGlowny()) main();
+if (jestemGlowny()) await main();

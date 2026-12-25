@@ -17,6 +17,7 @@ import type { PlanWyliczony } from "../../silnik/src/plan.ts";
 import { NORMY } from "../../silnik/src/stres.ts";
 import { numerRoboczy } from "../../silnik/src/tygodnie.ts";
 import { jako, zapytaj, type BlokSystemowy, type Uzycie } from "./klient.ts";
+import { bezImienia, imieKlienta } from "./bez-imienia.ts";
 
 export type WejscieAnalizy = {
   wynik: PlanWyliczony;
@@ -189,18 +190,20 @@ export function raportLiczbowy(wejscie: WejscieAnalizy): string {
 export type WynikAnalizy = { odczyt: OdczytAnalizy; uzycie: Uzycie };
 
 /** Pyta model o odczytanie analizy. Zwraca spostrzeżenia, nie zmiany w planie. */
-export async function odczytajAnalize(wejscie: WejscieAnalizy): Promise<WynikAnalizy> {
+export async function odczytajAnalize(wejscie: WejscieAnalizy, klient = ""): Promise<WynikAnalizy> {
+  // Nazwy własnych ćwiczeń z uwag kontroli mogą nieść imię („Wykrok Jana”).
+  const imie = imieKlienta(klient);
   const odp = await zapytaj({
     system: promptSystemowy(),
     wiadomosc:
       "Przeczytaj ten raport i powiedz, co w nim widzisz.\n\n"
-      + raportLiczbowy(wejscie),
+      + bezImienia(raportLiczbowy(wejscie), imie),
     schemat: SCHEMAT_ANALIZY,
     // Tu nie ma nic do zaprojektowania — liczby są gotowe, chodzi o ich odczytanie.
     wysilek: "medium",
     maxTokens: 4000,
   });
-  return { odczyt: uporzadkuj(jako<OdczytAnalizy>(odp)), uzycie: odp.uzycie };
+  return { odczyt: uporzadkuj(imie.przywroc(jako<OdczytAnalizy>(odp))), uzycie: odp.uzycie };
 }
 
 /** Porządkuje odpowiedź: najważniejsze pierwsze, bez pustych wpisów. */

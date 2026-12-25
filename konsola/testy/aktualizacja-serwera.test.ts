@@ -13,7 +13,7 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -93,7 +93,7 @@ describe("aktualizacja serwera po zielonych testach", {
       writeFileSync(join(programy, nazwa), `#!/bin/bash\n${tresc}\n`);
       chmodSync(join(programy, nazwa), 0o755);
     };
-    program("docker", `echo "$*" >> "${katalog}/docker.log"\ncase "$*" in *" ps "*) echo dziala ;; esac`);
+    program("docker", `echo "$*" >> "${katalog}/docker.log"\ncase "$*" in *" ps "*) echo dziala ;; *--build*) [ ! -e "${katalog}/brak-miejsca" ] ;; esac`);
     program("crontab", "exit 1");
     program("sleep", "exit 0");
 
@@ -275,6 +275,97 @@ describe("aktualizacja serwera po zielonych testach", {
     assert.equal((await przebieg("--wymus")).kod, 0);
     assert.equal(wdrozona(), stara);
     assert.equal(przebudowy(), 1);
+  });
+
+  describe("nieudana przebudowa", () => {
+    const zepsuj = () => writeFileSync(join(katalog, "brak-miejsca"), "");
+    const napraw = () => rmSync(join(katalog, "brak-miejsca"));
+    const stan = () => czytaj("aktualizacja-przebudowa.txt");
+    /** Czas następnej próby już minął. */
+    const pora = () => {
+      const [commit, proba] = stan().split(" ");
+      writeFileSync(join(serwer, "aktualizacja-przebudowa.txt"), `${commit} ${proba} 0\n`);
+    };
+
+    test("jest ponawiana, ale nie co minutę; log i ostatni stan mówią o tym wprost", async () => {
+      const nowa = nowaWersja("druga");
+      zepsuj();
+      assert.equal((await przebieg()).kod, 1);
+      assert.match(log(), /UWAGA: przebudowa wersji \w{7} się nie udała \(próba 1\)/);
+      for (let i = 0; i < 3; i++) assert.equal((await przebieg()).kod, 0);
+      assert.equal(przebudowy(), 1, "za wcześnie na drugą próbę");
+      assert.match(czytaj("aktualizacja-ostatnio.txt"), /przebudowa wersji \w{7} się nie udała \(prób: 1\), ponowię za 15 min/);
+
+      pora();
+      assert.equal((await przebieg()).kod, 1);
+      assert.equal(przebudowy(), 2);
+      assert.match(log(), /próba 2\).*Ponowię za 30 min/);
+
+      napraw();
+      pora();
+      assert.equal((await przebieg()).kod, 0);
+      assert.equal(przebudowy(), 3);
+      assert.equal(wdrozona(), nowa);
+      assert.equal(stan(), "");
+      await przebieg();
+      assert.equal(przebudowy(), 3, "udana przebudowa kończy sprawę");
+      assert.match(czytaj("aktualizacja-ostatnio.txt"), /bez zmian/);
+    });
+
+    test("po wielu próbach najrzadziej co 6 godzin", async () => {
+      nowaWersja("druga");
+      zepsuj();
+      await przebieg();
+      writeFileSync(join(serwer, "aktualizacja-przebudowa.txt"), `${wdrozona()} 40 0\n`);
+      await przebieg();
+      assert.match(log(), /próba 41\).*Ponowię za 360 min/);
+    });
+
+    test("uruchomienie ręczne ponawia od razu", async () => {
+      nowaWersja("druga");
+      zepsuj();
+      await przebieg();
+      napraw();
+      assert.equal((await przebieg("--wymus")).kod, 0);
+      assert.equal(przebudowy(), 2);
+      assert.equal(stan(), "");
+    });
+
+    test("następna wersja z czerwonymi testami nie wstrzymuje ponowienia — i sama nie wchodzi", async () => {
+      const druga = nowaWersja("druga");
+      zepsuj();
+      await przebieg();
+      nowaWersja("zepsuta");
+      odpowiedz = czerwone;
+      await przebieg();
+      assert.equal(przebudowy(), 1);
+      napraw();
+      pora();
+      assert.equal((await przebieg()).kod, 0);
+      assert.equal(przebudowy(), 2);
+      assert.equal(wdrozona(), druga);
+      assert.equal(stan(), "");
+    });
+
+    test("następna dobra wersja wchodzi od razu, bez czekania na ponowienie", async () => {
+      nowaWersja("druga");
+      zepsuj();
+      await przebieg();
+      napraw();
+      const trzecia = nowaWersja("trzecia");
+      assert.equal((await przebieg()).kod, 0);
+      assert.equal(wdrozona(), trzecia);
+      assert.equal(stan(), "");
+    });
+
+    test("przerwana w połowie (restart serwera) też jest ponawiana", async () => {
+      nowaWersja("druga");
+      await przebieg();
+      writeFileSync(join(serwer, "aktualizacja-przebudowa.txt"), `${wdrozona()} 1 0\n`);
+      await przebieg();
+      assert.equal(przebudowy(), 2);
+      assert.equal(stan(), "");
+    });
   });
 
   test("literówka w opcji to odmowa, a nie zwykły przebieg", async () => {

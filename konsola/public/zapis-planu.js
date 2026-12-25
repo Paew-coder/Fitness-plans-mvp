@@ -5,7 +5,8 @@
 import { $, api } from "./wspolne.js";
 import { obraz, poZapisie, ustawObraz, ustawPoZapisie } from "./stan.js";
 import { rysujAnalize, rysujDni, rysujSerieMax } from "./nawigacja.js";
-import { dopiszKrok, historia, migawka, przepiszWpisyKlienta } from "./cofanie.js";
+import { dopiszKrok, historia, migawka } from "./cofanie.js";
+import { przepiszWpisyKlienta } from "./wpisy-klienta.js";
 
 let czekaZapis = null;
 

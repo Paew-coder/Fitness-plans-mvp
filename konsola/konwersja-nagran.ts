@@ -50,11 +50,21 @@ const uruchom = (program: string, argumenty: string[], limitMs: number): Promise
     p.on("error", () => { clearTimeout(zegar); gotowe({ kod: -1, wyjscie }); });
   });
 
+/**
+ * Co ffmpeg może otworzyć: tylko prawdziwe filmy i tylko z dysku (25.12.2026).
+ *
+ * Format rozpoznaje on po treści, nie po nazwie. Plik tekstowy z nazwą `.mp4`
+ * bywa listą odtwarzania, która każe wczytać inny plik z serwera albo adres
+ * z internetu — ktoś z linkiem klienta mógłby tak dostać cudze nagranie.
+ * `mov` to też mp4 i 3gp, `matroska` — też webm.
+ */
+const TYLKO_FILMY = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska"];
+
 export type Obraz = { kodek: string; pixFmt: string; szerokosc: number; wysokosc: number } | null;
 
 /** Pierwsza ścieżka obrazu — kodek, format pikseli, wymiary. `null` — bez obrazu albo nie da się odczytać. */
 export async function obrazPliku(sciezka: string): Promise<Obraz> {
-  const { kod, wyjscie } = await uruchom("ffprobe", ["-v", "error", "-select_streams", "v:0",
+  const { kod, wyjscie } = await uruchom("ffprobe", ["-v", "error", ...TYLKO_FILMY, "-select_streams", "v:0",
     "-show_entries", "stream=codec_name,pix_fmt,width,height", "-of", "json", sciezka], 60_000);
   if (kod !== 0) return null;
   try {
@@ -71,7 +81,7 @@ export function wymagaKonwersji(o: NonNullable<Obraz>): boolean {
 
 /** H.264 + AAC, dłuższy bok ≤ 1280 px (bez powiększania), obrót z telefonu wliczony. */
 export async function przerob(wejscie: string, wyjscie: string): Promise<boolean> {
-  const { kod, wyjscie: log } = await uruchom("ffmpeg", ["-y", "-v", "error", "-i", wejscie,
+  const { kod, wyjscie: log } = await uruchom("ffmpeg", ["-y", "-v", "error", ...TYLKO_FILMY, "-i", wejscie,
     "-map", "0:v:0", "-map", "0:a:0?",
     "-vf", `scale='min(${MAKS_BOK},iw)':'min(${MAKS_BOK},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-threads", "2",

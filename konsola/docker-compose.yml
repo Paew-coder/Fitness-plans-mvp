@@ -36,6 +36,21 @@ services:
       # strona pisze ogólnie „Twój trener”.
       DANE_ADMINISTRATORA: ${DANE_ADMINISTRATORA:-}
       KONTAKT_ADMINISTRATORA: ${KONTAKT_ADMINISTRATORA:-}
+      # Nagrania i analizy biegu (MB i dni) — do zmiany w pliku .env obok.
+      # Wartości domyślne te same co w kodzie; pilnuje tego
+      # `testy/konfiguracja-serwera.test.ts`.
+      NAGRANIE_MAKS_MB: ${NAGRANIE_MAKS_MB:-100}
+      NAGRANIA_LIMIT_MB: ${NAGRANIA_LIMIT_MB:-5000}
+      NAGRANIA_WOLNE_MB: ${NAGRANIA_WOLNE_MB:-2000}
+      NAGRANIA_PO_DNIACH: ${NAGRANIA_PO_DNIACH:-90}
+      NAGRANIA_BEZ_KONWERSJI: ${NAGRANIA_BEZ_KONWERSJI:-}
+      ODPOWIEDZ_ZDJECIE_MB: ${ODPOWIEDZ_ZDJECIE_MB:-20}
+      ODPOWIEDZ_FILM_MB: ${ODPOWIEDZ_FILM_MB:-200}
+      ANALIZA_BIEGU_MB: ${ANALIZA_BIEGU_MB:-400}
+      ANALIZY_PO_DNIACH: ${ANALIZY_PO_DNIACH:-365}
+      # Powiadomienia: kontakt dla usługi (np. mailto:…) i zwłoka w sekundach.
+      POWIADOMIENIA_KONTAKT: ${POWIADOMIENIA_KONTAKT:-}
+      POWIADOMIENIA_OPOZNIENIE_S: ${POWIADOMIENIA_OPOZNIENIE_S:-30}
     volumes:
       # Plany klientów. Jedyna rzecz, której nie da się odtworzyć z repozytorium.
       - dane:/app/konsola/dane

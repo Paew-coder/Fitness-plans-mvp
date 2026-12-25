@@ -5,28 +5,7 @@
 import { $, api } from "./wspolne.js";
 import { obraz, ustawObraz } from "./stan.js";
 import { rysujAnalize, rysujDni, rysujPlan, zapiszPozniej } from "./nawigacja.js";
-
-/** Oceny, ciężary i TOP SETY klienta z `swiezyPlan` na `mojPlan` — tydzień po tygodniu. */
-export function przepiszWpisyKlienta(mojPlan, swiezyPlan) {
-  const swiezeSloty = new Map(swiezyPlan.sloty.map((s) => [s.positionId, s]));
-  for (const slot of mojPlan.sloty) {
-    const swiezy = swiezeSloty.get(slot.positionId);
-    if (!swiezy) continue;
-    // Z T7 i T8 też, i razem z ciężarem, który klient sam wybrał przy
-    // „ręcznym ustawieniu", i z jego TOP SETEM — to też jego zapis, nie trenera.
-    // Plany do 12 tygodni (22.11.2026): T7–T12 to klucze 9–14.
-    for (const t of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]) {
-      for (const pole of ["feedback", "ciezarKlienta", "topSetKlienta"]) {
-        const wartosc = swiezy.tygodnie?.[t]?.[pole];
-        if (wartosc === undefined) continue;
-        slot.tygodnie ??= {};
-        slot.tygodnie[t] ??= {};
-        slot.tygodnie[t][pole] = wartosc;
-      }
-    }
-  }
-  return mojPlan;
-}
+import { przepiszWpisyKlienta } from "./wpisy-klienta.js";
 
 /*
  * ── Cofanie zmian w planie (10.10.2026) ─────────────────────────────
@@ -125,7 +104,7 @@ async function przejdz(skad, dokad) {
     } else {
       dokad.push({ stan: migawka(), opis: krok.opis });
       const zapisany = JSON.parse(krok.stan);
-      przepiszWpisyKlienta(zapisany.plan, obraz.zapisany.plan);
+      przepiszWpisyKlienta(zapisany.plan, obraz.zapisany.plan, { cofanie: true });
       Object.assign(obraz.zapisany, zapisany);
       historia.przywracanie = true;
       try { zapiszPozniej(); } finally { historia.przywracanie = false; }

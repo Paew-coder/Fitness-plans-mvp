@@ -17,7 +17,7 @@
  *   - wszystkie nagrania razem: `NAGRANIA_LIMIT_MB` (domyślnie 5000 MB),
  *   - na dysku musi zostać `NAGRANIA_WOLNE_MB` (domyślnie 2000 MB).
  */
-import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, statfsSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -310,19 +310,72 @@ export function usunNagranie(trenerId: number, id: string): void {
   rmSync(n.sciezka, { force: true });
 }
 
-/** Pliki bez wpisu w bazie (plan albo klient usunięty) — sprzątanie przy starcie. */
-export function sprzatnijNagrania(): number {
+/** Ile dni plik nieznany bazie czeka w `nagrania-odlozone`, zanim zniknie na dobre. */
+export const ODLOZONE_DNI = 30;
+
+/** Obok nagrań, nie w środku — żeby nie trafiało do kopii pobieranej w konsoli. */
+export const katalogOdlozonych = () => `${katalogNagran()}-odlozone`;
+
+/**
+ * Pliki bez wpisu w bazie — porządek przy starcie.
+ *
+ * Do 25.12.2026 znikały od razu. Wystarczyło jednak wystartować ze starszą albo
+ * pustą bazą (nieudane odtworzenie, pomylony katalog), żeby jeden start skasował
+ * wszystkie filmy klientów — a w kopiach bazy filmów nie ma. Teraz taki plik
+ * tylko odchodzi na bok i znika po `ODLOZONE_DNI`; gdy właściwa baza wróci,
+ * wracają i jego filmy. A gdy baza nie zna żadnego nagrania, choć pliki są,
+ * nie ruszamy niczego: to prawie na pewno nie ta baza.
+ *
+ * Usunięcie planu albo klienta kasuje jego pliki od razu, osobno — tu trafia
+ * tylko to, o czym baza naprawdę nic nie wie. Zwraca, ile plików odłożono.
+ */
+export function sprzatnijNagrania(teraz: Date = new Date()): number {
   const kat = katalogNagran();
-  if (!existsSync(kat)) return 0;
-  let usuniete = 0;
+  const naBok = katalogOdlozonych();
+  const pliki = (korzen: string) => (existsSync(korzen) ? readdirSync(korzen) : [])
+    .filter((trener) => statSync(join(korzen, trener)).isDirectory())
+    .flatMap((trener) => readdirSync(join(korzen, trener)).map((plik) => `${trener}/${plik}`));
+
+  // Niedokończone wgranie albo przeróbka — przy starcie nikt już tego nie pisze.
+  for (const p of pliki(kat)) if (p.endsWith(".czesc")) rmSync(join(kat, p), { force: true });
+
   const znane = new Set((baza().prepare(`SELECT trener_id, plik FROM nagranie UNION ALL SELECT trener_id, plik FROM odpowiedz_nagrania
     UNION ALL SELECT trener_id, plik FROM analiza_biegu`)
     .all() as { trener_id: number; plik: string }[])
     .map((w) => `${w.trener_id}/${w.plik}`));
-  for (const trener of readdirSync(kat)) {
-    if (!statSync(join(kat, trener)).isDirectory()) continue;
-    for (const plik of readdirSync(join(kat, trener))) {
-      if (!znane.has(`${trener}/${plik}`)) { rmSync(join(kat, trener, plik), { force: true }); usuniete++; }
+  const naDysku = pliki(kat);
+  if (!znane.size && naDysku.length) {
+    console.error(`  UWAGA: baza nie zna żadnego nagrania, a na dysku jest ich ${naDysku.length}. Nic nie ruszam — czy to właściwa baza?`);
+    return 0;
+  }
+
+  const przenies = (skad: string, dokad: string) => { mkdirSync(dirname(dokad), { recursive: true }); renameSync(skad, dokad); };
+  let odlozone = 0;
+  for (const p of naDysku) {
+    if (znane.has(p)) continue;
+    przenies(join(kat, p), join(naBok, p));
+    utimesSync(join(naBok, p), teraz, teraz);   // 30 dni liczy się od odłożenia, nie od nagrania
+    odlozone++;
+  }
+  for (const p of pliki(naBok)) {
+    if (znane.has(p) && !existsSync(join(kat, p))) przenies(join(naBok, p), join(kat, p));
+  }
+  usunOdlozone(teraz);
+  if (odlozone) console.log(`  Odłożono ${odlozone} plików nagrań, których nie zna baza (znikną za ${ODLOZONE_DNI} dni).`);
+  return odlozone;
+}
+
+/** Odłożone pliki starsze niż `ODLOZONE_DNI` — na dobre. Zwraca, ile. */
+export function usunOdlozone(teraz: Date = new Date()): number {
+  const naBok = katalogOdlozonych();
+  if (!existsSync(naBok)) return 0;
+  const granica = teraz.getTime() - ODLOZONE_DNI * 86_400_000;
+  let usuniete = 0;
+  for (const trener of readdirSync(naBok)) {
+    if (!statSync(join(naBok, trener)).isDirectory()) continue;
+    for (const plik of readdirSync(join(naBok, trener))) {
+      const p = join(naBok, trener, plik);
+      if (statSync(p).mtimeMs < granica) { rmSync(p, { force: true }); usuniete++; }
     }
   }
   return usuniete;
@@ -377,6 +430,7 @@ export function usunWygasleNagrania(teraz: Date = new Date(), dni = NAGRANIA_PO_
     `).all(t, k) as { id: string }[];
     for (const { id } of ids) { usunNagranie(t, id); usuniete++; }
   }
+  usunOdlozone(teraz);   // ta funkcja chodzi co 12 godzin, także bez restartu serwera
   return usuniete;
 }
 

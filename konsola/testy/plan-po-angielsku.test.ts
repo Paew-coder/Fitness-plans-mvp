@@ -203,6 +203,29 @@ describe("plan po angielsku — trasy serwera", () => {
     assert.equal(widok.jezyk, undefined);
     assert.deepEqual(widok.tygodnie[0].dni[0].rozgrzewka.linie, ["5 min rowerek", "2 × 10 wymachy nóg na stronę"]);
   });
+
+  test("imię wpisane przez trenera w tekst nie wychodzi do AI żadną trasą (25.12.2026)", async () => {
+    const { zapisany } = (await zapytaj("/api/plany", "POST", { klient: KLIENT, wersja: 9 })).tresc;
+    const plan = zapisany.plan;
+    plan.sloty[0].cwiczenieId = wykroki;
+    plan.sloty[0].uwaga = "Bożydar, pilnuj kolana";
+    await zapytaj(`/api/plany/${zapisany.id}`, "PUT", { plan, status: "szkic" });
+
+    kolejka.push(odpowiedzModelu({ tlumaczenia: [{ pl: "[KLIENT], pilnuj kolana", en: "[KLIENT], watch your knee" }] }));
+    const t = await zapytaj(`/api/plany/${zapisany.id}/tlumacz`, "POST", { teksty: ["Bożydar, pilnuj kolana"] });
+    assert.deepEqual(t.tresc.propozycje, { "Bożydar, pilnuj kolana": "Bożydar, watch your knee" });
+
+    kolejka.push(odpowiedzModelu({ dni: [], uzasadnienie: "[KLIENT] zaczyna." }));
+    const s = await zapytaj(`/api/plany/${zapisany.id}/ai-szkielet`, "POST", { notatka: "Bożydar lubi hantle" });
+    assert.equal(s.tresc.propozycja.uzasadnienie, "Bożydar zaczyna.");
+
+    kolejka.push(odpowiedzModelu({ spostrzezenia: [], doSprawdzenia: [], podsumowanie: "Plan [KLIENT] jest pusty." }));
+    const o = await zapytaj(`/api/plany/${zapisany.id}/ai-analiza`, "POST");
+    assert.equal(o.tresc.odczyt.podsumowanie, "Plan Bożydar jest pusty.");
+
+    assert.equal(odebrane.length, 3);
+    assert.ok(!/Bożydar|Testowy/.test(JSON.stringify(odebrane)), "imię wyszło do AI");
+  });
 });
 
 describe("instrukcja po angielsku (27.10.2026)", () => {

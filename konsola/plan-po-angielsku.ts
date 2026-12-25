@@ -15,12 +15,13 @@
  *   linku — sam albo z propozycją AI — a tłumaczenia leżą przy planie
  *   (`tlumaczenia`, schemat v14). Telefon dostaje je już podmienione.
  *
- * AI dostaje wyłącznie te teksty — bez nazwiska klienta i bez liczb do
- * policzenia. Odpowiedź to propozycja: zapisuje się dopiero po „Zapisz”.
+ * AI dostaje wyłącznie te teksty — bez nazwiska klienta (także wpisanego
+ * w tekst: `ai/bez-imienia.ts`) i bez liczb do policzenia. Odpowiedź to propozycja: zapisuje się dopiero po „Zapisz”.
  */
 import type { Plan } from "../silnik/src/plan.ts";
 import { katalog } from "../silnik/src/katalog.ts";
 import { jako, zapytaj, type BlokSystemowy, type Uzycie } from "./ai/klient.ts";
+import { bezImienia, imieKlienta } from "./ai/bez-imienia.ts";
 import type { ZapisanyPlan } from "./magazyn.ts";
 
 export type TekstTrenera = {
@@ -173,13 +174,16 @@ export function wiadomoscTlumaczenia(teksty: readonly string[]): string {
  */
 export async function zaproponujTlumaczenia(
   teksty: readonly string[],
+  klient = "",
 ): Promise<{ propozycje: Record<string, string>; uzycie: Uzycie }> {
   if (teksty.length === 0) {
     return { propozycje: {}, uzycie: { wejscie: 0, wyjscie: 0, zCache: 0, doCache: 0, koszt: 0 } };
   }
+  const imie = imieKlienta(klient);
+  const wyslane = teksty.map(imie.ukryj);
   const odp = await zapytaj({
     system: promptTlumaczenia(),
-    wiadomosc: wiadomoscTlumaczenia(teksty),
+    wiadomosc: bezImienia(wiadomoscTlumaczenia(wyslane), imie),
     schemat: SCHEMAT_TLUMACZEN,
     // Tłumaczenie krótkich linijek — nie ma tu czego projektować.
     wysilek: "low",
@@ -188,9 +192,11 @@ export async function zaproponujTlumaczenia(
   const lista = jako<{ tlumaczenia?: { pl?: string; en?: string }[] }>(odp).tlumaczenia ?? [];
   const propozycje: Record<string, string> = {};
   lista.forEach((t, i) => {
-    // Model przepisuje tekst; gdy coś w nim zmienił, liczy się kolejność.
-    const pl = t.pl && teksty.includes(t.pl) ? t.pl : teksty[i];
-    const en = t.en?.trim();
+    // Model przepisuje tekst; gdy coś w nim zmienił, liczy się kolejność. Dwa
+    // teksty różniące się tylko odmianą imienia wyszły takie same — też kolejność.
+    const ktory = t.pl === undefined || t.pl === wyslane[i] ? i : wyslane.indexOf(t.pl);
+    const pl = teksty[ktory >= 0 ? ktory : i];
+    const en = t.en ? imie.przywroc(t.en).trim() : "";
     if (pl && en && en.length <= MAKS_DLUGOSC) propozycje[pl] = en;
   });
   return { propozycje, uzycie: odp.uzycie };

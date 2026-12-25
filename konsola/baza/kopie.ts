@@ -13,7 +13,7 @@
  * każdego klienta, a jedno kliknięcie „Usuń klienta" kasuje to bezpowrotnie.
  */
 import { backup, DatabaseSync } from "node:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,15 @@ const KATALOG = dirname(fileURLToPath(import.meta.url));
 
 /** Ile kopii zostaje. Baza jednego trenera to setki kilobajtów — miesiąc mieści się bez trudu. */
 export const ILE_TRZYMAMY = 30;
+/**
+ * Najstarsza kopia, jaką trzymamy (25.12.2026). Sama liczba nie wystarczała:
+ * kopii sprzed migracji przybywa kilka na rok, więc trzydzieści z nich to lata —
+ * a w każdej są dane klientów, którzy dawno poprosili o usunięcie. Codziennych
+ * to nie skraca: trzydzieści sztuk to miesiąc.
+ */
+export const KOPIE_DNI = 90;
+/** Tyle najnowszych z każdego rodzaju zostaje bez względu na wiek. */
+export const ZAWSZE_ZOSTAJE = 5;
 
 export function katalogKopii(): string {
   return process.env.KOPIE_CRAFTMYPLAN ?? join(KATALOG, "..", "dane", "kopie");
@@ -59,10 +68,10 @@ export async function zrobKopie(etykieta = "", katalog = katalogKopii()): Promis
 }
 
 /**
- * Zostają najnowsze; każda pula liczy się osobno — sprzed migracji, sprzed
- * aktualizacji serwera i codzienne.
+ * Zostają najnowsze, najwyżej `KOPIE_DNI` dni; każda pula liczy się osobno —
+ * sprzed migracji, sprzed aktualizacji serwera, sprzed odtworzenia i codzienne.
  */
-export function posprzataj(katalog = katalogKopii()): string[] {
+export function posprzataj(katalog = katalogKopii(), teraz = Date.now()): string[] {
   if (!existsSync(katalog)) return [];
   const wszystkie = readdirSync(katalog)
     .filter((f) => f.startsWith("craftmyplan-") && f.endsWith(".db"))
@@ -77,13 +86,20 @@ export function posprzataj(katalog = katalogKopii()): string[] {
   // kilka dziennie — każda z kopią. We wspólnej puli wypchnęłyby codzienne
   // w kilka dni zamiast w miesiąc.
   const przedAktualizacja = wszystkie.filter((f) => f.includes("-przed-aktualizacja-"));
-  const codzienne = wszystkie.filter((f) => !f.includes("-przed-migracja-") && !f.includes("-przed-aktualizacja-"));
-  const doUsuniecia = [
-    ...codzienne.slice(ILE_TRZYMAMY),
-    ...przedMigracja.slice(ILE_TRZYMAMY),
-    ...przedAktualizacja.slice(ILE_TRZYMAMY),
-  ];
-  for (const f of doUsuniecia) unlinkSync(join(katalog, f));
+  // Odłożone przez `npm run przywroc`. Liczone z codziennymi stały po nazwie
+  // zawsze na początku i zajmowały miejsce najnowszych.
+  const przedOdtworzeniem = wszystkie.filter((f) => f.includes("-przed-odtworzeniem-"));
+  const osobne = new Set([...przedMigracja, ...przedAktualizacja, ...przedOdtworzeniem]);
+  const codzienne = wszystkie.filter((f) => !osobne.has(f));
+
+  const granica = teraz - KOPIE_DNI * 86_400_000;
+  // Kolejność z daty na końcu nazwy: `v10` stoi po nazwie przed `v9`.
+  const data = (f: string) => /\d{4}-\d{2}-\d{2}T.*$/.exec(f)?.[0] ?? f;
+  const doUsuniecia = [codzienne, przedMigracja, przedAktualizacja, przedOdtworzeniem].flatMap((pula) =>
+    pula.sort((a, b) => (data(a) < data(b) ? 1 : -1)).filter((f, i) => i >= ILE_TRZYMAMY
+      || (i >= ZAWSZE_ZOSTAJE && statSync(join(katalog, f)).mtimeMs < granica)));
+  // Obok kopii odłożonej na surowo leżą jej `-wal` i `-shm` (`odtworzenie.ts`).
+  for (const f of doUsuniecia) for (const koncowka of ["", "-wal", "-shm"]) rmSync(join(katalog, f + koncowka), { force: true });
   return doUsuniecia;
 }
 

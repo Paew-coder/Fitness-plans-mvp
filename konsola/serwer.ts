@@ -9,8 +9,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { pipeline } from "node:stream";
-import { readFileSync, existsSync, statSync, createReadStream } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, statSync, createReadStream } from "node:fs";
 
 // Ta sama reguła na serwerze i w telefonie — jeden plik.
 // @ts-ignore — moduł przeglądarki, zwykły JavaScript
@@ -42,7 +41,7 @@ import { historiaKlienta } from "../silnik/src/historia-klienta.ts";
 import * as magazyn from "./magazyn.ts";
 import { trenerDomyslny } from "./baza/polaczenie.ts";
 import * as auth from "./uwierzytelnianie.ts";
-import { BladEksportu, eksportujDoArkusza, naglowekZalacznika } from "./eksport-xlsx.ts";
+import { BladEksportu, eksportujDoArkusza, naglowekZalacznika, usunDawneArkusze } from "./eksport-xlsx.ts";
 import { BladAI, stan as stanAI } from "./ai/klient.ts";
 import {
   iluNadpisze, przeliczPropozycje, zaproponujSzkielet, zastosujPropozycje,
@@ -267,7 +266,8 @@ function dlaKlienta(sciezka: string): boolean {
     || sciezka.startsWith("/klient/")
     || sciezka === "/instrukcja"
     || sciezka.startsWith("/instrukcja/")
-    || sciezka === "/prywatnosc";
+    || sciezka === "/prywatnosc"
+    || sciezka === "/prywatnosc/";
 }
 
 /**
@@ -441,6 +441,7 @@ const serwer = createServer(async (req, res) => {
       if (!akcja && req.method === "DELETE") {
         odKlienta.usunNagraniaKlienta(trenerId, klientId!);   // pliki od razu (29.11.2026)
         analizyBiegu.usunAnalizyKlienta(trenerId, klientId!);  // i analizy biegu (05.12.2026)
+        usunDawneArkusze(klient.nazwa);   // i arkusze zapisane na serwerze do 25.12.2026
         magazyn.usunKlienta(trenerId, klientId!);
         return json(res, { usuniety: klientId });
       }
@@ -464,7 +465,7 @@ const serwer = createServer(async (req, res) => {
       // Ta sama droga, którą idzie wczytywanie całego katalogu z linii poleceń.
       let wynik: WynikWczytania;
       try {
-        wynik = wczytajPlanZArkusza({
+        wynik = await wczytajPlanZArkusza({
           zawartosc, trenerId, klient, wersja,
           poprzedniId: url.searchParams.get("poprzedniId") || undefined,
         });
@@ -499,10 +500,13 @@ const serwer = createServer(async (req, res) => {
         const wszystkie = tekstyTrenera(zapisany);
         const wskazane = Array.isArray(c.teksty) ? new Set(c.teksty.filter((t: unknown) => typeof t === "string")) : null;
         const teksty = wszystkie.filter((t) => wskazane ? wskazane.has(t.pl) : !t.en).map((t) => t.pl);
-        return json(res, await zaproponujTlumaczenia(teksty));
+        return json(res, await zaproponujTlumaczenia(teksty, zapisany.klient));
       }
 
       if (!akcja && req.method === "DELETE") {
+        // Nagrania i odpowiedzi trenera razem z planem — wiersze znikają same,
+        // ale pliki zostawały na dysku do następnego startu (25.12.2026).
+        for (const n of odKlienta.nagraniaPlanu(trenerId, id!)) odKlienta.usunNagranie(trenerId, n.id);
         magazyn.usun(trenerId, id!);
         return json(res, { usuniety: id });
       }
@@ -512,8 +516,8 @@ const serwer = createServer(async (req, res) => {
        * jako plik xlsx, bo go nie widzę?”. Konsola zapisywała plik na dysku
        * i pokazywała ścieżkę — to działało, póki konsola stała na laptopie.
        * Na serwerze ten dysk jest poza zasięgiem laptopa i iPada, więc plik
-       * idzie teraz do przeglądarki jako pobranie. Kopia na dysku serwera
-       * zostaje jak dotąd (sprawdza ją `sprawdz-wdrozenie`).
+       * idzie teraz do przeglądarki jako pobranie. Na dysku serwera nic
+       * po nim nie zostaje (25.12.2026).
        */
       if (akcja === "/eksport" && req.method === "GET") {
         // Szablon trenera (MasterTemplate) ma zakładki T1–T6 — innej długości
@@ -521,19 +525,19 @@ const serwer = createServer(async (req, res) => {
         if (liczbaTygodni(zapisany.plan) !== 6) {
           return blad(res, bezArkuszaPowod(zapisany.plan), 409);
         }
-        let plik: string;
+        let arkusz: { nazwa: string; tresc: Buffer };
         try {
-          plik = await eksportujDoArkusza(zapisany);
+          arkusz = await eksportujDoArkusza(zapisany);
         } catch (e) {
           // 503, nie 500: brakującego Pythona nie naprawi ponowienie za chwilę,
           // a tak właśnie kod 500 rozumie każdy, kto go dostaje.
           if (e instanceof BladEksportu) return blad(res, e.message, 503);
           throw e;
         }
-        const tresc = readFileSync(plik);
+        const { nazwa, tresc } = arkusz;
         res.writeHead(200, {
           "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "content-disposition": naglowekZalacznika(basename(plik)),
+          "content-disposition": naglowekZalacznika(nazwa),
           "content-length": tresc.length,
           "cache-control": "no-store",
         });
@@ -554,7 +558,7 @@ const serwer = createServer(async (req, res) => {
           dniWTygodniu: Number(c.dniWTygodniu ?? 3),
         };
         const kontekst = { poprzednieCwiczenia: magazyn.cwiczeniaZPoprzedniegoCyklu(zapisany) };
-        const { propozycja, uzycie } = await zaproponujSzkielet(wejscie, kontekst);
+        const { propozycja, uzycie } = await zaproponujSzkielet(wejscie, kontekst, undefined, zapisany.klient);
         return json(res, {
           propozycja,
           uzycie,
@@ -592,7 +596,7 @@ const serwer = createServer(async (req, res) => {
           realizacja: r.maDostep ? r : null,
           porownanie: porownanie?.podsumowanie ?? null,
           uwagi: uwagi.map((u) => ({ poziom: u.poziom, opis: u.opis })),
-        });
+        }, zapisany.klient);
         return json(res, { odczyt, uzycie });
       }
 

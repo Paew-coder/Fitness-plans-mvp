@@ -13,7 +13,7 @@
 import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { usunKatalog } from "./pomoc.ts";
@@ -112,5 +112,34 @@ describe("sprzątanie", () => {
     kopie.posprzataj();
     assert.equal(pliki().filter((f) => !f.includes("przed-aktualizacja")).length, 5, "codzienne zostają");
     assert.equal(pliki().filter((f) => f.includes("przed-aktualizacja")).length, kopie.ILE_TRZYMAMY);
+  });
+
+  /** Kopia o podanym wieku — data w nazwie i data pliku. */
+  const zWiekiem = (etykieta: string, dni: number) => {
+    const kiedy = new Date(Date.now() - dni * 86_400_000);
+    const plik = join(KOPIE, `craftmyplan-${etykieta}${kiedy.toISOString().replace(/[:.]/g, "-").slice(0, 23)}.db`);
+    writeFileSync(plik, "x");
+    utimesSync(plik, kiedy, kiedy);
+  };
+
+  test("starsze niż 90 dni znikają, ale pięć najnowszych z każdego rodzaju zostaje (25.12.2026)", () => {
+    // Kopie sprzed migracji: `v10` jest nowsza niż `v9`, choć po nazwie stoi wcześniej.
+    for (let i = 0; i < 12; i++) zWiekiem(`przed-migracja-v${12 - i}-`, 100 + i * 30);
+    for (let i = 0; i < 8; i++) zWiekiem("przed-aktualizacja-", 85 + i);
+    for (let i = 0; i < 30; i++) zWiekiem("", i);
+    for (let i = 0; i < 3; i++) zWiekiem("przed-odtworzeniem-", 200 + i);
+    kopie.posprzataj();
+    const zostalo = pliki();
+    const migracje = zostalo.filter((f) => f.includes("przed-migracja")).map((f) => /v(\d+)/.exec(f)![1]);
+    assert.deepEqual(migracje.sort(), ["10", "11", "12", "8", "9"]);
+    assert.equal(zostalo.filter((f) => f.includes("przed-aktualizacja")).length, 5);
+    assert.equal(zostalo.filter((f) => f.includes("przed-odtworzeniem")).length, 3);
+    assert.equal(zostalo.filter((f) => /craftmyplan-\d/.test(f)).length, 30, "codziennych tyle, co dotąd");
+  });
+
+  test("konsola wyłączona pół roku: ostatnie kopie są stare, ale zostają", () => {
+    for (let i = 0; i < 10; i++) zWiekiem("", 180 + i);
+    kopie.posprzataj();
+    assert.equal(pliki().length, 5);
   });
 });

@@ -8,7 +8,7 @@
  * Wypełniamy wyłącznie komórki wejściowe trenera. Formuły zostają nietknięte —
  * arkusz przelicza się sam po otwarciu.
  */
-import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,7 @@ import { przeliczPlan, numerTygodniaNaEkranie, TYGODNIE, type Plan, type TopSet 
 import { bojGlownySlotu, pozycjaBoju } from "../silnik/src/szablon-boju.ts";
 import { jestHipertrofia } from "../silnik/src/typy.ts";
 import type { ZapisanyPlan } from "./magazyn.ts";
+import { SCIEZKA_BAZY } from "./baza/sciezka.ts";
 import { bladBezWyjasnienia, bladSrodowiskaPythona, pierwszaLiniaBledu }
   from "./blad-pythona.ts";
 import { uruchomPythona } from "./python.ts";
@@ -32,7 +33,6 @@ const SZABLON = join(KATALOG, "..", "arkusz", "MasterTemplate-5-18.xlsx");
  * Pythona żadne czekanie nie doinstaluje. Trener klikałby „Eksportuj" w kółko.
  */
 export class BladEksportu extends Error {}
-const WYJSCIE = join(KATALOG, "dane", "eksport");
 
 /** `D3-S07` → `{ dzien: 3, pozycja: 7 }` */
 function rozbijPositionId(positionId: string): { dzien: number; pozycja: number } {
@@ -281,19 +281,25 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
   };
 }
 
-export async function eksportujDoArkusza(zapisany: ZapisanyPlan): Promise<string> {
+/**
+ * Gotowy arkusz: nazwa dla przeglądarki i treść.
+ *
+ * Na dysku nic po nim nie zostaje (25.12.2026): dotąd każdy eksport odkładał
+ * plik z imieniem klienta w nazwie, który przeżywał nawet usunięcie klienta.
+ * W trakcie pracy plik nazywa się `plan.xlsx`, więc imienia nie ma też w logu,
+ * gdy Python padnie i wypisze ścieżkę.
+ */
+export async function eksportujDoArkusza(zapisany: ZapisanyPlan): Promise<{ nazwa: string; tresc: Buffer }> {
   const wypelnienie = daneDoArkusza(zapisany);
-
-  mkdirSync(WYJSCIE, { recursive: true });
   const nazwa = `${bezpiecznaNazwa(zapisany.klient)} ${zapisany.wersja}.0.xlsx`;
-  const cel = join(WYJSCIE, nazwa);
 
   const tymczasowy = mkdtempSync(join(tmpdir(), "eksport-"));
   const plikDanych = join(tymczasowy, "wypelnienie.json");
+  const cel = join(tymczasowy, "plan.xlsx");
   try {
     writeFileSync(plikDanych, JSON.stringify(wypelnienie), "utf-8");
     try {
-      uruchomPythona([join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel]);
+      await uruchomPythona([join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel]);
     } catch (blad) {
       // Pełny ślad zostaje w logu serwera; do trenera idzie jedno zdanie.
       console.error(blad);
@@ -303,9 +309,22 @@ export async function eksportujDoArkusza(zapisany: ZapisanyPlan): Promise<string
           ? bladBezWyjasnienia()
           : `Nie udało się zapisać arkusza: ${powod}`));
     }
+    return { nazwa, tresc: readFileSync(cel) };
   } finally {
     rmSync(tymczasowy, { recursive: true, force: true });
   }
+}
 
-  return cel;
+/**
+ * Arkusze z dawnych eksportów (`dane/eksport/`, do 25.12.2026) — przy usuwaniu
+ * klienta znikają i one. Zwraca, ile usunięto.
+ */
+export function usunDawneArkusze(klient: string): number {
+  const katalog = join(dirname(SCIEZKA_BAZY), "eksport");
+  if (!existsSync(katalog)) return 0;
+  const poczatek = `${bezpiecznaNazwa(klient)} `;
+  const jego = readdirSync(katalog)
+    .filter((f) => f.startsWith(poczatek) && /^\d+\.0\.xlsx$/.test(f.slice(poczatek.length)));
+  for (const f of jego) rmSync(join(katalog, f), { force: true });
+  return jego.length;
 }
