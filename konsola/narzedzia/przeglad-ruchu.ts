@@ -23,9 +23,9 @@
  * Format: WebM (VP8/VP9) — Chromium z Playwrighta nie odtwarza H.264.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { doliczBledy, pilnujBledow, podsumuj, sprawdz, wczytajPlaywrighta, zSerwerem } from "./przegladarka.ts";
 import { doJSON, klatkaZWyniku, nowaSesja, zJSON } from "../public/ruch/sesja.js";
 import { INDEKS, LANDMARKI } from "../public/ruch/szkielet.js";
@@ -297,6 +297,134 @@ async function zrzut(s: any, nazwa: string, selektor?: string): Promise<void> {
   const sciezka = join(ZRZUTY, `${nazwa}.png`);
   if (selektor) await s.locator(selektor).screenshot({ path: sciezka });
   else await s.screenshot({ path: sciezka, fullPage: false });
+}
+
+/**
+ * Dwa filmy, dwie osoby (25.12.2026). Niezależny przegląd zapisu znalazł
+ * drogi, którymi film następnej osoby trafiał do profilu poprzedniej — tu
+ * każda z nich. MediaPipe zastępuje atrapa (gotowe punkty, z opóźnieniem na
+ * życzenie), bo chodzi o to, co ekran robi w trakcie liczenia.
+ */
+async function zapisDwochOsob(przegladarka: any, adres: string,
+  d: { filmy: string[]; przysiad: string; zepsuty: string; klientO: (nazwa: string) => Promise<any> }): Promise<void> {
+  console.log("\n  Zapis: dwa filmy, dwie osoby");
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 900 } });
+  const punkty = zJSON(readFileSync(d.przysiad, "utf-8")).klatki.map((k: any) => k.p);
+  await podmienZrodla(kontekst, adres);
+  await kontekst.route("**/vision_bundle.mjs", (t: any) => t.fulfill({ status: 200, contentType: "text/javascript",
+    headers: { "access-control-allow-origin": "*" }, body: `const K = ${JSON.stringify(punkty)}; let n = 0;
+      export const FilesetResolver = { forVisionTasks: async () => ({}) };
+      export class PoseLandmarker {
+        static async createFromOptions() { n = 0; await new Promise((g) => setTimeout(g, globalThis.__opoznij ?? 0)); return new PoseLandmarker(); }
+        setOptions() {} close() {}
+        detectForVideo() { return { landmarks: [K[Math.min(n++, K.length - 1)].map((q) => ({ x: q[0], y: q[1], z: q[2], visibility: q[3], presence: q[4] }))], worldLandmarks: [] }; }
+      }` }));
+  const s = await kontekst.newPage();
+  const rozmiar = (i: number) => statSync(d.filmy[i]!).size;
+  const wpisy = async (nazwa: string) => ((await d.klientO(nazwa))?.analizyBiegu ?? []) as any[];
+  const nazwaSesji = () => s.evaluate(() => (window as any).__analizaRuchu.sesja()?.wideo.nazwa);
+  const liczy = (i: number) => s.waitForFunction((n: string) => (window as any).__analizaRuchu.sesja()?.wideo.nazwa === n
+    && document.querySelector("#panel-postepu")!.classList.contains("ukryty"), basename(d.filmy[i]!), { timeout: 30_000 });
+  const zapisz = async () => {
+    await s.click("#zapisz-u-klienta");
+    await s.waitForFunction(() => !(document.querySelector("#zapisz-u-klienta") as HTMLButtonElement).disabled, null, { timeout: 15_000 });
+    return (await s.textContent("#stan-zapisu"))!;
+  };
+  const nowy = async (nazwa: string) => { await s.selectOption("#klient-zapisu", "__nowy"); await s.fill("#nowy-klient", nazwa); };
+  try {
+    await s.goto(`${adres}/ruch/`);
+    await s.uncheck("#ze-sztanga");
+    await s.setInputFiles("#plik-wideo", d.filmy[0]!);
+    await liczy(0);
+    await s.selectOption("#model-srodka", "deleva-m");
+    await s.evaluate(() => { (document.querySelector("#obciazenie-srodka") as HTMLDetailsElement).open = true; });
+    await s.fill("#obciazenie-kg", "100");
+    await s.fill("#masa-ciala", "95");
+    await s.locator("#masa-ciala").blur();
+    sprawdz("przed zapisem widać, jakie dane osoby pójdą do profilu", /100 kg.*masa ciała 95 kg/.test((await s.textContent("#ustawienia-zapisu"))!));
+    await nowy("Adam Zmyślony");
+    await s.fill("#notatka-zapisu", "notatka Adama");
+    await zapisz();
+
+    await s.evaluate(() => { (globalThis as any).__opoznij = 2500; });
+    await s.setInputFiles("#plik-wideo", d.filmy[1]!);
+    await s.waitForSelector("#panel-postepu:not(.ukryty)");
+    await zapisz();
+    let adam = await wpisy("Adam Zmyślony");
+    sprawdz("„Zapisz” w trakcie liczenia następnego filmu: u poprzedniej osoby dalej jeden wpis, z jej filmem",
+      adam.length === 1 && adam[0].notatka === "notatka Adama", `${adam.length} wpisów`);
+    await s.setInputFiles("#plik-wideo", d.filmy[0]!);
+    sprawdz("…trzeci plik w trakcie liczenia — „poczekaj”, liczenie idzie dalej",
+      /Trwa analiza/.test((await s.textContent("#komunikat"))!));
+    await liczy(1);
+    sprawdz("…po policzeniu: klient i notatka puste, lista odblokowana",
+      await s.inputValue("#klient-zapisu") === "" && await s.locator("#klient-zapisu").isEnabled() && await s.inputValue("#notatka-zapisu") === "");
+    sprawdz("…ciężar i masa ciała poprzedniej osoby wyróżnione jako do sprawdzenia",
+      await s.locator("#ustawienia-zapisu.do-sprawdzenia").count() === 1 && /100 kg/.test((await s.textContent("#ustawienia-zapisu"))!));
+    await s.fill("#obciazenie-kg", "60");
+    await s.locator("#obciazenie-kg").blur();
+    sprawdz("…po zmianie ciężaru ostrzeżenie znika", await s.locator("#ustawienia-zapisu.do-sprawdzenia").count() === 0);
+
+    // Wolna wysyłka: zapis Beaty kończy się, gdy na ekranie jest już inny film.
+    await nowy("Beata Zmyślona");
+    await s.evaluate(() => { (globalThis as any).__opoznij = 0; });
+    await s.route("**/api/analizy-biegu?*", async (t: any) => { await new Promise((g) => setTimeout(g, 6000)); await t.continue(); });
+    await s.click("#zapisz-u-klienta");
+    await s.setInputFiles("#plik-wideo", d.filmy[0]!);
+    await liczy(0);
+    await s.waitForFunction(() => !(document.querySelector("#zapisz-u-klienta") as HTMLButtonElement).disabled, null, { timeout: 15_000 });
+    await s.unroute("**/api/analizy-biegu?*");
+    const beata = await wpisy("Beata Zmyślona");
+    sprawdz("wysyłka skończona przy następnym filmie: dane u właściwej osoby, komunikat mówi, że to poprzednie nagranie",
+      beata.length === 1 && beata[0].wyniki.ustawienia.srodek.obciazenieKg === 60
+        && /^Poprzednie nagranie zapisane u: Beata Zmyślona/.test((await s.textContent("#stan-zapisu"))!), (await s.textContent("#stan-zapisu"))!);
+
+    // Film, którego przeglądarka nie otworzy — na ekranie zostają wyniki i film poprzedniego.
+    await s.selectOption("#klient-zapisu", { label: "Adam Zmyślony" });
+    await s.setInputFiles("#plik-wideo", d.zepsuty);
+    await s.waitForSelector("#komunikat:not(.ukryty)");
+    await zapisz();
+    adam = await wpisy("Adam Zmyślony");
+    const film = await fetch(`${adres}/api/analizy-biegu/${adam[0].id}/film`);
+    sprawdz("po nieudanym filmie zapisuje się film z ekranu, a nie ten nieudany",
+      adam.length === 2 && film.ok && (await film.arrayBuffer()).byteLength > 1000 && adam[0].rozmiar !== statSync(d.zepsuty).size
+        && await nazwaSesji() === basename(d.filmy[0]!), `${adam[0]?.rozmiar} B, film na ekranie ${rozmiar(0)} B`);
+
+    // Dwie analizy z pliku o tej samej nazwie filmu („nagranie-klienta”).
+    await s.goto(`${adres}/ruch/`);
+    await s.setInputFiles("#plik-analizy", d.przysiad);
+    await s.waitForSelector("#panel-zapisu:not(.ukryty)");
+    await s.setInputFiles("#plik-dolacz", d.filmy[0]!);
+    await s.waitForFunction(() => (window as any).__analizaRuchu.stan().maWideo);
+    await s.selectOption("#klient-zapisu", { label: "Adam Zmyślony" });
+    await s.fill("#notatka-zapisu", "tylko o Adamie");
+    await s.setInputFiles("#plik-analizy", d.przysiad);
+    await s.waitForFunction(() => !(window as any).__analizaRuchu.stan().maWideo);
+    sprawdz("druga analiza z pliku o tej samej nazwie filmu — klient i notatka puste",
+      await s.inputValue("#klient-zapisu") === "" && await s.inputValue("#notatka-zapisu") === "");
+
+    // Powrót do zapisanej analizy: ustawienia z ostatniego zapisu, nie z wejścia na stronę.
+    await s.goto(`${adres}/ruch/?analiza=${beata[0].id}`);
+    await s.waitForSelector("#analizuj-zapisane:not([disabled])");
+    await s.click("#analizuj-zapisane");
+    await s.waitForSelector("#panel-zapisu:not(.ukryty)", { timeout: 30_000 });
+    await s.evaluate(() => { (document.querySelector("#obciazenie-srodka") as HTMLDetailsElement).open = true; });
+    await s.fill("#obciazenie-kg", "70");
+    await s.locator("#obciazenie-kg").blur();
+    await zapisz();
+    await s.setInputFiles("#plik-wideo", d.filmy[0]!);
+    await liczy(0);
+    await s.fill("#obciazenie-kg", "20");
+    await s.click("#analizuj-zapisane");
+    await s.waitForFunction(() => (document.querySelector("#klient-zapisu") as HTMLSelectElement).disabled, null, { timeout: 30_000 });
+    await zapisz();
+    const poPowrocie = await wpisy("Beata Zmyślona");
+    sprawdz("powrót do zapisanej analizy: ciężar z ostatniego zapisu, dalej jeden wpis",
+      poPowrocie.length === 1 && poPowrocie[0].wyniki.ustawienia.srodek.obciazenieKg === 70,
+      `${poPowrocie.length} wpis, ${poPowrocie[0]?.wyniki?.ustawienia?.srodek?.obciazenieKg} kg`);
+  } finally {
+    await kontekst.close();
+  }
 }
 
 przygotujMediaPipe();
@@ -1580,6 +1708,7 @@ await zSerwerem(4231, async ({ adres }) => {
       await s.setInputFiles("#plik-analizy", plikHigh);
       await s.waitForSelector("#panel-zapisu:not(.ukryty)");
       sprawdz("wejście z profilu: klient od razu wybrany", await s.inputValue("#klient-zapisu") === k1.klient.id);
+      await zapisDwochOsob(przegladarka, adres, { filmy, przysiad: plikHigh, zepsuty: smiec, klientO });
     }
 
     // ── nagranie kamerą ───────────────────────────────────────────

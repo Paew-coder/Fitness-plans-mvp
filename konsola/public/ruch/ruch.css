@@ -145,6 +145,7 @@ button.info:hover, button.info:focus-visible { border-color: var(--akcent); colo
 .ustawienia-badania input[type="text"] { width: 7rem; }
 #nazwa-pliku { word-break: break-word; }
 #nazwa-pliku .do-sprawdzenia { color: var(--akcent); }
+#ustawienia-zapisu.do-sprawdzenia { color: var(--uwaga); font-weight: 600; }
 #nazwa-pliku .niepewny { color: var(--zle); }
 .bez-filmu { display: flex; align-items: flex-end; justify-content: center; padding: .8rem;
              color: #969DB1; font-size: .8rem; background: #0F1117; }

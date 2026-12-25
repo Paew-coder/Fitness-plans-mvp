@@ -25,17 +25,21 @@ const odczytaj = async (r, domyslny) => {
 /**
  * @param {object} e — ekran analizy: `sesja()`, `profil()`, `plikFilmu()`,
  *   `otworzPlik(plik)`, `gotowe()` (czy są wyniki do zapisania),
- *   `podsumowanie(nazwa)` (wyniki do zapisu), `przywroc(meta)` (ustawienia
- *   zapisanej analizy — przed liczeniem filmu).
+ *   `podsumowanie(nazwa)` (wyniki do zapisu), `przywroc(zapis, nazwaFilmu)`
+ *   (ustawienia zapisanej analizy — przed liczeniem filmu), `zajete()` (trwa
+ *   liczenie), `opisUstawien()`. `plikFilmu()` to film, z którego są wyniki.
  */
 export function ustawZapisUKlienta(e) {
   const parametry = new URLSearchParams(location.search);
   const zAdresu = parametry.get("analiza") ?? parametry.get("bieg");
-  const klientZAdresu = parametry.get("klient");
-  /** Film → jego zapis: `{ id, klient: { id, nazwa }, notatka, nazwa }`. */
+  let klientZAdresu = parametry.get("klient");
+  /** Film → jego zapis: `{ id, klient: { id, nazwa }, notatka, nazwa, cwiczenie, wyniki }`. */
   const zapisy = new WeakMap();
   /** Nagranie, do którego należą teraz pola panelu. */
-  let pola = { plik: null, nazwaFilmu: null };
+  let pola = { sesja: null, plik: null };
+  /** Ustawienia ostatnio widziane i te, które zostały po poprzednim nagraniu. */
+  let opisTeraz = "";
+  let przeniesione = "";
   let klienci = null;
 
   const zapis = () => { const p = e.plikFilmu(); return p ? zapisy.get(p) ?? null : null; };
@@ -71,26 +75,51 @@ export function ustawZapisUKlienta(e) {
     s.append(" ", a);
   };
 
-  /** Po każdej analizie, wczytaniu pliku i zmianie ćwiczenia. */
+  /*
+   * Płeć, ciężar, masa ciała (w biegu wzrost i prędkość) zostają na ekranie po
+   * poprzednim filmie. W profilu następnej osoby byłyby cudze — więc widać je
+   * tu przed zapisem, wyróżnione, dopóki trener ich nie zmieni.
+   */
+  function rysujUstawienia() {
+    if (!e.gotowe()) return;
+    const opis = e.opisUstawien();
+    opisTeraz = opis;
+    const cudze = !!opis && opis === przeniesione && !zapis();
+    const p = $("#ustawienia-zapisu");
+    p.textContent = !opis ? "" : cudze
+      ? `Z poprzedniego nagrania zostało: ${opis}. Sprawdź, czy to dane tej osoby.` : `Zapisze się też: ${opis}.`;
+    p.classList.toggle("do-sprawdzenia", cudze);
+  }
+  document.addEventListener("change", rysujUstawienia);
+
+  /** Po każdej analizie, wczytaniu pliku, dołączeniu filmu i zmianie ćwiczenia. */
   function odswiez() {
     const jest = e.gotowe();
     $("#panel-zapisu").classList.toggle("ukryty", !jest);
     $("#nazwa-ruchu-pole").classList.toggle("ukryty", e.profil().id !== "ogolny");
     if (!jest) return;
+    const sesja = e.sesja();
     const plik = e.plikFilmu();
-    const nazwaFilmu = e.sesja()?.wideo.nazwa ?? null;
-    // Analiza z pliku .json, do której dołączono film, to dalej to samo nagranie.
-    const toSamo = pola.plik ? plik === pola.plik : pola.nazwaFilmu === null || nazwaFilmu === pola.nazwaFilmu;
-    pola = { plik, nazwaFilmu };
-    if (toSamo) return rysujKlienta();
-    // Inne nagranie — notatka i klient poprzedniego nie przechodzą na następną osobę.
-    const z = zapis();
-    $("#notatka-zapisu").value = z?.notatka ?? "";
-    $("#nazwa-ruchu").value = z?.nazwa ?? "";
-    $("#nowy-klient").value = "";
-    if (!$("#klient-zapisu").disabled) $("#klient-zapisu").value = klientZAdresu ?? "";
-    powiedz("");
+    /*
+     * To samo nagranie: ta sama analiza (także z dołączonym właśnie filmem)
+     * albo ponowne liczenie tego samego filmu. Nie po nazwie — każde nagranie
+     * klienta otwarte z konsoli nazywa się „nagranie-klienta”.
+     */
+    const pierwsze = !pola.sesja && !pola.plik;
+    const toSamo = pierwsze || sesja === pola.sesja || (!!plik && plik === pola.plik);
+    pola = { sesja, plik };
+    if (!toSamo) {
+      // Notatka i klient poprzedniego nagrania nie przechodzą na następną osobę.
+      const z = zapis();
+      $("#notatka-zapisu").value = z?.notatka ?? "";
+      $("#nazwa-ruchu").value = z?.nazwa ?? "";
+      $("#nowy-klient").value = "";
+      if (!$("#klient-zapisu").disabled) $("#klient-zapisu").value = klientZAdresu ?? "";
+      przeniesione = opisTeraz;
+      powiedz("");
+    }
     rysujKlienta();
+    rysujUstawienia();
   }
 
   $("#klient-zapisu").addEventListener("change", () => {
@@ -108,6 +137,8 @@ export function ustawZapisUKlienta(e) {
     const wyniki = e.podsumowanie(nazwa);
     const notatka = $("#notatka-zapisu").value;
     b.disabled = true;
+    // Wysyłka mogła skończyć się przy następnym nagraniu — komunikat mówi, którego dotyczy.
+    const powiedzOTym = (tekst, link, poInnym) => (e.plikFilmu() === plik ? powiedz(tekst, link) : powiedz(poInnym));
     try {
       if (!plik) throw new Error("Brak filmu — nagraj albo wgraj nagranie jeszcze raz (do analizy z pliku można dołączyć film w panelu „Zapis”).");
       let z = zapisy.get(plik);
@@ -123,15 +154,19 @@ export function ustawZapisUKlienta(e) {
         }), "Nie udało się zapisać.");
         z = { id: d.id, klient: { id: d.klientId, nazwa: d.klient } };
         zapisy.set(plik, z);
+        klientZAdresu = null;
       }
+      // Od razu, nie po udanym zapisie wyników — inaczej notatka ginęłaby przy przejściu na inny film.
+      Object.assign(z, { notatka, nazwa, cwiczenie, wyniki });
       const d = await odczytaj(await fetch(`/api/analizy-biegu/${encodeURIComponent(z.id)}`, {
         method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ wyniki, notatka, cwiczenie }),
       }), "Nie udało się zapisać wyników.");
-      Object.assign(z, { notatka, nazwa });
-      powiedz(`✓ Zapisano u: ${d.klient}.`, { tekst: "Otwórz profil klienta →",
-        href: `/?klient=${encodeURIComponent(z.klient.id)}&zakladka=analiza&panel=analizy-ruchu` });
+      powiedzOTym(`✓ Zapisano u: ${d.klient}.`, { tekst: "Otwórz profil klienta →",
+        href: `/?klient=${encodeURIComponent(z.klient.id)}&zakladka=analiza&panel=analizy-ruchu` },
+      `Poprzednie nagranie zapisane u: ${d.klient}. To na ekranie jeszcze nie.`);
     } catch (err) {
-      powiedz(err instanceof TypeError ? "Brak połączenia z serwerem — spróbuj jeszcze raz." : err.message);
+      const powod = err instanceof TypeError ? "Brak połączenia z serwerem — spróbuj jeszcze raz." : err.message;
+      powiedzOTym(powod, null, `Poprzednie nagranie (${plik?.name ?? "bez filmu"}) się NIE zapisało: ${powod} Wczytaj je jeszcze raz.`);
     } finally {
       b.disabled = false;
       wczytajKlientow();
@@ -153,18 +188,19 @@ export function ustawZapisUKlienta(e) {
         if (!r.ok) throw new Error("Nie udało się pobrać filmu.");
         const blob = await r.blob();
         const plik = new File([blob], `${meta.cwiczenie}-${dzien.toISOString().slice(0, 10)}.${blob.type.includes("webm") ? "webm" : "mp4"}`, { type: blob.type });
-        zapisy.set(plik, { id: meta.id, klient: { id: meta.klientId, nazwa: meta.klient }, notatka: meta.notatka ?? "", nazwa: meta.wyniki?.nazwa ?? "" });
+        zapisy.set(plik, { id: meta.id, klient: { id: meta.klientId, nazwa: meta.klient }, notatka: meta.notatka ?? "", nazwa: meta.wyniki?.nazwa ?? "", cwiczenie: meta.cwiczenie, wyniki: meta.wyniki });
         // Film się pobierał, a trener mógł już zacząć inny — wtedy ustawienia wracają dopiero po „Analizuj”.
         if (!e.sesja()) {
           e.przywroc(meta, plik.name);
           $("#notatka-zapisu").value = meta.notatka ?? "";
           $("#nazwa-ruchu").value = meta.wyniki?.nazwa ?? "";
-          pola = { plik, nazwaFilmu: plik.name };
+          pola = { sesja: null, plik };
         }
         przycisk.disabled = false;
         przycisk.textContent = "Analizuj nagranie";
         przycisk.onclick = () => {
-          if (e.sesja() && e.plikFilmu() !== plik) e.przywroc(meta, plik.name);
+          // Z ostatniego zapisu, nie z chwili wejścia na stronę — wyniki mogły być od tego czasu poprawione.
+          if (e.sesja() && !e.zajete() && e.plikFilmu() !== plik) e.przywroc(zapisy.get(plik), plik.name);
           return e.otworzPlik(plik);
         };
       } catch (b) {
