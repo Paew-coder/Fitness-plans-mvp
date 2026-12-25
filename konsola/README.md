@@ -2,6 +2,8 @@
 
 Plany powstają tutaj, do klienta idą jako arkusz. Klient nie zauważa zmiany.
 
+> **Nieaktualne:** to opis z pierwszej fazy. Dziś klient dostaje **link do aplikacji w telefonie**, a arkusz jest dodatkowym eksportem dla planów na 6 tygodni.
+
 ```bash
 cd konsola
 npm start          # → http://localhost:4173
@@ -9,9 +11,11 @@ npm start          # → http://localhost:4173
 
 Nic nie trzeba instalować ani stawiać. Node 22, zero zależności, dane w jednym
 pliku SQLite obok. Chodzi na Twoim komputerze i nic nie wychodzi na zewnątrz —
-z jednym wyjątkiem, który sam włączasz kluczem do API: [asystent](#asystent-co-robi-a-czego-nie).
+z jednym wyjątkiem, który sam włączasz kluczem do API: [asystent](#asystent--co-robi-a-czego-nie).
 [Analiza ruchu](#analiza-ruchu-od-07102026) pobiera z internetu tylko bibliotekę
 MediaPipe i model (raz) — film i wyniki zostają na urządzeniu.
+
+> **Nieaktualne:** konsola może też stać na serwerze ([`WDROZENIE.md`](../WDROZENIE.md)). Poza asystentem AI wysyła na zewnątrz powiadomienia na telefony klientów, a filmy ćwiczeń odtwarza YouTube. Plan ma od 4 do 12 tygodni, więc „sześć tygodni” niżej to długość domyślna.
 
 ## Co robi
 
@@ -302,7 +306,7 @@ wymagało otwarcia dwóch plików obok siebie.
 **Asystent.** Dwa przyciski w panelu bocznym. *Zaproponuj szkielet* — podajesz
 cel, staż, sprzęt i liczbę dni, dostajesz układ dni z konkretnymi ćwiczeniami
 z BAZY, z uzasadnieniem przy każdej pozycji. *Odczytaj analizę* — model czyta
-policzone liczby i mówi, co z nich wynika. Szczegóły niżej: [Asystent](#asystent-co-robi-a-czego-nie).
+policzone liczby i mówi, co z nich wynika. Szczegóły niżej: [Asystent](#asystent--co-robi-a-czego-nie).
 
 **Oddech i bieg.** Dwa kalkulatory z zakładek ODDECH i BIEG. Wpisujesz wynik
 testu TWOT — wychodzi dawka oddechowa; klient widzi ją z objaśnieniem techniki
@@ -560,6 +564,8 @@ Po wejściu w klienta dwie zakładki:
   rozwinięciu serie klienta obok planu, ocena, TOP SET, „lżej / ciężej”),
   stres ćwiczeń (kto „robi” stres cyklu), skoki obciążenia tydzień do tygodnia, 1RM przez cykle z linią trendu, a z boku oceny klienta, stres w bieżącym
   cyklu, uwagi do ćwiczeń, obciążenie, wzorce ruchu, frekwencja i waga.
+
+> **Nieaktualne od 18.12.2026 i 24.12.2026:** jest trzecia zakładka, **Historia ćwiczenia** (punkt 185). W Analizie najważniejsze panele stoją rozwinięte na wierzchu, a reszta jest pod „Więcej analiz” (punkt 198).
 
 ## Wykres stresu w cyklu (od 30.10.2026)
 
@@ -873,6 +879,8 @@ samo — dwa przyciski są po prostu nieaktywne, z wyjaśnieniem dlaczego.
 Każde zapytanie kosztuje ułamek dolara i konsola pokazuje ile, pod odpowiedzią.
 Katalog ćwiczeń (165 pozycji) jest oznaczony do cache, więc drugie i kolejne zapytanie
 w ciągu paru minut płaci za niego dziesiątą część ceny.
+
+> **Nieaktualna liczba:** BAZA ma 169 ćwiczeń. Od 27.10.2026 asystent proponuje też tłumaczenia tekstów trenera na angielski ([niżej](#plan-po-angielsku-od-27102026)).
 
 **Model może przysłać byle co.** Odpowiedź przychodzi w narzuconym schemacie,
 więc *powinna* mieć właściwy kształt — ale weryfikacja istnieje właśnie po to,
@@ -1330,6 +1338,8 @@ dziś trener jest jeden i konsola nie ma logowania. To jedyna rzecz, której
 nie da się dołożyć później bez przepisywania wszystkiego — a jest darmowa,
 dopóki robi się ją od razu.
 
+> **Nieaktualne:** konsola ma logowanie ([dwa tryby](#dostęp--dwa-tryby)). Dalej nie ma rejestracji kolejnych trenerów.
+
 ## Przegląd ekranów
 
 ```bash
@@ -1485,6 +1495,8 @@ npm run kopia
 | `public/klient/karta-cwiczenia.css` | wygląd karty ćwiczenia — wspólny dla klienta i podglądu w konsoli |
 | `public/` | interfejs — czysty HTML/CSS/JS, bez frameworka |
 | `public/klient/` | aplikacja klienta na telefon (PWA) |
+
+> **Nieaktualne w tabeli:** `ai/klient.ts` nie jest już jedynym miejscem, które łączy się z internetem (`powiadomienia.ts` wysyła powiadomienia, a `narzedzia/aktualizuj.ts` pobiera nową wersję). Testów konsoli jest 1056, nie 294 (25.12.2026). W tabeli brakuje nowszych plików, m.in. `profil-klienta.ts`, `kalibracja.ts`, `od-klienta.ts`, `konwersja-nagran.ts`, `powiadomienia.ts`, `analizy-biegu.ts`, `kopia-pobrana.ts`, `wersja-robocza.ts`, `skrzynka-od-klientow.ts` i `public/klient/zapis.js`; każdy ma opis na początku pliku.
 
 Cała matematyka to [`../silnik/`](../silnik/README.md). Konsola niczego nie
 liczy sama — gdyby liczyła, mielibyśmy dwa źródła prawdy i jedno z nich

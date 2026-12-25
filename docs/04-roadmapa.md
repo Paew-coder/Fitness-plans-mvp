@@ -1,8 +1,43 @@
 # 04 — Roadmapa i migracja
 
+> **Jak czytać ten plik (stan na 25.12.2026).** To historia zmian: nic z niej nie znika, a nowe punkty dochodzą na końcu listy. Opis obecnej aplikacji jest w [`00-stan-aplikacji.md`](00-stan-aplikacji.md), a lista spraw otwartych w [`05-do-zrobienia.md`](05-do-zrobienia.md).
+>
+> * Każdy punkt opisuje stan **z dnia, w którym powstał**. Gdy dwa punkty mówią co innego, obowiązuje **późniejszy**.
+> * Fazy 0–6 na początku to pierwotny plan z sierpnia 2026. Wszystkie są zamknięte.
+> * Dopisek „**Nieaktualne od …**” w ramce pokazuje miejsca, które się zmieniły.
+> * Punkty 1–7 to decyzje z początku projektu; punkt 1 mówi, że klienci stacjonarni zostają poza systemem.
+> * Punktu 192 nie ma: numeracja przeskakuje ze 191 na 193.
+> * Punkt najszybciej znaleźć wyszukiwaniem, np. `**74.`
+>
+> **Części pliku:** [Faza 0](#faza-0--jądro-i-złoty-zestaw-testowy) · [Faza 1](#faza-1--konsola-trenera-klient-dalej-na-arkuszu) · [Faza 2](#faza-2--aplikacja-klienta) · [Faza 3](#faza-3--to-czego-arkusz-nie-umiał) · [Faza 3,5](#faza-35--wersja-produkcyjna-dla-trenera) · [Faza 4](#faza-4--warstwa-ai) · [Faza 5](#faza-5--klient-jako-encja-nie-kolumna) · [Faza 6](#faza-6--progresja-z-szablonu-i-dwa-błędy-które-ją-zasłaniały) · [Migracja danych](#migracja-danych) · [Decyzje podjęte — punkty 1–198](#decyzje-podjęte)
+>
+> **Punkty według tematu**
+>
+> | Temat | Numery punktów |
+> |---|---|
+> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140 |
+> | Ciężary, 1RM, oceny klienta | 8, 12, 15–18, 26, 28, 39, 41, 44, 45, 48, 59, 61, 74, 84–86, 98, 132, 133, 186–188, 190 |
+> | TOP SET i rozgrzewka | 5, 6, 25, 34, 40, 47, 133, 136 |
+> | Dwubój olimpijski | 65, 66, 71, 81, 187 |
+> | Baza ćwiczeń i klasyfikacja | 3, 14, 36, 46, 62, 64, 67–69, 76, 77, 79, 92, 105, 116, 117, 121, 122, 124, 125, 135 |
+> | Filmy ćwiczeń | 50–52, 62, 104–107 |
+> | Szablony, dobór ćwiczeń, Base44 | 9, 10, 13, 24, 30, 42 |
+> | Układanie planu w konsoli | 4, 21, 53–57, 80, 96, 99, 123, 126, 128, 130, 131, 142, 150, 155, 169–172, 198 |
+> | Profil klienta, stres, analiza | 127, 137–139, 145–149, 151–154, 156, 163, 185, 198 |
+> | Aplikacja klienta na telefonie | 19, 20, 29, 37, 38, 60, 63, 70, 72, 73, 75, 83, 87–89, 93–95, 101–103, 113, 129, 189, 194, 195, 197 |
+> | Zakończenie cyklu, „Wymaga uwagi” | 143, 144, 164, 166 |
+> | Notatki, nagrania, odpowiedzi, powiadomienia | 157–162, 166, 167, 171, 198 |
+> | Język angielski i instrukcja dla klienta | 91, 119, 120 |
+> | Analiza ruchu i biegu | 49, 108–112, 114, 115, 134, 141, 165, 168, 173–184 |
+> | Bieg i oddech w planie | 35 |
+> | Arkusz (eksport, import) | 5, 86, 90, 96, 140 |
+> | Serwer, kopie, bezpieczeństwo, prywatność | 78, 107, 116, 158, 159, 191, 193, 196 |
+
 ## Zasada prowadząca
 
 **Arkusz przestaje być używany dopiero wtedy, gdy aplikacja policzy to samo co on — co do grosza.** Do tego momentu obie rzeczy chodzą równolegle, a arkusz jest wyrocznią. Żadna faza poniżej nie wymaga porzucenia arkusza z góry.
+
+> **Nieaktualne:** okres równoległej pracy z arkuszem jest zamknięty. Plany powstają w konsoli, a klient dostaje je w telefonie. Arkusz `.xlsx` został jako dodatkowy eksport, i to tylko dla planów na 6 tygodni (punkt 140).
 
 Fazy są ułożone tak, że każda daje coś użytecznego sama z siebie i żadna nie jest wyrzucana w następnej.
 
@@ -41,6 +76,8 @@ Fazy są ułożone tak, że każda daje coś użytecznego sama z siebie i żadna
 
 **Postgres odłożony.** Konsola zapisuje plany do plików JSON i chodzi u trenera na komputerze bez stawiania serwera. Schemat z `03-architektura.md` zostaje aktualny — silnik nie wie, skąd biorą się dane, więc podmiana magazynu na bazę to zmiana jednego pliku. Bazy potrzeba dopiero przy fazie 2, gdy klient loguje się z telefonu.
 
+> **Nieaktualne od fazy 3,5:** dane nie leżą już w plikach JSON, tylko w bazie SQLite (`node:sqlite`). Postgresa nie ma i nie jest potrzebny.
+
 **Nowy walidator, którego nie było w planie** — `POZA_BAZA`. Ćwiczenie wpisane z literówką nie trafia do BAZY, więc arkusz pomija slot po cichu: bez ciężaru, bez stresu, poza objętością. Żadna z 11 kontroli w zakładce Analiza tego nie łapie.
 
 **Wyjście fazy:** plany powstają w aplikacji, wychodzą jako arkusz. Znika LISTY, znika ręczne pilnowanie kolejności wierszy, znika kopiowanie plików przy nowej wersji, pojawia się walidacja przed wysyłką.
@@ -62,6 +99,8 @@ Fazy są ułożone tak, że każda daje coś użytecznego sama z siebie i żadna
 7. Eksport `.xlsx` zostaje. Klienci stacjonarni i ci, którzy wolą arkusz, dostają arkusz.
 
 **O dostępie bez hasła — świadomy kompromis.** Kto ma link, ten widzi plan. Przy kilkunastu klientach to proporcjonalne, a konta z hasłami to osobny kawałek pracy i kłopot dla klienta. Gdy dojdą setki klientów albo dane wrażliwe (kontuzje, historia zdrowotna), trzeba to zamienić na prawdziwe konta — i wtedy przyda się baza z `03-architektura.md`.
+
+> **Do przemyślenia od 29.11.2026:** aplikacja przechowuje też nagrania i notatki klientów (punkty 157–160), więc link bez hasła otwiera więcej niż sam plan. Sprawa jest na liście: [`05-do-zrobienia.md`](05-do-zrobienia.md).
 
 **Wyjście fazy:** klient online realizuje plan z telefonu, trener widzi realizację.
 
@@ -91,6 +130,8 @@ Fazy są ułożone tak, że każda daje coś użytecznego sama z siebie i żadna
 **Czego ta faza świadomie nie robi:** płatności w aplikacji. Rozliczenia z klientami zostają tak, jak są. Płatności mają sens dopiero przy SaaS dla innych trenerów.
 
 **Dane zdrowotne — decyzja odłożona.** Aplikacja celowo nie przechowuje kontuzji ani historii leczenia, więc dostęp przez link bez hasła zostaje proporcjonalny. Gdy to się zmieni, wchodzą dane szczególnej kategorii wg RODO: prawdziwe konta klientów, szyfrowanie, umowy powierzenia. Schemat jest na to przygotowany — notatki wrażliwe pójdą do osobnej tabeli, nie do dokumentu planu.
+
+> **Częściowo nieaktualne od 29.11.2026:** pola na kontuzje i historię leczenia dalej nie ma, ale klient może wpisać notatkę dowolnej treści i wysłać nagranie (punkty 157 i 158). Polityka prywatności prosi, żeby nie podawać informacji o zdrowiu; aplikacja tego nie sprawdza.
 
 ---
 
@@ -129,6 +170,8 @@ Przy okazji **panel „Wymaga uwagi" liczy klientami**, nie planami: wcześniej 
 
 **Porządek w kartotekach.** Skoro klient jest encją, pomyłka w nazwisku zakłada osobę, a nie psuje pola tekstowego — i trzeba umieć ją posprzątać. Kartoteka dostała *usuń* (bez tego kartoteka bez cykli zostawała na liście na zawsze) i *połącz*, które przenosi cykle, wykonania i wagę do właściwej osoby zamiast kazać wpisywać wszystko od nowa. Przy przenoszeniu numery cykli idą dalej za tym, co cel już ma, więc w kartotece nie stają obok siebie dwa „1.0". Zmiana nazwy na nazwę istniejącego klienta jest odrzucana i odsyła do scalenia.
 
+> **Nieaktualne od 22.11.2026:** wszędzie, gdzie wyżej i niżej mowa o „sześciu tygodniach”, plan może mieć od 4 do 12 tygodni (punkt 140).
+
 **Konsola działa na telefonie.** Zmierzone i naprawione: strona nie jedzie w bok na żadnym z trzech ekranów (wcześniej 912 px treści przy 390 px okna na ekranie planu). Tabela slotów przewija się we własnej ramce, formularze schodzą pod listę klientów — z telefonu się zagląda, a nie zakłada nowe plany.
 
 **Migracja jest prawdziwa, nie deklaratywna.** Schemat podnosi się z wersji 1 do 2 przy pierwszym starcie: z nazw w planach powstają klienci (dopasowanie po slugu, więc „Zofia K" i „zofia k." to jedna osoba), token przechodzi z najnowszego planu na klienta, waga z wszystkich cykli scala się w jedną historię. Test buduje bazę w starym schemacie, wypełnia ją i sprawdza, że nic nie zginęło — łącznie z tym, że **link, który klient ma w telefonie, dalej działa**.
@@ -154,6 +197,8 @@ Przy okazji **panel „Wymaga uwagi" liczy klientami**, nie planami: wcześniej 
 
 `docs/dane/baza-cwiczen.json` (164 pozycje) → tabela `cwiczenia`. Gotowe do wgrania.
 
+> **Nieaktualne:** BAZA ma dziś 169 ćwiczeń, w tym 16 z dopiskiem do sprawdzenia i 50 bez filmu (część linków usunięto w punktach 104 i 105). Do tego doszło 3420 ćwiczeń z bibliotek filmów (punkt 51). Katalog leży w plikach silnika, a nie w tabeli bazy.
+
 Przed wgraniem, jedna decyzja: **16 pozycji czekających na decyzję** (14 `DO WERYFIKACJI` + 2 `UZUPEŁNIĆ`, których kontrola w arkuszu nie łapie) — wgrać z flagą `do_weryfikacji = true` i przepuścić przez kolejkę roboczą. Lista w `01-analiza-zrodel.md` §1, gotowa do wyświetlenia komendą `npm run policz -- kontrola`.
 
 Dodatkowo **26 ćwiczeń bez filmu** — nie blokuje migracji, ale walidator `BEZ_FILMU` będzie o nich przypominał przy każdym planie, w którym się pojawią.
@@ -174,6 +219,8 @@ Aktywni wg `STAN-PROJEKTU.md`: Marek Nowak (3.0), Kamil Lis, Ewa Mazur (1.0), Pl
 Widoczne na Dysku i warte sprawdzenia, czy nadal aktywne: Zofia K (3.0), Jan Wrona (1.0), Tomek (3.0), Igor (2.0), Ola Zielińska (2.0), Piotr Sowa, Adam, Michał T.
 
 Mapowanie: sloty po `position_id`, ćwiczenia po nazwie z ręcznym rozstrzyganiem. Plany 4.0, warianty 3-dniowe i Rehab mają inny układ kolumn — **importer ich nie obsługuje i nie powinien próbować**. Osobna ścieżka albo świadome pominięcie.
+
+> **Nieaktualne od 19.10.2026:** konsola nie ma już ekranu wczytywania arkusza (punkt 96). Zostało polecenie `npm run wczytaj-arkusze`. Lista planów wyżej to stan z sierpnia 2026.
 
 ### Krok 3 — Base44
 
@@ -221,6 +268,8 @@ Warto przy tym rozważyć, czy płaskie ×2 jest właściwe na wszystkich trzech
 
 **4. Zmiana liczby dni w trakcie cyklu — funkcja do dodania, nie na start.**
 Dziś nie ma takiej możliwości i to zostaje. Silnik jest na to gotowy: `dniTreningowe` wylicza się z faktycznie wypełnionych slotów, a wszystkie normy skalują się tą liczbą — więc dołożenie tego później to zmiana w UI, nie w jądrze.
+
+> **Uwaga (25.12.2026):** decyzja z sierpnia. Wysłany plan można dziś poprawiać w wersji roboczej i zatwierdzić (punkt 56), ale osobnej funkcji zmiany liczby dni nie ma.
 
 **5. TOP SET w arkuszu naprawiony.**
 Zrobione: [`arkusz/`](../arkusz/README.md) produkuje 5.18. Przy okazji wyszły dwa nieznane wcześniej błędy — brakujące formuły `START!B7` i `T1!G8`, oba na slocie `D1-S02`. Naprawione jako osobne, możliwe do pominięcia poprawki.
@@ -420,7 +469,7 @@ Dwie decyzje po analizie aplikacji z Base44.
 
 **Wiosłowanie nie jest bojem głównym.** Pytanie wisiało otwarte od 20.09, a `diff_class` z tamtej aplikacji przyniosło dowód w drugą stronę: `Barbell Row` i `Pendlay Row` są tam liczone do ćwiczeń głównych mimo coeff 0,75. Trener rozstrzygnął odwrotnie — *„wiosłowania nie zaliczajmy do boju głównego tylko liczmy je jako akcesorium"*. Bojem głównym pozostaje wyłącznie ćwiczenie z coeff 1,0 w pozycji A; wiosłowanie w A1 dostaje progresję akcesorium. Kod nie wymagał zmiany — pytanie było otwarte, nie usterka. Zapisane przy `jestBojemGlownym` w [`silnik/src/szablon-boju.ts`](../silnik/src/szablon-boju.ts).
 
-**Punkt 1 z listy „co przenieść" jest zrobiony** — trening panel po panelu z licznikiem przerwy, [`docs/05-base44-co-przeniesc.md`](05-base44-co-przeniesc.md#1-trening-panel-po-panelu-z-licznikiem-przerwy--%E2%9C%85-zrobione-22092026). Nowe: `silnik/src/przerwa.ts` (przerwa liczona z `coeff`: 180 / 120 / 90 / 60 s — liczby wzięte wprost z aplikacji trenera), ekran `#ekran-seria` w aplikacji klienta, sekcja 22 w `npm run przeglad-klienta` i `konsola/testy/przerwa.test.ts`.
+**Punkt 1 z listy „co przenieść" jest zrobiony** — trening panel po panelu z licznikiem przerwy, [`docs/05-base44-co-przeniesc.md`](05-base44-co-przeniesc.md#1-trening-panel-po-panelu-z-licznikiem-przerwy---zrobione-22092026). Nowe: `silnik/src/przerwa.ts` (przerwa liczona z `coeff`: 180 / 120 / 90 / 60 s — liczby wzięte wprost z aplikacji trenera), ekran `#ekran-seria` w aplikacji klienta, sekcja 22 w `npm run przeglad-klienta` i `konsola/testy/przerwa.test.ts`.
 
 Trzy rzeczy zrobione **inaczej niż w Base44**, bo trener uprzedził, że tamta aplikacja nie wszędzie działała poprawnie:
 
@@ -431,6 +480,8 @@ Trzy rzeczy zrobione **inaczej niż w Base44**, bo trener uprzedził, że tamta 
 | zapis serii | każda seria nadpisywała poprzednią | do trenera idzie **najcięższa** (z niej liczy się 1RM), wszystkie widać na panelu |
 
 Do zrobienia zostaje reszta listy z punktu 05, po kolei: kalendarz z przesuwaniem treningów (2), kalibracja pierwszym treningiem (3), podgląd planu przy ustawianiu startu (4), historia ćwiczenia w panelu (5), rozgrzewka jako pozycja planu (6).
+
+> **Nieaktualne:** z tej listy kalibracja (punkt 15), historia ćwiczenia w panelu i rozgrzewka (punkt 25) są zrobione, a przy dacie startu konsola pokazuje koniec cyklu. Otwarty jest tylko kalendarz, odłożony decyzją trenera (punkt 15).
 
 **15. Kalendarz odłożony, kalibracja pierwszym treningiem zrobiona — 23.09.2026.**
 
@@ -1050,6 +1101,8 @@ Trener (zrzut z telefonu, T2: „ciężar 5 kg”, „Ostatnio (T1): 6 · 6 · 6
 * EX-2497 Single Arm Lat Pullover: skok 1 kg (jak w BAZIE trenera przy małych ćwiczeniach na wyciągu i z hantlami: „Cable lateral raise s/a”, „Dumbbell curl”), oznaczone jako zatwierdzone — ponowny import bibliotek tego nie cofnie. Ta sama symulacja: 6 kg w T1 → 6 kg w T1–T6.
 * Szerzej: w bibliotekach 694 ćwiczenia z hantlami, kettlem albo wyciągiem mają skok 2,5 kg (448 — 4 kg przy kettlach, 228 — 1 kg). Do decyzji trenera, czy przestawić małe (coeff 0,25–0,5) na 1 kg.
 
+> **Rozstrzygnięte tego samego dnia:** punkty 85 i 86 (mniejsze ćwiczenia przestawione na 1 kg).
+
 **85. Mniejsze ćwiczenia z hantlami i na wyciągu — skok 1 kg — 18.10.2026.**
 
 Trener: „tak, przestaw mniejsze na 1 kg” (dalszy ciąg punktu 84).
@@ -1654,6 +1707,8 @@ Trener: „opcja przy każdym ćwiczeniu, żeby klient mógł dopisać uwagi —
 * **Dane:** baza w wersji 16 — `klient.nagrania`, tabele `notatka_klienta` i `nagranie`. Kod: `konsola/od-klienta.ts`. Testy: `od-klienta.test.ts` (6), migracja (+1).
 * Dalej (do zrobienia później): odesłanie klientowi analizy ruchu z naniesionymi kątami i komentarzem głosowym.
 
+> **Zrobione tego samego dnia:** punkt 160.
+
 **158. Polityka prywatności w aplikacji klienta, z rozdziałem o nagraniach — 29.11.2026.**
 
 Trener: „możesz dodać to [nagrania] w polityce prywatności?”. Polityki dotąd nie było.
@@ -1822,3 +1877,5 @@ Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. 
 - Rozbieżności instrukcja ↔ plik wypisane, jeden ze znanych błędów zamknięty jako naprawiony — `01-analiza-zrodel.md`.
 
 Czego nie ma i wymaga Twojej decyzji przed startem fazy 0: pięć punktów wyżej.
+
+> **Nieaktualne:** to podsumowanie pierwszej wersji dokumentu z sierpnia 2026. Wszystkie pięć decyzji zapadło, a fazy 0–6 są zamknięte. Obecny stan: [`00-stan-aplikacji.md`](00-stan-aplikacji.md).

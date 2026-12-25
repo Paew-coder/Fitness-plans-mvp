@@ -1,5 +1,7 @@
 # 01 — Analiza źródeł
 
+> **Dokument historyczny.** Opisuje arkusz 5.17 i aplikację Base44 z sierpnia 2026, zanim powstała obecna aplikacja. Braki wymienione w części 4 („czego arkusz nie umie”) są dziś zrobione. BAZA ma teraz 169 ćwiczeń zamiast 164, a 50 z nich jest bez filmu zamiast 26. Stan obecny: [`00-stan-aplikacji.md`](00-stan-aplikacji.md).
+
 Migawka z 15.08.2026. Przeanalizowane źródła:
 
 | Źródło | Co to jest | Stan |

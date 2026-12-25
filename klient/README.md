@@ -64,6 +64,8 @@ gotowy adres tego komputera w sieci, na przykład
 `http://192.168.1.23:4173/k/…`. Ten komputer musi być włączony, a telefon
 w tej samej sieci: dobre na spróbowanie z jednym klientem, za mało na co dzień.
 
+> **Nieaktualne:** hasło nie jest do tego potrzebne. Link klienta działa w tej samej sieci od razu, bo jego kluczem jest sam link; hasło chroni ekrany trenera.
+
 **Własny serwer.** Klient wchodzi zawsze i skądkolwiek, niezależnie od tego,
 czy Twój laptop jest włączony. Instrukcja od zera: [`../WDROZENIE.md`](../WDROZENIE.md).
 
@@ -84,6 +86,8 @@ Link wygląda tak: `http://…/k/Zvy1GXQUGwM4wLdCqXC-Xh0Jno1V5Zed`
 ## Co widzi klient
 
 **Wybór treningu** — sześć tygodni, dni w każdym, odhaczone oznaczone ptaszkiem.
+
+> **Nieaktualne od 22.11.2026:** tygodni jest od 4 do 12, zależnie od planu (punkt 140 roadmapy).
 
 **Trening** — ćwiczenia po kolei, a TOP SET tuż przed ćwiczeniem, do którego należy
 (A1: TOP SET i robocze, B1: TOP SET i robocze — w dniu może być ich kilka; tak samo
@@ -281,6 +285,8 @@ obecne 1RM.
 Po serii wchodzi **przerwa z odliczaniem** — pierścień, czas w środku,
 `Pomiń przerwę` i `+30 s`. Gdy dojdzie do zera, telefon zawibruje (Android;
 iPhone tego nie robi) i sam pokaże następną serię.
+
+> **Nieaktualne od 24.12.2026:** licznik przerw jest domyślnie wyłączony. Klient włącza go przyciskiem pod serią albo w „Więcej” (punkt 197 roadmapy).
 
 Ile trwa przerwa, **liczy silnik z `coeff`** — tej samej liczby, która w BAZIE
 mówi, jak ciężkie jest ćwiczenie:
@@ -612,9 +618,13 @@ Co z tego wynika w praktyce:
   natychmiast, generujesz nowy.
 - Każdy plan ma własny token. Unieważnienie jednego nie rusza pozostałych.
 
+> **Nieaktualne:** link należy do klienta, nie do planu (faza 5). Unieważnienie odcina klienta od wszystkich jego planów, aż dostanie nowy link.
+
 Gdy klientów będzie kilkuset albo dojdą dane wrażliwe (kontuzje, historia
 zdrowotna), trzeba to zamienić na prawdziwe konta. Wtedy też przyda się baza
 danych z `docs/03-architektura.md`.
+
+> **Nieaktualne:** baza danych już jest (SQLite). Od 29.11.2026 aplikacja przechowuje też notatki i nagrania klientów, więc pytanie o prawdziwe konta wraca: [`docs/05-do-zrobienia.md`](../docs/05-do-zrobienia.md).
 
 ## Czego jeszcze nie ma
 
@@ -664,6 +674,8 @@ w planie z inną liczbą powtórzeń (od tego jest ocena), różnica ponad 30 %
 sztywno, rwanie i zarzut. W konsoli przy serii maksymalnej widać, z której
 serii i od którego tygodnia; nadpisanie pól to cofa. Szczegóły: roadmapa,
 punkt 74.
+
+> **Nieaktualne od 18.12.2026:** rwanie i zarzut też przeliczają się po wpisaniu innego ciężaru w środku cyklu (punkt 187 roadmapy).
 
 ## Tydzień nad dniem, guma w kolumnie ciężaru (od 17.10.2026)
 

@@ -1,5 +1,15 @@
 # 02 — Silnik obliczeniowy
 
+> **Specyfikacja z sierpnia 2026, dopisywana wybiórczo.** Wzory przeniesione z arkusza nadal są podstawą silnika, ale późniejsze decyzje trenera zmieniły część zasad i nie wszystkie są tu opisane. Gdy ten plik różni się od kodu w `silnik/src/`, rację ma kod. Najważniejsze różnice (numery to punkty w [`04-roadmapa.md`](04-roadmapa.md)):
+>
+> * plan ma 4–12 tygodni, nie zawsze 6 (140), a po nim może być deload i tydzień maksów (22);
+> * jest trzecia część planu, „hipertrofia” (23);
+> * bój główny rozpoznawany jest po ćwiczeniu, a nie po pozycji A (68), a część ćwiczeń ma własną progresję (43, 67, 82, 97);
+> * ciężar inny niż w planie przelicza dalsze tygodnie (74, 132, 186–188);
+> * przy zaokrągleniu ciężar może iść o jeden skok w górę, żeby postęp był widoczny (86);
+> * RPE spoza siatki nie daje już stresu 0 (154);
+> * bieg ma nowy zestaw jednostek oparty na tempie i czasie (35).
+
 Specyfikacja jądra przeniesionego z MasterTemplate 5.17. Wszystko tutaj to **funkcje czyste**: te same wejścia → ten sam wynik, zero zapytań do bazy, zero dat, zero losowości. To warunek, żeby dało się to przetestować przeciwko arkuszowi.
 
 Dane referencyjne: [`dane/tabele-przeliczeniowe.json`](dane/tabele-przeliczeniowe.json), [`dane/baza-cwiczen.json`](dane/baza-cwiczen.json), [`dane/oddech-progi.json`](dane/oddech-progi.json).
@@ -158,6 +168,8 @@ do arkusza wprost, bo formuła arkusza zaczęłaby blok od nowa.
 Bój główny ma własną tabelę — `PROGRESJA_BOJU` w `szablon-boju.ts`, dwie kolumny wg tej samej `CzescPlanu`: `objętość` to cz.1 trenera (6×6 @6,5 → … → 6×3 @7,5), `intensywność` to cz.2 (6×4 @7 → … → 6×2 @8).
 
 Dotyczy wszystkiego, co **nie jest bojem głównym**. Bojem głównym jest pozycja `A` **z ćwiczeniem złożonym** (coeff 1,0) — jej serie/powtórzenia/RPE ustawia trener wprost albo bierze z szablonu 5.18. Akcesorium postawione na pierwszym miejscu dnia idzie przez ten automat jak każde inne; kontrola planu mówi o tym wprost (`POZYCJA_A_BEZ_BOJU`).
+
+> **Nieaktualne od 16.10.2026:** bojem głównym są przysiady, martwe ciągi i wyciskanie leżąc na każdej pozycji (lista `BOJE`), a nie „pozycja A z coeff 1,0”. Patrz punkty 67 i 68 roadmapy.
 
 ---
 
@@ -415,6 +427,8 @@ progresjaTygodnia    = [1,0 · 1,1 · … ]          (T1…T6)
 skalaLiczbyJednostek = [1,2 · 1,1 · 1,0 · 0,95 · 0,9]   dla 1…5 jednostek
 dystans ≈ MROUND(czasPracy / tempoStrefy + czasDodatkowy / tempoZ2; 0,5)
 ```
+
+> **Nieaktualne od 27.09.2026:** zestaw jednostek jest inny: spokojny, progowy, długie wybieganie, interwały, spokojny z przebieżkami. Podstawą są tempo i czas, a tętno jest poglądowe (punkt 35).
 
 ---
 

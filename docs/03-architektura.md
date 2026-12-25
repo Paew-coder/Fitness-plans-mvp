@@ -1,5 +1,13 @@
 # 03 — Architektura aplikacji
 
+> **To projekt z sierpnia 2026, a nie opis tego, co działa.** Aktualne są: podział na silnik, konsolę i aplikację klienta, zasada „silnik osobno, bez zależności” oraz granice dla AI (część 6). **Nieaktualne** są:
+>
+> * **część 3 (technologie):** nie ma Postgresa, Supabase, Next.js ani Reacta. Jest serwer Node 22 bez bibliotek npm, baza SQLite i strony w czystym HTML, CSS i JavaScripcie;
+> * **część 4 (tabele):** prawdziwe tabele są w [`konsola/baza/schemat.sql`](../konsola/baza/schemat.sql). Plan zapisuje się w całości jako jeden dokument, a nie w tabelach `sloty` i `parametry_tygodnia`; katalog ćwiczeń leży w plikach silnika;
+> * **część 5 (ekrany):** szkice. Dzisiejsze ekrany opisują [`konsola/README.md`](../konsola/README.md) i [`klient/README.md`](../klient/README.md).
+>
+> Stan obecny: [`00-stan-aplikacji.md`](00-stan-aplikacji.md).
+
 ## 1. Czym ta aplikacja jest
 
 **Konsola trenera + aplikacja klienta na jednym silniku.**
@@ -47,6 +55,8 @@ Powody:
 
 **Rekomendacja: własne repo, TypeScript end-to-end, Postgres. Base44 zostaje jako makieta, nie jako fundament.**
 
+> **Nieaktualne:** z tej rekomendacji zostały własne repozytorium i TypeScript po stronie serwera oraz silnika. Baza to SQLite, a strony nie używają Reacta (roadmapa, faza 3,5).
+
 | Warstwa | Wybór | Dlaczego ten |
 |---|---|---|
 | Jądro | TypeScript, zero zależności | Ten sam kod na serwerze i w kliencie; ciężary liczą się offline na siłowni |
@@ -65,6 +75,8 @@ Co zabrać z Base44: układ onboardingu, ekran wyboru ćwiczeń per slot, kalend
 ---
 
 ## 4. Model danych
+
+> **Nieaktualne:** poniższe tabele nigdy nie powstały w tej postaci. Obowiązuje `konsola/baza/schemat.sql`. W szczególności nie ma pola `notatki_zdrowotne`.
 
 ```sql
 -- ═══ KATALOG ═══════════════════════════════════════════════
@@ -300,6 +312,8 @@ Zasady tego ekranu:
 **`Serie maksymalne`** — onboarding cyklu. Lista ćwiczeń wymagających 1RM, wpis ciężar + powtórzenia, wynik od razu. Odpowiednik START.
 
 **`Postęp`** — czego arkusz nie ma: 1RM w czasie, obciążenie tydzień po tygodniu, frekwencja, waga.
+
+> **Nieaktualne od 17.10.2026:** ekran postępu jest schowany (roadmapa, punkt 73). Trener widzi frekwencję i 1RM w profilu klienta. Pole wagi było na tym ekranie, więc klient nie ma go dziś gdzie wpisać.
 
 **`Oddech` / `Bieg`** — widoczne tylko gdy trener włączył moduł.
 

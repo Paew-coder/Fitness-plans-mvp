@@ -1,0 +1,69 @@
+# Do zrobienia — stan na 25.12.2026
+
+Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została sprawdzona w kodzie: to, co okazało się zrobione, tu nie trafiło. Numery w nawiasach to punkty w [`04-roadmapa.md`](04-roadmapa.md).
+
+**W toku** oznacza, że praca już trwa w obecnym etapie stabilizacji.
+
+## Krytyczne — mogą kosztować utratę danych albo treningów
+
+| Co | Stan | Dlaczego |
+|---|---|---|
+| **Pewny zapis treningów w telefonie** | w toku | Klient musi widzieć, czy trening dotarł. Zapis nie może zginąć przy słabym zasięgu ani pełnej pamięci (195). |
+| **Przypomnienia o kopii niezależne od konsoli i próba odtworzenia** | w toku | Dziś przypomnienie widać dopiero po otwarciu konsoli, a kopie robione automatycznie leżą na tym samym serwerze co baza (193). |
+| **Testy na GitHubie przed wdrożeniem** | w toku | Serwer bierze każdą zmianę w ciągu minuty i nie sprawdza, czy testy przeszły (78). |
+| **Powrót do poprzedniej wersji** | otwarte | Po ręcznym cofnięciu wersji automat w ciągu minuty wróci do najnowszej, także zepsutej. Do czasu poprawki trzeba go najpierw wyłączyć: [`WDROZENIE.md`](../WDROZENIE.md#gdy-coś-nie-działa). |
+
+## Ważne
+
+| Co | Stan | Dlaczego |
+|---|---|---|
+| **Jeden klient na dwóch urządzeniach naraz** | w toku | Zapisy z telefonu i tabletu nie mogą się nadpisywać. |
+| **Podział trzech największych plików** | w toku | `konsola/public/app.js` (5762 linie), `konsola/public/klient/app.js` (4434) i `konsola/serwer.ts` (3380). Im większe, tym łatwiej coś zepsuć przy zmianie. |
+| **Wpisywanie wagi przez klienta** | otwarte, **do decyzji trenera** | Pole wagi stoi na ekranie „Twój postęp”, schowanym 17.10.2026 (73). Klienci nie mają więc gdzie jej wpisać, a wykres wagi w profilu nie dostaje nowych danych. |
+| **Nagrania w kopii zapasowej** | otwarte | Kopie automatyczne obejmują samą bazę. Nagrania są w kopii tylko wtedy, gdy trener kliknie „Pobierz nagrania”. |
+| **Dostęp klienta przez sam link** | otwarte, **do decyzji trenera** | Link bez hasła przyjęto, gdy otwierał tylko plan. Teraz otwiera też notatki i nagrania klienta (157–160). |
+| **Wersja testowa przed klientami** | otwarte, **do decyzji trenera** | Osobne miejsce do sprawdzenia zmiany, zanim zobaczą ją klienci (13, „Cztery rzeczy do przypomnienia”). 25.09.2026 trener zostawił obecny sposób. |
+| **16 ćwiczeń BAZY z dopiskiem do sprawdzenia** | otwarte, **do decyzji trenera** | 14 „DO WERYFIKACJI” i 2 „UZUPEŁNIĆ”. Można je poprawić na ekranie „Baza ćwiczeń”. |
+
+## Opcjonalne
+
+**Ćwiczenia i filmy**
+
+- 50 ćwiczeń BAZY bez filmu w danych repozytorium (104, 105).
+- 1198 ćwiczeń z bibliotek czeka na weryfikację, w tym 143 bez decyzji, czy są jednostronne. Nie przeszkadza to w pracy, bo automat ich nie dobiera ([opis](08-biblioteki-cwiczen.md#6-weryfikacja-przez-trenera)).
+
+**Aplikacja klienta**
+
+- Kalendarz treningów z przesuwaniem dat i przypomnieniami. Odłożony przez trenera (15).
+- Dopracowany ekran „Twój postęp” (73).
+- Dźwięk na koniec przerwy. Dziś jest tylko wibracja, której iPhone nie obsługuje.
+
+**Analiza ruchu** ([opis](06-analiza-ruchu.md#9-co-dalej))
+
+- Zapis analizy przysiadu przy kliencie. Do decyzji trenera (49); analiza biegu już się zapisuje.
+- Kolejne ćwiczenia: martwy ciąg, wyciskanie, wykroki.
+- Szkielet na żywo podczas nagrywania.
+- Podpowiedzi AI, zatwierdzane przez trenera.
+
+**Plan i silnik**
+
+- Eksport do arkusza dla planów innych niż 6-tygodniowe (140).
+- Jednostronne liczone podwójnie tylko w stresie centralnym, gdyby praktyka pokazała taką potrzebę (3a).
+
+**Większe kroki, świadomie odłożone**
+
+- Prawdziwe konta klientów.
+- Rejestracja innych trenerów i płatności.
+- Połączenie gałęzi roboczej z `main`. 25.09.2026: „zostaje jak jest” (13).
+
+## Do potwierdzenia przez trenera
+
+Tego nie da się sprawdzić w kodzie:
+
+- Czy dane administratora do polityki prywatności są wpisane na serwerze. Bez nich strona pisze ogólnie „Twój trener”.
+- Czy z historii repozytorium zniknęły dawne imiona klientów (116).
+- Czy przełączanie „Pokaz” / „Poradnik” zostało sprawdzone na prawdziwym iPhonie i iPadzie ([lista](07-filmy-cwiczen.md#5-sprawdzone)).
+
+## Jak prowadzić tę listę
+
+Zrobioną rzecz usuń stąd i opisz jako nowy punkt w [`04-roadmapa.md`](04-roadmapa.md). Nową dopisz od razu z priorytetem.
