@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import { przerwaSekund, PRZERWA_SEKUND, PRZERWA_DOMYSLNA } from "../../silnik/src/przerwa.ts";
 
 const TU = dirname(fileURLToPath(import.meta.url));
-const KLIENT = readFileSync(join(TU, "../public/klient/app.js"), "utf8");
+// Kroki dnia z przerwami — od podziału app.js (25.12.2026) w osobnym pliku.
+const KLIENT = readFileSync(join(TU, "../public/klient/prowadzenie.js"), "utf8");
 
 describe("przerwa między seriami", () => {
   test("cięższe ćwiczenie odpoczywa dłużej", () => {
@@ -50,7 +51,7 @@ describe("przerwa między seriami", () => {
    */
   test("aplikacja klienta nie liczy przerw po swojemu", () => {
     const zapasowa = KLIENT.match(/const PRZERWA_GDY_BRAK = (\d+);/);
-    assert.ok(zapasowa, "brak stałej PRZERWA_GDY_BRAK w app.js");
+    assert.ok(zapasowa, "brak stałej PRZERWA_GDY_BRAK w prowadzenie.js");
     assert.equal(Number(zapasowa![1]), PRZERWA_DOMYSLNA,
       "zapasowa przerwa klienta rozjechała się z domyślną z silnika");
     assert.ok(KLIENT.includes("przerwaSekundy"),
