@@ -17,6 +17,7 @@ import { NORMY, NAZWY_WZORCOW } from "../../silnik/src/stres.ts";
 import type { Plan } from "../../silnik/src/plan.ts";
 import { LP_SLOTU } from "../uklad-planu.ts";
 import { jako, zapytaj, type BlokSystemowy, type Uzycie } from "./klient.ts";
+import { bezImienia, imieKlienta } from "./bez-imienia.ts";
 import { INSTRUKCJA_ZDROWOTNA, sygnalZdrowotny, type SygnalZdrowotny } from "./sygnaly.ts";
 
 /** Szkielet planu siłowego — kategorie z BAZY 5.17; mobilność stawów (27.10.2026) trener dokłada sam. */
@@ -215,7 +216,8 @@ export function promptSystemowy(katalog: Katalog = katalogDomyslny): BlokSystemo
  *
  * Nie ma tu nazwiska klienta ani niczego, co go identyfikuje — do dobrania
  * ćwiczeń to niepotrzebne, a raz wysłane dane zostają wysłane. Jest tylko to,
- * co trener sam wpisał w formularzu.
+ * co trener sam wpisał w formularzu — a imię, które w to wplótł, zamienia na
+ * znacznik `zaproponujSzkielet`.
  */
 export function wiadomosc(
   wejscie: WejscieSzkieletu,
@@ -421,10 +423,12 @@ export async function zaproponujSzkielet(
   wejscie: WejscieSzkieletu,
   kontekst: KontekstSzkieletu,
   katalog: Katalog = katalogDomyslny,
+  klient = "",
 ): Promise<WynikSzkieletu> {
+  const imie = imieKlienta(klient);
   const odp = await zapytaj({
     system: promptSystemowy(katalog),
-    wiadomosc: wiadomosc(wejscie, kontekst, katalog),
+    wiadomosc: bezImienia(wiadomosc(wejscie, kontekst, katalog), imie),
     schemat: SCHEMAT_SZKIELETU,
     // Dobór ćwiczeń pod cel, sprzęt i rozkład wzorców to projektowanie,
     // nie przepisywanie — tu warto, żeby model się nastanowił.
@@ -432,7 +436,7 @@ export async function zaproponujSzkielet(
     maxTokens: 8000,
   });
   return {
-    propozycja: zlozPropozycje(jako<SurowaPropozycja>(odp), wejscie, kontekst, katalog),
+    propozycja: zlozPropozycje(imie.przywroc(jako<SurowaPropozycja>(odp)), wejscie, kontekst, katalog),
     uzycie: odp.uzycie,
   };
 }

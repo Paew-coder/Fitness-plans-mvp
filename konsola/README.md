@@ -629,7 +629,9 @@ Teksty, które wpisałeś Ty — **linie rozgrzewki** i **polskie nazwy ćwicze�
 tłumaczenia”, albo „Zaproponuj tłumaczenie (AI)” (gdy asystent jest włączony;
 propozycje widać w przerywanej ramce, zapisują się dopiero przyciskiem).
 Bez tłumaczenia taki tekst zostaje u klienta po polsku. Do AI idą wyłącznie
-te teksty — bez nazwiska klienta i bez liczb do liczenia.
+te teksty — bez nazwiska klienta i bez liczb do liczenia. Imię wpisane w samą
+uwagę („Jan, pilnuj kolana”) wychodzi jako `[KLIENT]` i wraca w odpowiedzi
+(`ai/bez-imienia.ts`).
 
 Jak to działa: serwer wysyła telefonowi `jezyk: "en"` i podmienione teksty
 trenera (`plan-po-angielsku.ts`, kolumny `jezyk` i `tlumaczenia_json`,

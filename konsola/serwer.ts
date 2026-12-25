@@ -2221,7 +2221,7 @@ const serwer = createServer(async (req, res) => {
         const wszystkie = tekstyTrenera(zapisany);
         const wskazane = Array.isArray(c.teksty) ? new Set(c.teksty.filter((t: unknown) => typeof t === "string")) : null;
         const teksty = wszystkie.filter((t) => wskazane ? wskazane.has(t.pl) : !t.en).map((t) => t.pl);
-        return json(res, await zaproponujTlumaczenia(teksty));
+        return json(res, await zaproponujTlumaczenia(teksty, zapisany.klient));
       }
 
       if (!akcja && req.method === "PUT") {
@@ -2595,7 +2595,7 @@ const serwer = createServer(async (req, res) => {
           dniWTygodniu: Number(c.dniWTygodniu ?? 3),
         };
         const kontekst = { poprzednieCwiczenia: magazyn.cwiczeniaZPoprzedniegoCyklu(zapisany) };
-        const { propozycja, uzycie } = await zaproponujSzkielet(wejscie, kontekst);
+        const { propozycja, uzycie } = await zaproponujSzkielet(wejscie, kontekst, undefined, zapisany.klient);
         return json(res, {
           propozycja,
           uzycie,
@@ -2633,7 +2633,7 @@ const serwer = createServer(async (req, res) => {
           realizacja: r.maDostep ? r : null,
           porownanie: porownanie?.podsumowanie ?? null,
           uwagi: uwagi.map((u) => ({ poziom: u.poziom, opis: u.opis })),
-        });
+        }, zapisany.klient);
         return json(res, { odczyt, uzycie });
       }
     }
