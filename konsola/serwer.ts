@@ -16,7 +16,7 @@ import { pipeline } from "node:stream";
 import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync, createReadStream } from "node:fs";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
-import { basename, dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -79,7 +79,7 @@ import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../silnik/sr
 import * as magazyn from "./magazyn.ts";
 import { baza, trenerDomyslny } from "./baza/polaczenie.ts";
 import * as auth from "./uwierzytelnianie.ts";
-import { BladEksportu, eksportujDoArkusza, naglowekZalacznika } from "./eksport-xlsx.ts";
+import { BladEksportu, eksportujDoArkusza, naglowekZalacznika, usunDawneArkusze } from "./eksport-xlsx.ts";
 import { BladAI, stan as stanAI } from "./ai/klient.ts";
 import {
   iluNadpisze, przeliczPropozycje, zaproponujSzkielet, zastosujPropozycje,
@@ -2087,6 +2087,7 @@ const serwer = createServer(async (req, res) => {
       if (!akcja && req.method === "DELETE") {
         odKlienta.usunNagraniaKlienta(trenerId, klientId!);   // pliki od razu (29.11.2026)
         analizyBiegu.usunAnalizyKlienta(trenerId, klientId!);  // i analizy biegu (05.12.2026)
+        usunDawneArkusze(klient.nazwa);   // i arkusze zapisane na serwerze do 25.12.2026
         magazyn.usunKlienta(trenerId, klientId!);
         return json(res, { usuniety: klientId });
       }
@@ -2277,6 +2278,9 @@ const serwer = createServer(async (req, res) => {
       }
 
       if (!akcja && req.method === "DELETE") {
+        // Nagrania i odpowiedzi trenera razem z planem — wiersze znikają same,
+        // ale pliki zostawały na dysku do następnego startu (25.12.2026).
+        for (const n of odKlienta.nagraniaPlanu(trenerId, id!)) odKlienta.usunNagranie(trenerId, n.id);
         magazyn.usun(trenerId, id!);
         return json(res, { usuniety: id });
       }
@@ -2442,8 +2446,8 @@ const serwer = createServer(async (req, res) => {
        * jako plik xlsx, bo go nie widzę?”. Konsola zapisywała plik na dysku
        * i pokazywała ścieżkę — to działało, póki konsola stała na laptopie.
        * Na serwerze ten dysk jest poza zasięgiem laptopa i iPada, więc plik
-       * idzie teraz do przeglądarki jako pobranie. Kopia na dysku serwera
-       * zostaje jak dotąd (sprawdza ją `sprawdz-wdrozenie`).
+       * idzie teraz do przeglądarki jako pobranie. Na dysku serwera nic
+       * po nim nie zostaje (25.12.2026).
        */
       if (akcja === "/eksport" && req.method === "GET") {
         // Szablon trenera (MasterTemplate) ma zakładki T1–T6 — innej długości
@@ -2451,19 +2455,19 @@ const serwer = createServer(async (req, res) => {
         if (liczbaTygodni(zapisany.plan) !== 6) {
           return blad(res, bezArkuszaPowod(zapisany.plan), 409);
         }
-        let plik: string;
+        let arkusz: { nazwa: string; tresc: Buffer };
         try {
-          plik = await eksportujDoArkusza(zapisany);
+          arkusz = await eksportujDoArkusza(zapisany);
         } catch (e) {
           // 503, nie 500: brakującego Pythona nie naprawi ponowienie za chwilę,
           // a tak właśnie kod 500 rozumie każdy, kto go dostaje.
           if (e instanceof BladEksportu) return blad(res, e.message, 503);
           throw e;
         }
-        const tresc = readFileSync(plik);
+        const { nazwa, tresc } = arkusz;
         res.writeHead(200, {
           "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "content-disposition": naglowekZalacznika(basename(plik)),
+          "content-disposition": naglowekZalacznika(nazwa),
           "content-length": tresc.length,
           "cache-control": "no-store",
         });

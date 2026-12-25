@@ -119,7 +119,7 @@ plan, brak serii maksymalnej, powtórzenia poza tabelą) i co warto sprawdzić
 **Eksport do arkusza** — `Eksportuj arkusz` tworzy plik w formacie 5.18
 z żywymi formułami, walidacjami i zakładkami ODDECH/BIEG i pobiera go na
 urządzenie, na którym otwarta jest konsola (laptop: Pobrane; iPad: Pliki →
-Pobrane). Kopia zostaje też w `konsola/dane/eksport/` po stronie serwera.
+Pobrane). Na serwerze nic po nim nie zostaje.
 
 **Wczytanie istniejącego planu** — od 19.10.2026 bez przycisku w konsoli
 (trener: „z konsoli trenera usuńmy opcję wczytaj z arkusza”). Mechanizm został:
@@ -820,7 +820,7 @@ Ta sama kontrola na dowolnym własnym pliku:
 
 ```bash
 cd ../silnik
-npm run sprawdz -- "../konsola/dane/eksport/Zofia K 4.0.xlsx"
+npm run sprawdz -- "/ścieżka/do/Zofia K 4.0.xlsx"
 ```
 
 ## Asystent — co robi, a czego nie
@@ -1211,10 +1211,11 @@ konta.
 ```
 konsola/dane/craftmyplan.db                 baza SQLite — wszystkie plany
 konsola/dane/konsola-dziala.json            ślad po uruchomionej konsoli
-konsola/dane/eksport/<Klient> <wersja>.0.xlsx
+konsola/dane/nagrania/                      filmy klientów i odpowiedzi trenera
+konsola/dane/kopie/                         automatyczne kopie bazy
 ```
 
-Jeden plik z danymi. Kopia zapasowa to `npm run kopia`, powrót z niej —
+Plany, klienci i treningi to jeden plik (`craftmyplan.db`). Kopia zapasowa to `npm run kopia`, powrót z niej —
 `npm run przywroc`; przeniesienie na inny komputer albo na serwer to
 skopiowanie tego samego pliku. Katalog `dane/` jest poza repozytorium,
 plany klientów nie trafiają na GitHub.

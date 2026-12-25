@@ -17,7 +17,7 @@
  * Wymaga działającego Dockera. Nie chodzi w `npm test`, bo tam Dockera nie ma.
  */
 import { execFileSync, execSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -256,12 +256,12 @@ async function main(): Promise<void> {
 
     console.log("\nCO MUSI DZIAŁAĆ NA SERWERZE");
     await sprawdzProbujac("eksport arkusza działa w kontenerze", () => {
-      const plik = wKontenerze(`
+      return JSON.parse(wKontenerze(`
         const { eksportujDoArkusza } = await import("/app/konsola/eksport-xlsx.ts");
         const m = await import("/app/konsola/magazyn.ts");
-        console.log(await eksportujDoArkusza(m.wczytaj(1, "zofia-k-4")));
-      `);
-      return { nazwa: plik.split("/").pop()!, rozmiar: statSync(join(katalogDanych, "eksport", plik.split("/").pop()!)).size };
+        const { nazwa, tresc } = await eksportujDoArkusza(m.wczytaj(1, "zofia-k-4"));
+        console.log(JSON.stringify({ nazwa, rozmiar: tresc.length }));
+      `)) as { nazwa: string; rozmiar: number };
     }, (w) => ({ ok: w.rozmiar > 10_000, szczegol: `${w.nazwa}, ${Math.round(w.rozmiar / 1024)} kB` }));
 
     await sprawdzProbujac("kopia zapasowa działa na aktualnym schemacie",
