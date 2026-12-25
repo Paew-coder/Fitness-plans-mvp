@@ -116,7 +116,9 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
   const niezapisane = () => [...czytajListe(KLUCZ_NIEZAPISANYCH), ...niezapisaneUlotne];
 
   function odrzuc(zadanie, powod) {
-    const lista = [...niezapisane(), { sciezka: zadanie.sciezka, dane: zadanie.dane, powod, kiedy: new Date().toISOString() }]
+    // Jedna seria to dwa zapisy (kilogramy i powtórzenia) — klient ma zobaczyć jeden wpis, nie dwa.
+    const inne = niezapisane().filter((n) => n.sciezka !== zadanie.sciezka || cel(n) !== cel(zadanie));
+    const lista = [...inne, { sciezka: zadanie.sciezka, dane: zadanie.dane, opis: zadanie.opis, powod, kiedy: new Date().toISOString() }]
       .slice(-NIEZAPISANYCH_NAJWYZEJ);
     niezapisaneUlotne = zapiszListe(KLUCZ_NIEZAPISANYCH, lista) ? [] : lista;
   }
@@ -225,8 +227,8 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
 
   return {
     /** Dopisuje zapis. Nie rzuca nigdy; `false` — tylko w otwartej aplikacji. */
-    dodaj({ sciezka, dane }) {
-      ulotne.push({ id: noweId(), sciezka, dane: JSON.parse(JSON.stringify(dane)) });
+    dodaj({ sciezka, dane, opis }) {
+      ulotne.push({ id: noweId(), sciezka, dane: JSON.parse(JSON.stringify(dane)), ...(opis ? { opis } : {}) });
       const trwale = utrwal();
       oglos();
       return trwale;

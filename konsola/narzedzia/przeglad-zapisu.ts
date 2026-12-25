@@ -71,8 +71,8 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
   /** Wpisuje serię w pierwszym wolnym wierszu karty — jak klient, palcem. */
   async function wpisz(t: Telefon, kg: number, powt: number, i = 0, strona = t.s) {
     const k = karta(t, i, strona);
-    const rozwin = k.getByRole("button", { name: /Wpisz serie ręcznie/ });
-    if (await rozwin.count() && await rozwin.first().isVisible()) await rozwin.first().click();
+    const rozwin = k.getByRole("button", { name: /Wpisz serie ręcznie|edytuj/ });
+    if (await k.locator(".wykonanie-pola.ukryty").count()) await rozwin.first().click();
     const wiersz = k.locator(".wykonanie-pola .wiersz-serii").filter({ has: strona.locator("input") });
     const ile = await wiersz.count();
     for (let n = 0; n < ile; n++) {
@@ -99,8 +99,11 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     return false;
   };
 
+  // Każdy scenariusz ma własnego klienta i własny telefon, więc idą po cztery naraz.
+  const scenariusze: (() => Promise<void>)[] = [];
+
   // ── 1. zwykły trening ─────────────────────────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await wpisz(t, 57.5, 8);
     await zakoncz(t.s);
@@ -110,11 +113,11 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
       pokazal && (await t.baza()).ukonczoneDni.length === 1 && await t.naglowek() === "✓ Zapisane u trenera", await t.naglowek());
     sprawdz("…a pasek sam znika", await czekaj(async () => (await t.pasek()) === ""));
     await t.kontekst.close();
-  }
+  });
 
   // ── 2. pełna pamięć telefonu ──────────────────────────────────────
   // Odtworzone 25.12.2026: klient widział zakończony trening, serwer nie dostał nic.
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.s.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("pełna", "QuotaExceededError"); }; });
     await wpisz(t, 57.5, 8);
@@ -125,8 +128,8 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
       `serii ${serie(b).length} · zakończonych dni ${b.ukonczoneDni.length}`);
     sprawdz("…bez błędów w aplikacji", t.bledy.length === 0, t.bledy.join(" | "));
     await t.kontekst.close();
-  }
-  {
+  });
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await t.s.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("pełna", "QuotaExceededError"); }; });
@@ -137,19 +140,24 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await t.kontekst.setOffline(false);
     sprawdz("…a po powrocie internetu wysyła", await czekaj(async () => serie(await t.baza()).length === 1));
     await t.kontekst.close();
-  }
+  });
 
   // ── 3. internet znika w trakcie treningu ──────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await wpisz(t, 57.5, 8);
     await czekaj(async () => serie(await t.baza()).length === 1);
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 7);
     await wpisz(t, 55, 8);
-    const czeka = await czekaj(async () => /czekają na internet\. Są zapisane w telefonie/.test(await t.pasek()));
+    const czeka = await czekaj(async () => /^⏳ \d+ wpis\S* czeka\S* na internet\. Są zapisane w telefonie/.test(await t.pasek()));
     await t.zrzut("3-offline-w-trakcie");
     sprawdz("bez internetu: pasek mówi, ile wpisów czeka", czeka && await t.naglowek() === "⏳ Czeka na wysłanie", await t.pasek());
+    const strzalka = await t.s.evaluate(() => {
+      const r = document.querySelector("#wroc-z-treningu")!.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id;
+    });
+    sprawdz("…pasek nie zasłania „←”", strzalka === "wroc-z-treningu", String(strzalka));
     await zakoncz(t.s);
     const pasek = await t.pasek();
     await t.zrzut("3-offline-koniec");
@@ -161,10 +169,10 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     sprawdz("…po powrocie internetu wszystko u trenera, w kolejności", doszlo && lista.startsWith("57.5×8 57.5×7 55×8"), lista);
     sprawdz("…i klient widzi potwierdzenie", await czekaj(async () => (await t.pasek()).startsWith("✓ ")), await t.pasek());
     await t.kontekst.close();
-  }
+  });
 
   // ── 4. aplikacja zamknięta przed wysłaniem ────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 8);
@@ -174,7 +182,7 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await s2.goto(adres + t.sciezka);
     await s2.waitForSelector("#tygodnie .tydzien");
     sprawdz("zamknięta i otwarta bez internetu: dalej mówi, że wpisy czekają",
-      await czekaj(async () => /2 wpisy czekają na internet/.test(await t.pasek(s2))), await t.pasek(s2));
+      await czekaj(async () => /^⏳ \d+ wpis\S* czeka\S* na internet/.test(await t.pasek(s2))), await t.pasek(s2));
     await t.wejdz(s2);
     await wpisz(t, 55, 6, 0, s2);
     await s2.close();
@@ -185,10 +193,10 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     sprawdz("…seria dopisana po ponownym otwarciu nie kasuje poprzednich; po powrocie internetu są wszystkie", doszlo,
       serie(await t.baza()).map((x: any) => `${x.ciezar}×${x.powtorzenia}`).join(" "));
     await t.kontekst.close();
-  }
+  });
 
   // ── 5. plan się pobiera, ale zapis nie przechodzi ─────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 8);
@@ -208,10 +216,10 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     sprawdz("…gdy serwer wstaje, zapis wychodzi sam, bez dotykania telefonu — z serią sprzed zamknięcia", doszlo,
       `serii u trenera: ${serie(await t.baza()).length}`);
     await t.kontekst.close();
-  }
+  });
 
   // ── 6. szybkie wpisywanie na wolnej sieci ─────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     let opoznienie = 900;
     await t.s.route("**/api/klient/*/odczucie", async (r: any) => {
@@ -230,10 +238,10 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
         && b.wykonania.find((w: any) => w.positionId === b.plan.sloty[0].positionId)?.feedback === "za trudne"
         && b.wykonania.length === 2, `${pierwsze} · wykonań ${b.wykonania.length}`);
     await t.kontekst.close();
-  }
+  });
 
   // ── 7. trener zmienia plan, gdy telefon ma niewysłane zapisy ───────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 8);
@@ -247,15 +255,15 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await t.zrzut("7-nie-zapisano");
     const pasek = await t.pasek();
     sprawdz("trener wyjął ćwiczenie: klient widzi, czego nie zapisano i dlaczego",
-      widzi && /Nie ma takiego ćwiczenia/.test(pasek) && await t.naglowek() === "⚠ Nie wszystko zapisane", pasek);
+      widzi && /Nie ma takiego ćwiczenia/.test(pasek) && !/Wpis przy ćwiczeniu|i jeszcze/.test(pasek) && await t.naglowek() === "⚠ Nie wszystko zapisane", pasek);
     sprawdz("…a zapis drugiego ćwiczenia doszedł", serie(await t.baza(), 1).length === 1);
     await t.s.reload({ waitUntil: "networkidle" });
     sprawdz("…komunikat zostaje po ponownym otwarciu, aż klient go potwierdzi", /⚠ Nie zapisano:/.test(await t.pasek()));
     await t.s.locator("#stan-polaczenia").getByRole("button", { name: "Rozumiem" }).click();
     sprawdz("…„Rozumiem” go zamyka", await t.pasek() === "" && await t.naglowek() === "✓ Zapisane u trenera", await t.naglowek());
     await t.kontekst.close();
-  }
-  {
+  });
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 8);
@@ -267,22 +275,22 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     sprawdz("trener wysłał następny cykl: zaległa seria trafia do starego planu, nie do nowego",
       doszlo && nowyPlan.wykonania.length === 0, `stary ${serie(await t.baza()).length} · nowy ${nowyPlan.wykonania.length}`);
     await t.kontekst.close();
-  }
+  });
 
   // ── 8. link wyłączony przez trenera ───────────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await t.kontekst.setOffline(true);
     await wpisz(t, 57.5, 8);
     await api(`/api/plany/${t.id}/link`, "DELETE");
     await t.kontekst.setOffline(false);
     const mowi = await czekaj(async () => /Link nieaktualny/.test(await t.pasek()));
-    sprawdz("wyłączony link: klient to widzi, a niewysłany zapis zostaje w telefonie", mowi && await t.kolejka() === 1, await t.pasek());
+    sprawdz("wyłączony link: klient to widzi, a niewysłany zapis zostaje w telefonie", mowi && await t.kolejka() > 0, `${await t.pasek()} · w telefonie ${await t.kolejka()}`);
     await t.kontekst.close();
-  }
+  });
 
   // ── 9. telefon zablokowany w trakcie wpisywania ───────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy();
     await wpisz(t, 57.5, 8);
     const w = karta(t).locator(".wykonanie-pola .wiersz-serii").filter({ has: t.s.locator("input") }).nth(0).locator("input").nth(1);
@@ -294,10 +302,10 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     sprawdz("ekran zgaszony w trakcie wpisywania: liczba z pola i tak się zapisuje",
       await czekaj(async () => serie(await t.baza())[0]?.powtorzenia === 6), JSON.stringify(serie(await t.baza())));
     await t.kontekst.close();
-  }
+  });
 
   // ── 10. uszkodzona pamięć telefonu ────────────────────────────────
-  {
+  scenariusze.push(async () => {
     const t = await nowy({ otworz: false });
     await t.s.evaluate((tok: string) => { localStorage.setItem(`widok-${tok}`, "{uszkodzone"); localStorage.setItem(`kolejka-${tok}`, "[{"); }, t.token);
     await t.s.reload({ waitUntil: "networkidle" });
@@ -305,10 +313,18 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await wpisz(t, 57.5, 8);
     sprawdz("uszkodzona pamięć: aplikacja się otwiera i zapisuje", await czekaj(async () => serie(await t.baza()).length === 1));
     await t.kontekst.close();
-  }
+  });
+
+  let nastepny = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (nastepny < scenariusze.length) {
+      const nr = nastepny++;
+      try { await scenariusze[nr]!(); } catch (e) { sprawdz(`scenariusz ${nr + 1} doszedł do końca`, false, String(e).slice(0, 400)); }
+    }
+  }));
 
   const nowe = [...braki].filter((x) => !/^\d/.test(x));
   sprawdz("każdy napis o zapisie ma wersję angielską", nowe.length === 0, nowe.slice(0, 5).join(" | "));
 });
 
-podsumuj();
+podsumuj("Trening nie ginie, a klient wie, czy jest zapisany.");

@@ -27,7 +27,8 @@ CraftMyPlan — plany treningowe siłowe dla klientów trenera.
 
 ## Przy każdej zmianie
 - Testy muszą przechodzić: `cd konsola && npm test` oraz `cd silnik && npm test`.
-  Przy zmianach ekranów są też przeglądy w przeglądarce: `npm run przeglad-ekranow` (konsola), `npm run przeglad-klienta` (telefon).
+  Przy zmianach ekranów są też przeglądy w przeglądarce: `npm run przeglad-ekranow` (konsola), `npm run przeglad-klienta` (telefon),
+  `npm run przeglad-zapisu` (czy trening nie ginie: brak internetu, pełna pamięć, awaria serwera).
 - Zmiana w aplikacji klienta (`konsola/public/klient/`):
   - podbij numer `CACHE` w `konsola/public/klient/sw.js` (np. `trening-v116` → `trening-v117`), inaczej telefony nie dostaną nowej wersji;
   - każdy nowy polski napis dodaj też po angielsku w `konsola/public/klient/angielski.js` (tablica `SLOWNIK`, a dla tekstów z liczbami — `WZORY`).

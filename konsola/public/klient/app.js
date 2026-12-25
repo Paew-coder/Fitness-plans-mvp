@@ -159,7 +159,9 @@ const wpisow = (n) => `${n} ${n === 1 ? "wpis czeka" : n % 10 >= 2 && n % 10 <= 
   ? "wpisy czekają" : "wpisów czeka"}`;
 
 /** Czego dotyczył zapis, którego serwer nie przyjął — słowami klienta. */
-function czegoDotyczy({ sciezka, dane = {} }) {
+function czegoDotyczy({ sciezka, dane = {}, opis }) {
+  // Nazwa z chwili zapisu — ćwiczenia może już nie być w planie.
+  if (opis) return opis;
   if (sciezka === "/dzien") return "Zakończenie treningu";
   if (sciezka === "/koniec") return "Zakończenie cyklu";
   if (sciezka === "/waga") return "Waga";
@@ -190,6 +192,7 @@ function pokazStanZapisu() {
 
   const pasek = $("#stan-polaczenia");
   if (!pasek) return;   // sam komunikat zamiast planu
+  const wysokosc = () => document.documentElement.style.setProperty("--pasek-stanu", `${pasek.offsetHeight}px`);
   const pokaz = (klasa, ...tresc) => {
     // Bez podmiany na to samo: przycisk nie może zniknąć spod palca.
     const klucz = klasa + tresc.map((t) => t.textContent ?? t).join("|");
@@ -197,6 +200,7 @@ function pokazStanZapisu() {
     pasek.dataset.tresc = klucz;
     pasek.className = `offline ${klasa}`;
     pasek.replaceChildren(...tresc);
+    wysokosc();
   };
   const siec = navigator.onLine !== false;
   if (niezapisane.length > 0) {
@@ -223,6 +227,7 @@ function pokazStanZapisu() {
     pokaz("dobrze", potwierdzenie);
   } else {
     pasek.classList.add("ukryty");
+    wysokosc();
   }
 }
 
@@ -306,7 +311,7 @@ async function wyslij(sciezka, dane, zmienLokalnie, { odswiez = true } = {}) {
   // I znacznik resetu planu, który telefon widział — zapis sprzed „↺ Resetuj
   // plan” serwer odrzuci, zamiast przywrócić wyczyszczony trening.
   zapisow++;
-  zapis.dodaj({ sciezka, dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
+  zapis.dodaj({ sciezka, opis: czegoDotyczy({ sciezka, dane }), dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
   zmienLokalnie();
   zapiszWidokLokalnie();
   if (odswiez) rysuj();
@@ -2794,8 +2799,20 @@ function polaWykonania(c) {
       zapisz();
       odswiezPropozycje();
     };
-    wCiezar.onchange = zmien;
-    wPowt.onchange = zmien;
+    for (const x of [wCiezar, wPowt]) {
+      x.onchange = zmien;
+      /*
+       * Klient przepisał bladą propozycję tymi samymi liczbami (25.12.2026):
+       * przeglądarka nie zgłasza wtedy zmiany, bo wartość jest ta sama, i seria
+       * zostawała niezapisana, choć ktoś ją właśnie wpisał ręcznie.
+       */
+      let pisane = false;
+      x.addEventListener("input", () => { pisane = true; });
+      x.addEventListener("blur", () => {
+        if (pisane && x.value !== "" && pustaSeria(serie[i])) zmien();
+        pisane = false;
+      });
+    }
     if (!bezCiezaru) w.append(wCiezar, el("span", "razy", "kg ×"));
     w.append(wPowt, el("span", "razy", jednostka(c)));
     const potwierdz = el("button", "potwierdz-serie ukryty", "✓");

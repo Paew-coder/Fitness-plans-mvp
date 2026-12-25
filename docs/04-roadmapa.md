@@ -1810,6 +1810,28 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 2. *Ustawienia planu:* rzadkie — „Po cyklu” (deload, maksy), „Akcesoria domyślnie”, „Wypełnij tygodnie” — pod „⚙ Zaawansowane”; nagłówek pokazuje, co z nich jest włączone, żeby nic się nie schowało.
 3. *Skrzynka „Od klientów”* na ekranie głównym (`skrzynka-od-klientow.ts`, `GET /api/od-klientow`): notatki bez odpowiedzi, nagrania bez komentarza, „za trudne” z 14 dni — od wszystkich klientów, pogrupowane po kliencie, od najświeższych. Odpowiedź na notatkę od razu w skrzynce (klient dostaje powiadomienie); „✓ Przeczytane” zdejmuje notatki i oceny klienta; nagranie zostaje do komentarza („Obejrzyj i skomentuj”). „Wymaga uwagi” nie dubluje już notatek i nagrań — zostają w nim sprawy treningów.
 
+199. **Zapis treningu, który nie ginie — i klient, który to widzi** (25.12.2026, etap 1 stabilizacji).
+     Trener: „klient powinien zawsze wiedzieć, czy trening został zapisany, oczekuje na synchronizację,
+     czy wystąpił błąd”. Codex odtworzył utratę treningu przy pełnej pamięci telefonu; potwierdzone
+     w przeglądarce (ekran: trening zakończony, serwer: nic).
+     - **Kolejka w osobnym module** `public/klient/zapis.js`, bez dotykania ekranu, z testami.
+     - Pełna pamięć: aplikacja zwalnia to, co serwer odda jeszcze raz (historia, zapamiętany plan),
+       a gdy to nie wystarcza — trzyma zapis w otwartej aplikacji, wysyła i prosi, żeby jej nie zamykać.
+     - Strona logowania wi-fi, 503 i cisza serwera (limit 30 s) to „spróbuj później”, nie „zapisane”
+       ani „odrzucone”. Próby wracają same co 10 s do 5 min — dotąd dopiero przy następnym zapisie.
+     - Zapis, na którym serwer się wywraca, nie zatrzymuje reszty. Uszkodzona pamięć nie blokuje zapisów.
+     - Po ponownym otwarciu na plan nakładane jest to, co jeszcze czeka w kolejce. Bez tego kolejna seria
+       zapisywała się na krótszej liście i kasowała poprzednie.
+     - Nieaktualny link: niewysłany trening zostaje w telefonie (dotąd był wyrzucany).
+     - Zakończenie cyklu wysłane sprzed „↺ Resetuj plan” nie zamyka planu zaczętego od nowa.
+     - Blada propozycja przepisana ręcznie tymi samymi liczbami też się zapisuje; zgaszenie ekranu
+       w trakcie wpisywania zapisuje liczbę z pola.
+     - **Na ekranie:** w nagłówku „✓ Zapisane u trenera” / „⏳ Czeka na wysłanie” / „⚠ Nie wszystko
+       zapisane”, a na pasku — ile wpisów czeka, „✓ Trening zapisany u trenera” albo co się nie zapisało
+       i dlaczego (zostaje, aż klient dotknie „Rozumiem”).
+     - Nowy przegląd `npm run przeglad-zapisu` i testy `zapis-klienta`, `ponowiony-zapis`.
+     - Zostaje: data serii i wagi to dzień wysłania, nie treningu; dwa urządzenia naraz (etap 4).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
