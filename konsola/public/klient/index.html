@@ -16,6 +16,30 @@
   <link rel="manifest" href="/klient/manifest.json">
   <link rel="stylesheet" href="/klient/style.css">
   <link rel="stylesheet" href="/klient/karta-cwiczenia.css">
+  <script>
+    // Aplikacja to kilkanaście modułów (25.12.2026). Gdy nowa wersja wejdzie
+    // dokładnie w chwili otwierania, część plików może być stara, a część nowa
+    // — i nie uruchomi się nic. Wtedy jedno ponowne wczytanie, już z kompletem.
+    // Tylko raz i tylko przed startem aplikacji, żeby nie krążyło w kółko.
+    (() => {
+      const KLUCZ = "ponowione-wczytanie";
+      let nieudane = false;
+      const blad = (e) => {
+        if (!e.target?.src?.endsWith("/klient/app.js") && !(e.error instanceof SyntaxError)) return;
+        nieudane = true;
+        try {
+          if (sessionStorage.getItem(KLUCZ)) return;
+          sessionStorage.setItem(KLUCZ, "1");
+        } catch { return; }
+        location.reload();
+      };
+      addEventListener("error", blad, true);
+      addEventListener("load", () => {
+        removeEventListener("error", blad, true);
+        if (!nieudane) try { sessionStorage.removeItem(KLUCZ); } catch { /* bez pamięci */ }
+      });
+    })();
+  </script>
 </head>
 <body>
 
