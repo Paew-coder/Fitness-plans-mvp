@@ -8,6 +8,7 @@
  * na trzy sposoby prędzej czy później rozjeżdża się tak, że jedna kontrola
  * sprawdza co innego niż druga.
  */
+import { createServer, type AddressInfo } from "node:net";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,6 +69,8 @@ export async function zSerwerem(
   przebieg: (srodowisko: Srodowisko) => Promise<void>,
 ): Promise<void> {
   const katalog = mkdtempSync(join(tmpdir(), "craftmyplan-przeglad-"));
+  // Zajęty numer (drugi przegląd obok, 25.12.2026) — bierzemy dowolny wolny.
+  port = await wolnyPort(port);
   const adres = `http://127.0.0.1:${port}`;
 
   const api = async (sciezka: string, metoda = "GET", cialo?: unknown) => {
@@ -118,6 +121,17 @@ export async function zKonsola(
     } finally {
       await przegladarka.close();
     }
+  });
+}
+
+function wolnyPort(port: number): Promise<number> {
+  return new Promise((gotowe, blad) => {
+    const proba = createServer();
+    proba.once("error", () => (port === 0 ? blad(new Error("brak wolnego portu")) : gotowe(wolnyPort(0))));
+    proba.listen(port, "127.0.0.1", () => {
+      const { port: wolny } = proba.address() as AddressInfo;
+      proba.close(() => gotowe(wolny));
+    });
   });
 }
 

@@ -36,7 +36,8 @@ import { doliczBledy, pilnujBledow, podsumuj, sprawdz, zKonsola, type Srodowisko
   from "./przegladarka.ts";
 
 const PORT = 4189;
-const ADRES = `http://127.0.0.1:${PORT}`;
+/** Z `zKonsola` — port bywa inny, gdy ten jest zajęty. */
+let ADRES = `http://127.0.0.1:${PORT}`;
 const KLIENT = "Przegląd ekranu";
 const PLAN = "przeglad-ekranu-1";
 const KLIENT_PO_ZMIANIE = "Przegląd ekranów";
@@ -63,6 +64,7 @@ const IPAD_POZIOM = { viewport: { width: 1180, height: 820 }, isMobile: true, ha
 const MINIMALNY_CEL = 24;
 
 await zKonsola(PORT, async (przegladarka, srodowisko) => {
+  ADRES = srodowisko.adres;
   await przejdz(przegladarka, srodowisko);
 });
 podsumuj("wszystkie kontrolki konsoli działają");

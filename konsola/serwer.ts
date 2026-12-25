@@ -9,6 +9,7 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { execFileSync } from "node:child_process";
+import { pipeline } from "node:stream";
 import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync, createReadStream } from "node:fs";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
@@ -560,6 +561,9 @@ function propozycjeZPoprzedniegoCyklu(zapisany: magazyn.ZapisanyPlan) {
 function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: string, typ: string) {
   if (!existsSync(sciezka)) return blad(res, "Tego nagrania już nie ma.", 404);
   const rozmiar = statSync(sciezka).size;
+  // `pipeline`, nie `pipe` (25.12.2026): przewinięte albo zamknięte nagranie
+  // zostawiało na serwerze otwarty plik — przy wielu odtworzeniach do skutku.
+  const pusc = (plik: ReturnType<typeof createReadStream>) => { pipeline(plik, res, () => {}); };
   const zakres = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
   if (zakres && (zakres[1] || zakres[2])) {
     let od = zakres[1] ? Number(zakres[1]) : rozmiar - Number(zakres[2]);
@@ -571,11 +575,11 @@ function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: stri
     }
     res.writeHead(206, { "content-type": typ, "content-length": doBajtu - od + 1, "accept-ranges": "bytes",
       "content-range": `bytes ${od}-${doBajtu}/${rozmiar}`, "cache-control": "private, no-store" });
-    return void createReadStream(sciezka, { start: od, end: doBajtu }).pipe(res);
+    return pusc(createReadStream(sciezka, { start: od, end: doBajtu }));
   }
   res.writeHead(200, { "content-type": typ, "content-length": rozmiar, "accept-ranges": "bytes",
     "cache-control": "private, no-store" });
-  createReadStream(sciezka).pipe(res);
+  pusc(createReadStream(sciezka));
 }
 
 /**
