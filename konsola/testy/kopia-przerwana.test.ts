@@ -39,6 +39,9 @@ let wysylka: Promise<boolean>;
 before(async () => {
   baza();
   serwer = createServer((req, res: ServerResponse) => {
+    // Każde pobranie na nowym połączeniu: zapisy do bazy zatrzymują ten proces na
+    // kilka sekund (Windows), a stare połączenie serwer zdążyłby już zamknąć.
+    res.setHeader("connection", "close");
     wysylka = req.url === "/baza" ? k.wyslijBaze(res, "b.db") : k.wyslijNagraniaTar(res, "n.tar");
     wysylka.catch(() => res.destroy());
   });
