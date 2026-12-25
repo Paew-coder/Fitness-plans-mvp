@@ -73,7 +73,7 @@ export function bladSrodowiskaPythona(blad: unknown): string | null {
  */
 export function bladBezWyjasnienia(): string {
   return "Nie udało się zapisać arkusza — Python nie podał powodu. "
-    + "Sprawdź, czy działa: w terminalu wpisz  python3 -c \"import openpyxl\"  "
+    + `Sprawdź, czy działa: w terminalu wpisz  ${process.platform === "win32" ? "python" : "python3"} -c "import openpyxl"  `
     + "Jeśli to nie wypisze błędu, napisz do mnie — wtedy przyczyna jest inna.";
 }
 

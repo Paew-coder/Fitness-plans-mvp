@@ -8,7 +8,6 @@
  *
  * Ekstraktor siedzi w Pythonie, bo format `.xlsx` czyta tylko `openpyxl`.
  */
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,6 +19,7 @@ import {
 } from "../silnik/src/import-arkusza.ts";
 import * as magazyn from "./magazyn.ts";
 import { bladSrodowiskaPythona } from "./blad-pythona.ts";
+import { uruchomPythona } from "./python.ts";
 
 const KATALOG = dirname(fileURLToPath(import.meta.url));
 
@@ -34,11 +34,7 @@ export function zrzutZArkusza(zawartosc: Buffer): ZrzutArkusza {
   try {
     writeFileSync(zrodlo, zawartosc);
     try {
-      execFileSync(
-        "python3",
-        [join(KATALOG, "..", "silnik", "narzedzia", "zrzut-arkusza.py"), zrodlo, cel],
-        { stdio: ["ignore", "pipe", "pipe"] },
-      );
+      uruchomPythona([join(KATALOG, "..", "silnik", "narzedzia", "zrzut-arkusza.py"), zrodlo, cel]);
     } catch (blad) {
       console.error(blad);
       // Brak Pythona albo biblioteki to nie jest wina pliku trenera —

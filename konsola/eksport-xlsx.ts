@@ -8,7 +8,6 @@
  * Wypełniamy wyłącznie komórki wejściowe trenera. Formuły zostają nietknięte —
  * arkusz przelicza się sam po otwarciu.
  */
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -21,6 +20,7 @@ import { jestHipertrofia } from "../silnik/src/typy.ts";
 import type { ZapisanyPlan } from "./magazyn.ts";
 import { bladBezWyjasnienia, bladSrodowiskaPythona, pierwszaLiniaBledu }
   from "./blad-pythona.ts";
+import { uruchomPythona } from "./python.ts";
 
 const KATALOG = dirname(fileURLToPath(import.meta.url));
 const SZABLON = join(KATALOG, "..", "arkusz", "MasterTemplate-5-18.xlsx");
@@ -293,11 +293,7 @@ export async function eksportujDoArkusza(zapisany: ZapisanyPlan): Promise<string
   try {
     writeFileSync(plikDanych, JSON.stringify(wypelnienie), "utf-8");
     try {
-      execFileSync(
-        "python3",
-        [join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel],
-        { stdio: ["ignore", "pipe", "pipe"] },
-      );
+      uruchomPythona([join(KATALOG, "narzedzia", "wypelnij-arkusz.py"), SZABLON, plikDanych, cel]);
     } catch (blad) {
       // Pełny ślad zostaje w logu serwera; do trenera idzie jedno zdanie.
       console.error(blad);

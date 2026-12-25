@@ -109,7 +109,7 @@ describe("gdy Python milczy", () => {
       "test opisuje inny przypadek niż ten, o który chodzi");
 
     const tresc = bladBezWyjasnienia();
-    assert.match(tresc, /python3 -c/, "brak komendy do sprawdzenia");
+    assert.match(tresc, /python3? -c/, "brak komendy do sprawdzenia");
     assert.match(tresc, /openpyxl/);
     // I uczciwe zastrzeżenie: jeśli to przejdzie, przyczyna jest gdzie indziej.
     assert.match(tresc, /napisz do mnie|przyczyna jest inna/i);
