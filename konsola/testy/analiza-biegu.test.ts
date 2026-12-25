@@ -101,6 +101,8 @@ describe("analiza biegu", () => {
     assert.equal(ocenaNormy("kadencja", 170), null, "bez progu — tylko wskazówka");
     for (const n of Object.values(NORMY_BIEGU)) assert.ok(n.zrodlo && n.opis);
     const p = podsumowanieBiegu(w, { wzrostCm: WZROST, predkoscKmh: 10 });
+    assert.ok(!("ustawienia" in p));
+    assert.equal(podsumowanieBiegu(w, { ustawienia: { plec: "deleva-k" } }).ustawienia.plec, "deleva-k");
     assert.ok(!("serie" in p) && !("kroki" in p));
     assert.ok(JSON.stringify(p).length < 3000);
   });

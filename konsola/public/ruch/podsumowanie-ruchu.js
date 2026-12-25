@@ -18,7 +18,8 @@ const zaokr = (n, miejsc = 1) => {
   const m = 10 ** miejsc;
   return Math.round(n * m) / m;
 };
-const kat = (m) => zaokr(m?.wartosc);
+// Dwa miejsca, nie jedno: 110,46 zapisane jako 110,5 w profilu robiło się 111°, a w tabeli było 110°.
+const kat = (m) => zaokr(m?.wartosc, 2);
 
 /** Najmniejsza i największa wartość każdego kąta; kąt bez wartości wypada. */
 export function zakresyKatow(serie) {
@@ -49,7 +50,7 @@ export function podsumowanieRuchu({
     powtorzenia: powtorzenia.slice(0, POWTORZEN_W_ZAPISIE).map((r) => ({
       numer: r.numer,
       zejscie: zaokr(r.zejscie, 2), wstawanie: zaokr(r.wstawanie, 2),
-      udoDoPoziomu: zaokr(r.udoDoPoziomu),
+      udoDoPoziomu: zaokr(r.udoDoPoziomu, 2),
       kolano: kat(r.kolanoDol), biodro: kat(r.biodroDol), skokowy: kat(r.skokowyDol), tulow: kat(r.tulowDol),
       kolanoDoPalcow: zaokr(r.kolanoDoPalcow), kolanaDoStop: zaokr(r.kolanaDoStop, 2),
       srodek: zaokr(srodekWKlatce(r.dol)),

@@ -491,12 +491,14 @@ export function ocenaNormy(klucz, wartosc) {
 }
 
 /** Podsumowanie do zapisu u klienta (bez serii klatek). */
-export function podsumowanieBiegu(w, { wzrostCm = null, predkoscKmh = null } = {}) {
+export function podsumowanieBiegu(w, { wzrostCm = null, predkoscKmh = null, ustawienia = null } = {}) {
   return {
     wzrostCm, predkoscKmh, jednostka: w.jednostka, fps: w.fps,
     krokow: w.kroki.length, kadencja: w.kadencja, dlugoscKrokuCm: w.dlugoscKrokuCm,
     oscylacjaBioder: w.oscylacjaBioder, oscylacjaGlowy: w.oscylacjaGlowy, oscylacjaSrodka: w.oscylacjaSrodka,
     wspolczynnikPionowy: w.wspolczynnikPionowy, pochylenieTulowia: w.pochylenieTulowia,
     strony: w.strony, asymetria: w.asymetria,
+    // Płeć (środek ciężkości), model i gęstość klatek — żeby ponowna analiza policzyła to samo (25.12.2026).
+    ...(ustawienia ? { ustawienia } : {}),
   };
 }

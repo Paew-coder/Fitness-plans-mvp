@@ -175,7 +175,8 @@ const filmZSesji = () => !!ostatniPlik && !!stan.sesja && filmySesji.get(stan.se
 function zajete({ wczytywanie = true } = {}) {
   const powod = stan.analiza ? "Trwa analiza poprzedniego filmu — poczekaj na wynik albo kliknij „Przerwij”."
     : nagrywanie.trwa ? "Trwa nagrywanie — najpierw je zakończ."
-      : wczytywanie && stan.wczytuje ? "Wczytuję film — spróbuj za chwilę." : null;
+      : stan.sledzenie || stan.wracaSztanga ? "Trwa śledzenie sztangi — poczekaj, aż się skończy, albo kliknij „Przerwij”."
+        : wczytywanie && stan.wczytuje ? "Wczytuję film — spróbuj za chwilę." : null;
   if (powod) komunikat(powod, { informacja: true });
   return !!powod;
 }
@@ -349,16 +350,45 @@ const obrazPlotna = (c) => ({
   wytnij: (x, y, w, h) => c.getContext("2d", { willReadFrequently: true }).getImageData(x, y, w, h),
 });
 
+/**
+ * Punkty gryfu postawione przez trenera w tym filmie: `{ tryb, punkty: [{ t, x, y }] }`,
+ * z analizy na ekranie albo z zapisanej u klienta. `t: 0` — klatka 1. Bez
+ * punktów z dalszych klatek ponowna analiza gubiła sztangę zaznaczoną później,
+ * a obciążenie po cichu przechodziło na barki (25.12.2026).
+ */
+function punktyGryfu() {
+  if (filmZSesji()) return punktyKontrolne(stan.sesja);
+  return ostatniPlik && stan.sztangaZZapisu?.plik === ostatniPlik ? stan.sztangaZZapisu : null;
+}
+
+function punktyKontrolne(s) {
+  const { kontrolne } = podsumowanieSledzenia(s);
+  return kontrolne.length ? {
+    tryb: s.sztanga?.tryb ?? null,
+    punkty: kontrolne.slice(0, 30).map((i) => ({ t: i === 0 ? 0 : s.klatki[i].t, x: s.klatki[i].sztanga.x, y: s.klatki[i].sztanga.y })),
+  } : null;
+}
+
+/** Punkty z dalszych klatek z powrotem na swoje miejsca, a sztanga śledzona od każdego z nich. */
+async function przywrocPunktyGryfu(sesja, klatki) {
+  stan.wracaSztanga = true;
+  try {
+    for (const k of klatki) if (stan.sesja !== sesja || !(await sledzOdKlatki(k))) break;
+  } finally {
+    stan.wracaSztanga = false;
+  }
+  odswiezPoSztandze();
+}
+
 async function pokazZaznaczanie(nazwa) {
   zatrzymaj();
   ustawTrybSztangi(false);
   // Ponowna analiza tego samego filmu — zaznaczenie z poprzedniej zostaje.
-  const tenSamFilm = filmZSesji();
   // …tak samo punkt z analizy zapisanej u klienta (25.12.2026).
-  const zZapisu = stan.sztangaZZapisu?.nazwa === nazwa ? stan.sztangaZZapisu : null;
-  const poprzedni = (tenSamFilm ? stan.sesja.klatki[0]?.sztanga : null) ?? zZapisu;
+  const gryf = punktyGryfu();
+  const poprzedni = gryf?.punkty.find((p) => p.t === 0) ?? null;
   stan.zaznaczanie = { nazwa, x: poprzedni?.x ?? null, y: poprzedni?.y ?? null, blad: null, ostrzezenie: null };
-  if (poprzedni && tenSamFilm && stan.sesja.sztanga?.tryb) $("#tryb-sledzenia").value = stan.sesja.sztanga.tryb;
+  if (TRYBY_SLEDZENIA[gryf?.tryb]) $("#tryb-sledzenia").value = gryf.tryb;
   $("#widok-analizy").classList.add("ukryty");
   $("#panel-zaznaczania").classList.remove("ukryty");
   await przewin(wideo, 0);
@@ -456,7 +486,7 @@ $("#analizuj-bez-sztangi").addEventListener("click", async () => {
   if (!z) return;
   stan.zaznaczanie = null;
   $("#panel-zaznaczania").classList.add("ukryty");
-  await analizuj(z.nazwa);
+  await analizuj(z.nazwa, { bezSztangi: true });
 });
 
 /** Ustawienia śledzenia zapisane w analizie — zmiana progu w kodzie nie zmienia starych plików. */
@@ -470,9 +500,12 @@ const ustawieniaSledzenia = (tryb) => ({
  * Analiza filmu. `sztanga` — `{ x, y, tryb }`: koniec gryfu zaznaczony na
  * klatce 1 (0–1) — śledzony w tym samym przejściu, na tym samym płótnie co MediaPipe.
  */
-async function analizuj(nazwa, { sztanga = null } = {}) {
+async function analizuj(nazwa, { sztanga = null, bezSztangi = false } = {}) {
   if (zajete()) return;
   const film = ostatniPlik;
+  const gryf = bezSztangi ? null : punktyGryfu();
+  // Punkt z klatki 1 wraca przez zaznaczanie; odznaczone „Przysiad ze sztangą” znaczy: bez sztangi.
+  const dalszePunkty = !gryf || (!sztanga && gryf.punkty[0].t === 0) ? [] : gryf.punkty.filter((p) => p.t > 0);
   zatrzymaj();
   ustawTrybSztangi(false);
   /*
@@ -562,6 +595,17 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
     delete sesja.sztanga;
     komunikat(`Sztanga nie jest śledzona: ${bladSztangi} Zaznacz ją w panelu „Środek ciężkości” („Zaznacz koniec gryfu”).`);
   }
+  const klatkiGryfu = [];
+  if (!bladSztangi) {
+    for (const p of dalszePunkty) {
+      const i = klatkaDlaCzasu(sesja.klatki, p.t);
+      // Analiza przerwana wcześniej — tej chwili w niej nie ma.
+      if (i < 1 || klatkiGryfu.includes(i) || Math.abs(sesja.klatki[i].t - p.t) > 100) continue;
+      sesja.sztanga ??= ustawieniaSledzenia(TRYBY_SLEDZENIA[gryf.tryb] ? gryf.tryb : "wzorzec");
+      sesja.klatki[i].sztanga = { x: p.x, y: p.y, pewnosc: 1, zrodlo: ZRODLA_PUNKTU.korekta };
+      klatkiGryfu.push(i);
+    }
+  }
   // Ustawienia środka ciężkości (płeć, obciążenie) zostają z poprzedniej analizy;
   // kod osoby i warunek — tylko przy ponownej analizie tego samego filmu.
   if (stan.sesja?.badanie && film && filmySesji.get(stan.sesja) === film) sesja.badanie = { ...stan.sesja.badanie };
@@ -571,6 +615,7 @@ async function analizuj(nazwa, { sztanga = null } = {}) {
   lupaOkno?.wylacz();
   if (maSztange(sesja)) $("#miejsce-obciazenia").value = "sztanga";
   przygotujWyniki();
+  if (klatkiGryfu.length) await przywrocPunktyGryfu(sesja, klatkiGryfu);
 }
 
 $("#przerwij").addEventListener("click", () => {
@@ -2404,7 +2449,6 @@ biegEkran = ustawBieg({
 function podsumowanieDoZapisu(nazwa) {
   const s = stan.sesja;
   const katy = katyUkladu();
-  const gryf = maSztange(s) ? s.klatki[0]?.sztanga : null;
   return podsumowanieRuchu({
     powtorzenia: stan.podsumowanie,
     serie: profil().wykres.map((grupa) => {
@@ -2418,7 +2462,8 @@ function podsumowanieDoZapisu(nazwa) {
       model: s.analiza?.model?.replace("pose_landmarker_", "") ?? null,
       strona: stan.strona,
       srodek: ustawieniaSrodka(),
-      sztanga: gryf ? { x: gryf.x, y: gryf.y, tryb: s.sztanga?.tryb ?? null } : null,
+      maksFps: s.analiza?.maksFps ?? null,
+      sztanga: punktyKontrolne(s),
     },
   });
 }
@@ -2427,7 +2472,9 @@ function podsumowanieDoZapisu(nazwa) {
 function opisUstawienZapisu() {
   if (profil().id === "bieg") {
     const [wzrost, predkosc] = [$("#wzrost-biegacza").value, $("#predkosc-biezni").value];
-    return [{ id: "wzrost", wartosc: wzrost, opis: `wzrost ${wzrost} cm` },
+    const plec = $("#plec-biegacza");
+    return [{ id: "plec", wartosc: plec.value, opis: `płeć: ${plec.selectedOptions[0]?.textContent}` },
+      { id: "wzrost", wartosc: wzrost, opis: `wzrost ${wzrost} cm` },
       { id: "predkosc", wartosc: predkosc, opis: `bieżnia ${predkosc} km/h` }].filter((x) => x.wartosc);
   }
   const u = ustawieniaSrodka();
@@ -2439,20 +2486,24 @@ function opisUstawienZapisu() {
 }
 
 /** Ustawienia zapisanej analizy na ekran — film policzy się z nimi jeszcze raz. */
-function przywrocUstawienia(meta, nazwaFilmu) {
+function przywrocUstawienia(meta, plik) {
   $("#cwiczenie").value = PROFIL[meta.cwiczenie] ? meta.cwiczenie : "ogolny";
   pokazUjecie();
   biegEkran.przywroc(meta.cwiczenie === "bieg" ? meta.wyniki : null);
-  const u = meta.cwiczenie === "bieg" ? null : meta.wyniki?.ustawienia;
+  stan.sztangaZZapisu = null;
+  const u = meta.wyniki?.ustawienia;
   if (!u) return;
   if (MODELE.some((m) => m.id === u.model)) $("#model").value = u.model;
+  $("#gestosc").value = ["30", "15"].includes(String(u.maksFps)) ? String(u.maksFps) : "0";
+  if (meta.cwiczenie === "bieg") return;
   stan.strona = ["L", "P"].includes(u.strona) ? u.strona : "auto";
   $("#strona").value = stan.strona;
   stan.uklad = meta.wyniki.uklad === "3d" ? "3d" : "2d";
   $("#uklad").value = stan.uklad;
   wpiszUstawieniaSrodka(u.srodek);
-  $("#ze-sztanga").checked = !!u.sztanga;
-  stan.sztangaZZapisu = u.sztanga ? { ...u.sztanga, nazwa: nazwaFilmu } : null;
+  // Zaznaczanie na klatce 1 tylko wtedy, gdy tam był punkt; punkty z dalszych klatek wracają same.
+  $("#ze-sztanga").checked = u.sztanga?.punkty[0]?.t === 0;
+  stan.sztangaZZapisu = u.sztanga?.punkty.length ? { ...u.sztanga, plik } : null;
   if (TRYBY_SLEDZENIA[u.sztanga?.tryb]) $("#tryb-sledzenia").value = u.sztanga.tryb;
 }
 
@@ -2461,7 +2512,7 @@ zapisUKlienta = ustawZapisUKlienta({
   profil,
   plikFilmu: () => (stan.sesja ? filmySesji.get(stan.sesja) ?? null : null),
   otworzPlik,
-  zajete: () => !!(stan.analiza || nagrywanie.trwa || stan.wczytuje),
+  zajete: () => !!(stan.analiza || nagrywanie.trwa || stan.wczytuje || stan.sledzenie || stan.wracaSztanga),
   opisUstawien: opisUstawienZapisu,
   gotowe: () => !!stan.sesja && (profil().id === "bieg" ? !!biegEkran.wynik() : klatekZSylwetka(stan.sesja) > 0),
   podsumowanie: (nazwa) => (profil().id === "bieg" ? biegEkran.podsumowanie() : podsumowanieDoZapisu(nazwa)),

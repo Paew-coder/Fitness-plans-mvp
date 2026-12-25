@@ -10,14 +10,16 @@ const jest = (v) => v !== null && v !== undefined;
 const katPoziomu = (v) => (Math.abs(v) < 0.5 ? "0°" : `${liczba(Math.abs(v), 0)}° ${v > 0 ? "pod" : "nad"} poziomem`);
 
 /** „śr. 118° (112–124°)” — średnia i zakres z powtórzeń; jedno powtórzenie — sama wartość. */
-function sredniaIZakres(wartosci, jednostka, miejsc = 0, opis = (v) => `${liczba(v, miejsc)}${jednostka}`) {
+function sredniaIZakres(wartosci, jednostka, miejsc = 0, opis = null) {
   const w = wartosci.filter(jest);
   if (!w.length) return null;
   const srednia = w.reduce((a, b) => a + b, 0) / w.length;
   const [min, maks] = [Math.min(...w), Math.max(...w)];
-  if (w.length === 1 || liczba(min, miejsc) === liczba(maks, miejsc)) return opis(srednia);
+  if (w.length === 1 || liczba(min, miejsc) === liczba(maks, miejsc)) return opis ? opis(srednia) : `${liczba(srednia, miejsc)}${jednostka}`;
+  // Kierunek słowem („nad”/„pod”), więc także w zakresie — sam minus nic by nie mówił.
+  if (opis) return `śr. ${opis(srednia)} (od ${opis(min)} do ${opis(maks)})`;
   // „do” zamiast kreski przy liczbach ujemnych — „−5–3” czyta się źle.
-  return `śr. ${opis(srednia)} (${liczba(min, miejsc)}${min < 0 ? " do " : "–"}${liczba(maks, miejsc)}${jednostka})`;
+  return `śr. ${liczba(srednia, miejsc)}${jednostka} (${liczba(min, miejsc)}${min < 0 ? " do " : "–"}${liczba(maks, miejsc)}${jednostka})`;
 }
 
 /**

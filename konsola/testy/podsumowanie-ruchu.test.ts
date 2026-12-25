@@ -15,8 +15,8 @@ describe("podsumowanie analizy ruchu", () => {
   test("liczby z najniższego punktu, zaokrąglone; brak pomiaru zostaje pusty, nie zerem", () => {
     const w = podsumowanieRuchu({ powtorzenia: [powtorzenie(1)], srodekWKlatce: (i: number) => (i === 10 ? 48.04 : null),
       ujecie: "bok", strona: "P" });
-    assert.deepEqual(w.powtorzenia[0], { numer: 1, zejscie: 1.23, wstawanie: 0.99, udoDoPoziomu: 7.8, kolano: 118.3,
-      biodro: 99.9, skokowy: null, tulow: 41.1, kolanoDoPalcow: null, kolanaDoStop: null, srodek: 48 });
+    assert.deepEqual(w.powtorzenia[0], { numer: 1, zejscie: 1.23, wstawanie: 0.99, udoDoPoziomu: 7.78, kolano: 118.26,
+      biodro: 99.94, skokowy: null, tulow: 41.05, kolanoDoPalcow: null, kolanaDoStop: null, srodek: 48 });
     assert.equal(w.liczbaPowtorzen, 1);
     assert.equal(w.nazwa, null);
   });

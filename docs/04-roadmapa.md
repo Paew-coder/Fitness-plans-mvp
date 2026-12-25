@@ -1956,6 +1956,9 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Przy okazji poprawiony błąd zapisu biegu: po zapisaniu jednego filmu i wczytaniu następnego „Zapisz” podmieniało wyniki pierwszej osoby, a drugi film nie zapisywał się wcale. Teraz każde nagranie ma osobny wpis, a klient i notatka się czyszczą.
     - Poprawki po niezależnym przeglądzie, przed wgraniem: film jest na stałe powiązany ze swoimi wynikami, więc „Zapisz” kliknięte w trakcie liczenia następnego filmu nie wyśle go do poprzedniej osoby. Drugi film w trakcie liczenia musi poczekać. Kod osoby z badania też przechodzi tylko przy tym samym filmie, a nie przy tej samej nazwie pliku.
     - Płeć, ciężar i masa ciała (w biegu wzrost i prędkość) zostają na ekranie po poprzednim filmie, tak jak dotąd. Przed zapisem widać je w panelu, wyróżnione, dopóki nie zostaną zmienione.
+    - W trakcie liczenia poprzednie wyniki są schowane, a nowego nagrania z kamery nie da się zacząć: istniałoby tylko w pamięci i mogło przepaść.
+    - Próba na filmie z prawdziwym człowiekiem: gryf zaznaczony na dalszej klatce niż pierwsza ginął przy zapisie, a ciężar po ponownej analizie po cichu przechodził ze sztangi na barki. Zapisują się teraz wszystkie zaznaczenia gryfu, a także pole „Klatki”; w biegu również płeć i model.
+    - Ponowna analiza zapisanego filmu może dać kąty inne o 1–4°, bo serwer przerabia film na mniejszy H.264. Ten sam plik liczony drugi raz daje dokładnie to samo.
     - Podgląd odtwarzania kopii (`npm run przywroc`) nie pisze już „nic nie powinno zniknąć”, gdy liczba planów się zgadza: treningi, notatki i analizy dodane po kopii znikną z bazy.
     - Baza w wersji 24: kolumna `cwiczenie` w `analiza_biegu` (dotychczasowe wpisy to bieg). Limity te same co przy biegu: 400 MB na film, usuwanie po roku bez aktywności.
 

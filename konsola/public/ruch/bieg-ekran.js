@@ -404,12 +404,19 @@ export function ustawBieg(e) {
   /** Pola z zapisanej analizy — przed ponownym liczeniem filmu. */
   function przywroc(wyniki) {
     if (wyniki?.wzrostCm) $("#wzrost-biegacza").value = wyniki.wzrostCm;
+    const plec = $("#plec-biegacza");
+    if ([...plec.options].some((o) => o.value === wyniki?.ustawienia?.plec)) plec.value = wyniki.ustawienia.plec;
     if (wyniki?.predkoscKmh) $("#predkosc-biezni").value = String(wyniki.predkoscKmh).replace(".", ",");
     pokazUstawienia();
   }
 
   return {
     przelicz, rysujNaklad, przywroc, wynik: () => stan.wynik,
-    podsumowanie: () => podsumowanieBiegu(stan.wynik, opcje()),
+    podsumowanie: () => {
+      const a = e.sesja()?.analiza;
+      return podsumowanieBiegu(stan.wynik, { ...opcje(), ustawienia: {
+        plec: $("#plec-biegacza").value, model: a?.model?.replace("pose_landmarker_", "") ?? null, maksFps: a?.maksFps ?? null,
+      } });
+    },
   };
 }

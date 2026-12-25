@@ -25,7 +25,7 @@ const odczytaj = async (r, domyslny) => {
 /**
  * @param {object} e — ekran analizy: `sesja()`, `profil()`, `plikFilmu()`,
  *   `otworzPlik(plik)`, `gotowe()` (czy są wyniki do zapisania),
- *   `podsumowanie(nazwa)` (wyniki do zapisu), `przywroc(zapis, nazwaFilmu)`
+ *   `podsumowanie(nazwa)` (wyniki do zapisu), `przywroc(zapis, plik)`
  *   (ustawienia zapisanej analizy — przed liczeniem filmu), `zajete()` (trwa
  *   liczenie), `opisUstawien()`. `plikFilmu()` to film, z którego są wyniki.
  */
@@ -141,6 +141,8 @@ export function ustawZapisUKlienta(e) {
     const nazwa = $("#nazwa-ruchu").value;
     const wyniki = e.podsumowanie(nazwa);
     const notatka = $("#notatka-zapisu").value;
+    // Sztanga jeszcze się śledzi — wyniki byłyby niepełne.
+    if (e.zajete()) return powiedz("Poczekaj, aż skończy się liczenie, i kliknij jeszcze raz.");
     b.disabled = true;
     // Wysyłka mogła skończyć się przy następnym nagraniu — komunikat mówi, którego dotyczy.
     const powiedzOTym = (tekst, link, poInnym) => (e.plikFilmu() === plik ? powiedz(tekst, link) : powiedz(poInnym));
@@ -198,7 +200,7 @@ export function ustawZapisUKlienta(e) {
         let przywrocone = false;
         const przywroc = () => {
           const z = zapisy.get(plik);
-          e.przywroc(z, plik.name);
+          e.przywroc(z, plik);
           przywrocone = true;
           if (e.sesja()) return;
           $("#notatka-zapisu").value = z.notatka;

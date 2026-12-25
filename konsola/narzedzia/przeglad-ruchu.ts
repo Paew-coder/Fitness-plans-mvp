@@ -438,6 +438,59 @@ async function zapisDwochOsob(przegladarka: any, adres: string,
     sprawdz("powrót do zapisanej analizy: ciężar z ostatniego zapisu, dalej jeden wpis",
       poPowrocie.length === 1 && poPowrocie[0].wyniki.ustawienia.srodek.obciazenieKg === 70,
       `${poPowrocie.length} wpis, ${poPowrocie[0]?.wyniki?.ustawienia?.srodek?.obciazenieKg} kg`);
+
+    // Gryf zaznaczony dopiero na klatce 7 — po otwarciu z profilu ginął, a 100 kg przechodziło na barki.
+    await s.goto(`${adres}/ruch/`);
+    await s.uncheck("#ze-sztanga");
+    await s.selectOption("#gestosc", "15");
+    await s.setInputFiles("#plik-wideo", d.filmy[0]!);
+    await liczy(0);
+    await s.selectOption("#model-srodka", "deleva-m");
+    await s.evaluate(() => { (document.querySelector("#obciazenie-srodka") as HTMLDetailsElement).open = true; });
+    await s.fill("#obciazenie-kg", "100");
+    await s.locator("#obciazenie-kg").blur();
+    await s.click("#zaznacz-sztange");
+    for (let i = 0; i < 6; i++) await s.keyboard.press("ArrowRight");
+    const scena = (await s.locator("#nakladka").boundingBox())!;
+    await s.mouse.click(scena.x + scena.width * 0.45, scena.y + scena.height * 0.4);
+    const poSledzeniu = () => s.waitForFunction(() => {
+      const w = (window as any).__analizaRuchu;
+      return !w.stan().sztanga.sledzenie && w.sesja().klatki.filter((k: any) => k.sztanga).length > 5;
+    }, null, { timeout: 30_000 });
+    await poSledzeniu();
+    await s.waitForTimeout(300);
+    await nowy("Celina Zmyślona");
+    await zapisz();
+    const celina = (await wpisy("Celina Zmyślona"))[0];
+    const gryf = celina?.wyniki.ustawienia.sztanga?.punkty;
+    sprawdz("gryf zaznaczony na dalszej klatce jest w zapisie", gryf?.length === 1 && gryf[0].t > 300, JSON.stringify(gryf));
+    await s.goto(`${adres}/ruch/?analiza=${celina.id}`);
+    await s.waitForSelector("#analizuj-zapisane:not([disabled])");
+    sprawdz("…otwarcie: „Klatki” takie jak przy zapisie", await s.inputValue("#gestosc") === "15");
+    await s.click("#analizuj-zapisane");
+    await s.waitForSelector("#panel-zapisu:not(.ukryty)", { timeout: 30_000 });
+    await poSledzeniu();
+    await s.waitForTimeout(300);
+    const wrocila = await sesjaEkranu(s);
+    const klatka = wrocila.klatki.findIndex((k: any) => k.sztanga?.zrodlo === "korekta");
+    sprawdz("…po ponownej analizie gryf na tej samej klatce, sztanga śledzona dalej, 100 kg na sztandze",
+      klatka > 0 && Math.abs(wrocila.klatki[klatka].t - gryf[0].t) < 40 && Math.abs(wrocila.klatki[klatka].sztanga.x - gryf[0].x) < 0.02
+        && await s.inputValue("#miejsce-obciazenia") === "sztanga" && await s.inputValue("#obciazenie-kg") === "100",
+      `klatka ${klatka + 1}, ${await s.inputValue("#miejsce-obciazenia")}`);
+    await zapisz();
+    const celinaPo = await wpisy("Celina Zmyślona");
+    sprawdz("…„Zaktualizuj” niczego nie gubi", celinaPo.length === 1 && celinaPo[0].wyniki.ustawienia.sztanga?.punkty.length === 1
+      && celinaPo[0].wyniki.ustawienia.srodek.miejsce === "sztanga");
+
+    // Bieg: płeć i model też wracają.
+    const bieg = await (await fetch(`${adres}/api/analizy-biegu?klientId=${encodeURIComponent((await d.klientO("Celina Zmyślona")).klient.id)}&cwiczenie=bieg`,
+      { method: "POST", headers: { "content-type": "video/webm" }, body: readFileSync(d.filmy[0]!) })).json() as any;
+    await fetch(`${adres}/api/analizy-biegu/${bieg.id}`, { method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wyniki: { wzrostCm: 170, ustawienia: { plec: "deleva-k", model: "lite", maksFps: 30 } }, notatka: "" }) });
+    await s.goto(`${adres}/ruch/?tryb=bieg&bieg=${bieg.id}`);
+    await s.waitForSelector("#analizuj-zapisane:not([disabled])");
+    sprawdz("zapisany bieg: płeć, model i „Klatki” wracają", await s.inputValue("#plec-biegacza") === "deleva-k"
+      && await s.inputValue("#model") === "lite" && await s.inputValue("#gestosc") === "30");
   } finally {
     await kontekst.close();
   }
@@ -1658,7 +1711,7 @@ await zSerwerem(4231, async ({ adres }) => {
         /Jan Przykładowy/.test(stanPierwszy) && a1?.cwiczenie === "przysiad" && a1.wyniki.liczbaPowtorzen === 1
           && a1.wyniki.powtorzenia[0].kolano > 90 && a1.wyniki.powtorzenia[0].srodek !== null
           && a1.notatka === "Pięty odrywają się w dole." && a1.wyniki.ustawienia.srodek.obciazenieKg === 100
-          && a1.wyniki.ustawienia.sztanga.x > 0, `${stanPierwszy} ${JSON.stringify(a1?.wyniki?.powtorzenia?.[0])}`);
+          && a1.wyniki.ustawienia.sztanga.punkty[0].x > 0, `${stanPierwszy} ${JSON.stringify(a1?.wyniki?.powtorzenia?.[0])}`);
       sprawdz("…kąt kolana w zapisie taki sam jak w tabeli powtórzeń",
         (await s.locator("#tabela-powtorzen .wiersz-dol td").nth(1).innerText()) === `${Math.round(a1?.wyniki?.powtorzenia?.[0]?.kolano)}°`);
       await s.fill("#notatka-zapisu", "Pięty już na ziemi.");
@@ -1717,7 +1770,7 @@ await zSerwerem(4231, async ({ adres }) => {
       await s.waitForSelector("#panel-zaznaczania:not(.ukryty)", { timeout: 15_000 });
       const punkt = (await stanEkranu(s)).sztanga.zaznaczanie;
       sprawdz("…„Analizuj” pokazuje klatkę 1 z zapisanym końcem gryfu",
-        punkt?.x !== null && Math.abs(punkt.x - a1.wyniki.ustawienia.sztanga.x) < 0.05, JSON.stringify(punkt));
+        punkt?.x !== null && Math.abs(punkt.x - a1.wyniki.ustawienia.sztanga.punkty[0].x) < 0.05, JSON.stringify(punkt));
 
       // „Nowa analiza ruchu” z profilu — klient od razu wybrany.
       await s.goto(`${adres}/ruch/?klient=${encodeURIComponent(k1.klient.id)}`);
