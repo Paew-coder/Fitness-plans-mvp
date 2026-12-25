@@ -9,7 +9,7 @@
  * miejsce. Wszystkie te przyciski dotyczą „tego jednego ćwiczenia”, a „G”
  * od 16.10.2026 nie patrzy już na pozycję (`bojGlownySlotu`), więc idą
  * z ćwiczeniem wszystkie — tak samo, jak 🗑 zdejmuje je wszystkie razem
- * z ćwiczeniem (`usunZPozycji` w `public/app.js`).
+ * z ćwiczeniem (`usunZPozycji` w `public/podmiana-cwiczenia.js`).
  *
  * TOP SET wskazuje ćwiczenie pozycją (`topSety[].slotPositionId`) i też
  * zostawał na miejscu — stawał przed ćwiczeniem, które weszło. Idzie z nim.
