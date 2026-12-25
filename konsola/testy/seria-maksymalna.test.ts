@@ -7,7 +7,7 @@
  * napisał, dlaczego. Z drugiej strony ekranu wygląda to jak awaria.
  *
  * Powody muszą być w dwóch miejscach naraz: w silniku (stąd bierze je serwer
- * dla aplikacji klienta) i w `public/app.js` (konsola nie importuje modułów
+ * dla aplikacji klienta) i w `public/serie-maksymalne.js` (konsola nie importuje modułów
  * silnika, bo chodzi w przeglądarce bez zaplecza budującego). Dwa miejsca
  * znaczą jedno ryzyko — że się rozjadą — i ten plik jest po to, żeby się nie
  * rozjechały po cichu.
@@ -81,17 +81,17 @@ describe("kiedy seria maksymalna ma sens", () => {
 
 describe("to samo zdanie w silniku i w przeglądarce", () => {
   test("konsola powtarza powody co do znaku", () => {
-    const app = zrodlo("public/app.js");
+    const app = zrodlo("public/serie-maksymalne.js");
     for (const p of PROGRESJE_BEZ_CIEZARU) {
       const powod = dlaczegoBezSeriiMaksymalnej(p)!;
       assert.ok(app.includes(`"${p}": "${powod}"`),
-        `w public/app.js nie ma powodu dla „${p}" albo brzmi inaczej niż w silniku:\n  ${powod}`);
+        `w public/serie-maksymalne.js nie ma powodu dla „${p}" albo brzmi inaczej niż w silniku:\n  ${powod}`);
     }
   });
 
   test("granica powtórzeń jest wszędzie ta sama", () => {
     assert.equal(POWT_MAX, 15);
-    for (const plik of ["public/app.js", "public/klient/app.js"]) {
+    for (const plik of ["public/serie-maksymalne.js", "public/klient/app.js"]) {
       const tresc = zrodlo(plik);
       const m = tresc.match(/const MAKS_POWTORZEN(?:_SERII)? = (\d+);/);
       assert.ok(m, `${plik} nie ma stałej z granicą powtórzeń`);

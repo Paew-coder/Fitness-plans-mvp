@@ -17,3 +17,7 @@ export const otworzKlienta = (...a) => ekrany.otworzKlienta(...a);
 export const pokazZakladke = (...a) => ekrany.pokazZakladke(...a);
 export const otworzPlan = (...a) => ekrany.otworzPlan(...a);
 export const rysujPlan = (...a) => ekrany.rysujPlan(...a);
+export const rysujDni = (...a) => ekrany.rysujDni(...a);
+export const rysujAnalize = (...a) => ekrany.rysujAnalize(...a);
+export const rysujSerieMax = (...a) => ekrany.rysujSerieMax(...a);
+export const zapiszPozniej = (...a) => ekrany.zapiszPozniej(...a);
