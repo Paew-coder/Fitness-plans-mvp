@@ -1932,6 +1932,17 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Aplikacja klienta: `public/klient/app.js` 4457 → 2660 linii, 13 plików. Nowy plik trzeba dopisać do `SZKIELET` w `sw.js`.
     - Serwer: `serwer.ts` 3372 → ok. 1330 linii, trasy i obliczenia widoków w `konsola/serwer/`. Trasa zwraca `DALEJ`, gdy adres nie jest jej. 3468 porównanych zapytań dało te same odpowiedzi.
 
+206. **Zapis treningów: poprawki po niezależnym sprawdzeniu** (25.12.2026, stabilizacja). Drugi przegląd próbował zepsuć zapis z punktów 199 i 201 i znalazł luki:
+    - Odpowiedź serwera przerysowywała ekran w trakcie pisania i kasowała niedokończoną notatkę. Teraz aplikacja czeka, aż klient skończy.
+    - Plan pobrany w chwili, gdy wychodziły zaległe wpisy, mógł je zdjąć z ekranu. Jest pobierany jeszcze raz.
+    - Notatka, waga i test maksa pokazują „Zapisane” dopiero wtedy, gdy są u trenera; wcześniej „Czeka na wysłanie”.
+    - Telefon zgaszony w połowie wpisywania liczby nie wysyła urwanej liczby („6” z „60”). Szkic czeka na powrót klienta, także po zamknięciu aplikacji.
+    - Po zmianie linku przez trenera wpisy czekające pod starym linkiem wychodzą pod nowym — tylko z tego samego planu.
+    - Wpisy czekają i wysyłają się także wtedy, gdy na ekranie nie ma jeszcze planu. „Nie zapisano” znika samo po poprawieniu serii.
+    - Każdy nowy scenariusz ma test, który bez poprawki nie przechodzi (`npm run przeglad-zapisu`).
+
+207. **Raport testów z Windowsa od drugiego asystenta** (25.12.2026, stabilizacja). 25 nieudanych i 7 anulowanych testów na wersji z rana 25.12: wszystkie z przyczyn środowiska albo samych testów, w obecnej wersji przechodzą. Do poprawy w aplikacji było jedno: na Windowsie bez Pythona eksport pisał o „braku uprawnień do zapisu” — teraz mówi, że nie znalazł Pythona. Dwa testy kopii padały czasem bez powodu (ułamki milisekund, wygasające połączenie).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

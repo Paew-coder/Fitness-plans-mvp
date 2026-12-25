@@ -2,8 +2,6 @@
 
 Krótki opis tego, co CraftMyPlan robi **dziś**. Sprawdzony w kodzie, nie przepisany ze starszych dokumentów. Co dalej: [lista rzeczy do zrobienia](05-do-zrobienia.md). Skąd się to wzięło: [historia zmian](04-roadmapa.md).
 
-> Trwa etap stabilizacji. Sprawy oznaczone na liście jako „w toku” mogą się jeszcze zmienić.
-
 ## Co robi dla trenera
 
 Konsola działa w przeglądarce, na laptopie, iPadzie i telefonie.
@@ -26,7 +24,7 @@ Klient dostaje **jeden stały link**, bez konta i hasła. Może dodać go do ekr
 - Ocenia ćwiczenie („OK”, „za łatwe”, „za trudne”). Ocena albo inny wpisany ciężar zmienia ciężary na dalszą część planu.
 - Może zacząć bez serii maksymalnych. Ciężary policzą się wtedy z pierwszej wpisanej serii.
 - Wysyła notatki i nagrania, a potem ogląda odpowiedzi trenera. Powiadomienia włącza sam.
-- Po pierwszym otwarciu z zasięgiem trenuje także **bez internetu**. Zapisy czekają w telefonie i wychodzą, gdy wróci sieć.
+- Po pierwszym otwarciu z zasięgiem trenuje także **bez internetu**. Zapisy czekają w telefonie i wychodzą, gdy wróci sieć. Na ekranie widać, czy trening jest u trenera, czeka, czy się nie zapisał.
 
 ## Z czego się składa
 

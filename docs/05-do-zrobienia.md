@@ -2,13 +2,10 @@
 
 Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została sprawdzona w kodzie: to, co okazało się zrobione, tu nie trafiło. Numery w nawiasach to punkty w [`04-roadmapa.md`](04-roadmapa.md).
 
-**W toku** oznacza, że praca już trwa w obecnym etapie stabilizacji.
-
 ## Krytyczne — mogą kosztować utratę danych albo treningów
 
 | Co | Stan | Dlaczego |
 |---|---|---|
-| **Pewny zapis treningów w telefonie** | w toku (199, 201, 204; ostatnie poprawki) | Klient musi widzieć, czy trening dotarł. Zapis nie może zginąć przy słabym zasięgu ani pełnej pamięci (195). |
 | **Kopia poza serwerem bez pamiętania o niej** | otwarte | Przypomnienie widać dopiero po otwarciu konsoli, a kopie automatyczne leżą na tym samym serwerze co baza (193, 200). |
 | **Powrót do poprzedniej wersji** | otwarte | Po ręcznym cofnięciu wersji automat w ciągu minuty wróci do najnowszej, także zepsutej. Do czasu poprawki trzeba go najpierw wyłączyć: [`WDROZENIE.md`](../WDROZENIE.md#gdy-coś-nie-działa). |
 
@@ -49,6 +46,7 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 **Porządki w kodzie** (z audytu 25.12.2026)
 
+- Zapisy pod starym linkiem, gdy trener zmienił link **i** zaczął nowy plan, zostają w telefonie (206). Tak samo, gdy nowy link klient otworzy w innej przeglądarce niż stary.
 - Trasy telefonu (`/api/klient/…`) i ekran treningu dalej w dużych plikach; można je wydzielić przy następnej zmianie.
 - Po konflikcie zapisu konsola bierze listę serii maksymalnych z serwera — 1RM wpisane przez trenera w tej samej chwili ginie.
 - „Podmień od początku” zostawia przy nowym ćwiczeniu sygnał ciężaru z poprzedniego.
@@ -67,6 +65,7 @@ Tego nie da się sprawdzić w kodzie:
 
 - Czy dane administratora do polityki prywatności są wpisane na serwerze. Bez nich strona pisze ogólnie „Twój trener”.
 - Czy z historii repozytorium zniknęły dawne imiona klientów (116).
+- Czy na prawdziwym iPhonie seria wpisana do połowy przed zgaszeniem ekranu czeka po powrocie (206) — sprawdzone tylko w przeglądarce.
 - Czy przełączanie „Pokaz” / „Poradnik” zostało sprawdzone na prawdziwym iPhonie i iPadzie ([lista](07-filmy-cwiczen.md#5-sprawdzone)).
 
 ## Jak prowadzić tę listę
