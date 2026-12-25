@@ -81,7 +81,9 @@ async function zapiszIUbij(klient: string, wersja: number): Promise<void> {
       klientId: o.id, klient: o.nazwa, wersja: ${wersja}, status: "szkic",
       dataStartu: null, utworzony: "", zmieniony: "", plan: m.pustyPlan(o.nazwa) });
     console.log("gotowe");
-    await new Promise(() => {});   // bazy nie domykamy — o to chodzi
+    // Bazy nie domykamy — o to chodzi. Zegar trzyma proces przy życiu: samo
+    // czekanie w nieskończoność Node kończy sam (kod 13) i sprząta WAL przed SIGKILL.
+    setInterval(() => {}, 1000);
   `;
   const dziecko = spawn(process.execPath, ["--no-warnings", "--input-type=module", "-e", kod],
     { cwd: KONSOLA, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
