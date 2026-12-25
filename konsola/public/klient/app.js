@@ -7,9 +7,9 @@
  */
 
 import { kartaOtwarta, powrotZKarty, przyciskFilmu, zamknijKarte } from "./karta-cwiczenia.js";
+import { nalozCzekajace, utworzKolejke } from "./zapis.js";
 
 const TOKEN = location.pathname.split("/")[2] ?? "";
-const KLUCZ_KOLEJKI = `kolejka-${TOKEN}`;
 const KLUCZ_WIDOKU = `widok-${TOKEN}`;
 const KLUCZ_HISTORII = `historia-${TOKEN}`;
 const KLUCZ_INSTALACJI = `instalacja-${TOKEN}`;
@@ -64,78 +64,75 @@ const TEKST_OFFLINE = "Offline — zapiszę, gdy wróci zasięg";
 /** Tabela RPE kończy się na piętnastu powtórzeniach — tyle samo, co POWT_MAX w silniku. */
 const MAKS_POWTORZEN = 15;
 
-// ── kolejka offline ────────────────────────────────────────────────
-const kolejka = {
-  wczytaj: () => JSON.parse(localStorage.getItem(KLUCZ_KOLEJKI) || "[]"),
-  zapisz: (k) => localStorage.setItem(KLUCZ_KOLEJKI, JSON.stringify(k)),
-  dodaj(zadanie) {
-    const k = this.wczytaj();
-    k.push(zadanie);
-    this.zapisz(k);
+// ── zapis: kolejka w telefonie ─────────────────────────────────────
+//
+// Sama kolejka i wysyłanie — `zapis.js` (25.12.2026). Tu: co aplikacja oddaje,
+// gdy brakuje miejsca, co robi z widokiem z serwera i co pokazuje klientowi.
+
+/**
+ * Ile razy klient coś zapisał. Plan pobrany z serwera przyjmujemy tylko wtedy,
+ * gdy w trakcie pobierania nic nie doszło — inaczej odpowiedź sprzed zapisu
+ * zdjęłaby z ekranu serię wpisaną przed chwilą.
+ */
+let zapisow = 0;
+/** Ostatnia próba się nie udała i coś czeka — pasek zostaje, dopóki nie wyjdzie. */
+let zalega = false;
+let linkNieaktualny = false;
+/** Krótkie potwierdzenie na pasku („✓ Trening zapisany u trenera”). */
+let potwierdzenie = null;
+let zegarPotwierdzenia = null;
+
+/**
+ * Pamięć pełna: oddajemy to, co serwer przyśle jeszcze raz. Najpierw rzeczy po
+ * innych linkach otwieranych na tym telefonie, potem historia cykli, na końcu
+ * zapamiętany plan (jest wciąż na ekranie). Kolejki nie rusza nigdy.
+ */
+function zwolnijPamiec() {
+  const klucze = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean);
+  const kandydat = klucze.find((k) => /^(widok|historia)-/.test(k) && !k.endsWith(TOKEN))
+    ?? klucze.find((k) => k === KLUCZ_HISTORII) ?? klucze.find((k) => k === KLUCZ_WIDOKU);
+  if (!kandydat) return false;
+  localStorage.removeItem(kandydat);
+  return true;
+}
+
+/**
+ * Jedno opróżnianie naraz także wtedy, gdy plan jest otwarty w dwóch kartach:
+ * wspólna kolejka szłaby inaczej dwa razy, a starszy zapis mógłby dojść po
+ * nowszym. Uśpiona karta nie może trzymać blokady bez końca — stąd limit.
+ */
+async function wylacznie(praca) {
+  if (!navigator.locks?.request) return praca();
+  let ruszyla = false;
+  try {
+    return await navigator.locks.request(`zapis-${TOKEN}`, { signal: AbortSignal.timeout(40_000) },
+      () => { ruszyla = true; return praca(); });
+  } catch (e) {
+    if (ruszyla) throw e;
+    return praca();
+  }
+}
+
+const zapis = utworzKolejke({
+  token: TOKEN,
+  // `localStorage` potrafi rzucić już przy samym odczycie (zablokowane dane stron).
+  magazyn: {
+    getItem: (k) => localStorage.getItem(k),
+    setItem: (k, v) => localStorage.setItem(k, v),
+    removeItem: (k) => localStorage.removeItem(k),
   },
-  /**
-   * Opróżnianie kolejki. Rozróżnienie, które tu stoi, jest ważniejsze niż
-   * wygląda: **brak sieci** znaczy „spróbuj później", a **odmowa serwera**
-   * znaczy „to się nigdy nie uda". Wcześniej jedno i drugie kończyło się tak
-   * samo — zadanie zostawało na czele kolejki, a każda kolejna ocena lądowała
-   * za nim i nie wychodziła nigdy. Klient oceniał, ekran potwierdzał, a do
-   * trenera nie docierało już nic.
-   */
-  async wyslij() {
-    let k = this.wczytaj();
-    let odrzucone = 0;
-    let powodOdmowy = null;   // to, co serwer napisał przy pierwszej odmowie
-    /*
-     * Widok z serwera przyjmujemy dopiero po opróżnieniu kolejki.
-     *
-     * Odpowiedź na zapis niesie stan sprzed zapisów, które czekają za nim.
-     * Przyjmowana od razu zdejmowała z telefonu serię wpisaną przed chwilą —
-     * a gdy następny zapis nie przeszedł (zasięg zgasł), telefon zostawał
-     * z tym nieaktualnym widokiem. Kolejna seria tego ćwiczenia zapisywała
-     * się wtedy na starej liście i poprzednia przepadała, także u trenera.
-     * Odpowiedź na ostatni zapis zna wszystkie wcześniejsze.
-     */
-    let ostatniWidok = null;
-    while (k.length > 0) {
-      const zadanie = k[0];
-      let odp;
-      try {
-        odp = await fetch(`/api/klient/${TOKEN}${zadanie.sciezka}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(zadanie.dane),
-        });
-      } catch {
-        return { wyslane: false, odrzucone, powodOdmowy };   // brak sieci — próbujemy później
-      }
-      if (odp.ok) {
-        const swiezy = await odp.json();
-        // Odpowiedź bez planu znaczy „zapisane, ale trener właśnie poprawia
-        // cykl". Podmiana widoku na taką odpowiedź skasowałaby klientowi
-        // z pamięci trening, który ma przed sobą na ekranie.
-        if (swiezy?.planId) ostatniWidok = swiezy;
-      } else if (odp.status >= 500) {
-        return { wyslane: false, odrzucone, powodOdmowy };   // serwer ma zły dzień, nie zadanie
-      } else {
-        // 4xx — tego zadania nie da się zapisać, wyrzucamy je. Ale zabieramy
-        // ze sobą powód: serwer wie, dlaczego odmówił, i to jedyne miejsce,
-        // w którym da się to klientowi powiedzieć.
-        odrzucone++;
-        if (powodOdmowy === null) {
-          powodOdmowy = await odp.json().then((b) => b?.blad ?? null).catch(() => null);
-        }
-      }
-      k = this.wczytaj().slice(1);
-      this.zapisz(k);
-    }
-    if (ostatniWidok) {
-      widok = ostatniWidok;
-      zapiszWidokLokalnie();
-      ustawJezyk(widok.jezyk);
-    }
-    return { wyslane: true, odrzucone, powodOdmowy };
-  },
-};
+  pobierz: (...a) => fetch(...a),
+  zwolnij: zwolnijPamiec,
+  wylacznie,
+  nowyWidok: przyjmijWidok,
+  zmiana: () => pokazStanZapisu(),
+});
+
+function przyjmijWidok(swiezy) {
+  widok = nalozCzekajace(swiezy, zapis.zadania());
+  zapiszWidokLokalnie();
+  ustawJezyk(widok.jezyk);
+}
 
 /**
  * Plan po angielsku (27.10.2026) — serwer mówi `jezyk: "en"`, a tłumacz
@@ -151,62 +148,148 @@ async function ustawJezyk(jezyk) {
 }
 
 function zapiszWidokLokalnie() {
-  try { localStorage.setItem(KLUCZ_WIDOKU, JSON.stringify(widok)); } catch { /* pełna pamięć */ }
+  const tekst = JSON.stringify(widok);
+  try { localStorage.setItem(KLUCZ_WIDOKU, tekst); } catch {
+    // Pełna pamięć: plan jest ważniejszy niż historia cykli, którą serwer odda.
+    try { localStorage.removeItem(KLUCZ_HISTORII); localStorage.setItem(KLUCZ_WIDOKU, tekst); } catch { /* zostaje na ekranie */ }
+  }
 }
 
-function pokazStanPolaczenia(online) {
-  $("#stan-polaczenia").classList.toggle("ukryty", online);
-}
+const wpisow = (n) => `${n} ${n === 1 ? "wpis czeka" : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14)
+  ? "wpisy czekają" : "wpisów czeka"}`;
 
-/**
- * Trwające opróżnianie kolejki. Naraz może trwać tylko jedno.
- *
- * Bez tego dwa szybkie zapisy — ciężar, a zaraz po nim powtórzenia —
- * opróżniały kolejkę równolegle: te same zadania szły dwa razy, a odpowiedź
- * na starsze przychodziła czasem później i nadpisywała świeższy widok.
- * Na ekranie wyglądało to tak, jakby wpis nie zadziałał: seria, która przed
- * chwilą ustaliła ciężar, wracała do „dobierz ciężar", bo karta rysowała się
- * z odpowiedzi sprzed kalibracji. Łańcuch zamiast równoległości: każde
- * opróżnianie czeka na poprzednie, więc ostatnia odpowiedź jest zawsze
- * odpowiedzią na ostatni zapis.
- */
-let oproznianie = Promise.resolve();
-
-async function synchronizuj(odswiez = true) {
-  const teraz = oproznianie.then(() => kolejka.wyslij());
-  oproznianie = teraz.catch(() => {});
-  const { wyslane, odrzucone, powodOdmowy } = await teraz;
-  pokazStanPolaczenia(wyslane);
-  if (odrzucone > 0) pokazOdrzucone(odrzucone, powodOdmowy);
-  if (wyslane && odswiez) rysuj();
+/** Czego dotyczył zapis, którego serwer nie przyjął — słowami klienta. */
+function czegoDotyczy({ sciezka, dane = {} }) {
+  if (sciezka === "/dzien") return "Zakończenie treningu";
+  if (sciezka === "/koniec") return "Zakończenie cyklu";
+  if (sciezka === "/waga") return "Waga";
+  const cwiczenia = (widok?.tygodnie ?? []).flatMap((t) => t.dni).flatMap((d) => d.cwiczenia ?? []);
+  return cwiczenia.find((c) => c.positionId === dane.positionId)?.nazwa
+    ?? widok?.doZmierzenia?.find((p) => p.cwiczenieId === dane.cwiczenieId)?.nazwa ?? "Wpis przy ćwiczeniu";
 }
 
 /**
- * Zadania, których serwer nie przyjmie nigdy. Milczenie byłoby tu najgorsze:
- * klient ma prawo wiedzieć, że tego u trenera nie ma.
- *
- * Powód mówi serwer, my go tylko przepisujemy. Wcześniej stało tu na sztywno
- * „trener zmienił plan" — i przy serii maksymalnej na 16 powtórzeń było to
- * po prostu nieprawdą. Klient dostawał wyjaśnienie, które nie miało nic
- * wspólnego z tym, co zrobił, i nie miał jak się domyślić, że chodzi
- * o liczbę powtórzeń.
+ * Klient zawsze wie, co z jego treningiem (25.12.2026, trener: „klient powinien
+ * zawsze wiedzieć, czy trening został zapisany, oczekuje na synchronizację, czy
+ * wystąpił błąd”). Dwa miejsca:
+ *  - mały napis w nagłówku — zawsze: zapisane / wysyłam / czeka / nie wszystko;
+ *  - pasek na górze — tylko gdy jest o czym mówić.
  */
-function pokazOdrzucone(ile, powod) {
+function pokazStanZapisu() {
+  const { czeka, ulotnych, wysyla, przyczyna, niezapisane } = zapis.stan();
+  if (czeka === 0) zalega = false;
+  else if (!wysyla && przyczyna) zalega = true;
+
+  const [napis, rodzaj] = niezapisane.length > 0 ? ["⚠ Nie wszystko zapisane", "blad"]
+    : czeka > 0 ? (zalega ? ["⏳ Czeka na wysłanie", "czeka"] : ["⏳ Wysyłam…", "wysyla"])
+      : ["✓ Zapisane u trenera", "ok"];
+  for (const e of document.querySelectorAll(".stan-zapisu")) {
+    if (e.textContent !== napis && e.dataset.stan !== rodzaj) e.textContent = napis;
+    e.dataset.stan = rodzaj;
+  }
+
   const pasek = $("#stan-polaczenia");
-  pasek.textContent = powod
-    ? powod
-    : (ile === 1
-      ? "Jeden wpis nie został zapisany — trener zmienił plan."
-      : `${ile} wpisów nie zostało zapisanych — trener zmienił plan.`);
-  pasek.classList.remove("ukryty");
-  setTimeout(() => {
-    pasek.textContent = TEKST_OFFLINE;
-    pokazStanPolaczenia(navigator.onLine);
-  }, powod ? 9000 : 6000);
+  if (!pasek) return;   // sam komunikat zamiast planu
+  const pokaz = (klasa, ...tresc) => {
+    // Bez podmiany na to samo: przycisk nie może zniknąć spod palca.
+    const klucz = klasa + tresc.map((t) => t.textContent ?? t).join("|");
+    if (pasek.dataset.tresc === klucz && !pasek.classList.contains("ukryty")) return;
+    pasek.dataset.tresc = klucz;
+    pasek.className = `offline ${klasa}`;
+    pasek.replaceChildren(...tresc);
+  };
+  const siec = navigator.onLine !== false;
+  if (niezapisane.length > 0) {
+    const n = niezapisane.at(-1);
+    const rozumiem = el("button", "", "Rozumiem");
+    rozumiem.type = "button";
+    rozumiem.onclick = () => zapis.potwierdzNiezapisane();
+    const nazwa = el("span", "", czegoDotyczy(n));
+    const ile = niezapisane.length > 1 ? [el("span", "", `i jeszcze ${niezapisane.length - 1}`)] : [];
+    pokaz("blad", el("strong", "", "⚠ Nie zapisano:"), nazwa, ...ile, el("p", "", n.powod), rozumiem);
+  } else if (ulotnych > 0 && zalega) {
+    pokaz("blad", "⚠ Pamięć telefonu jest pełna — nie zamykaj aplikacji, dopóki trening się nie wyśle.");
+  } else if (linkNieaktualny || (czeka > 0 && przyczyna === "link")) {
+    pokaz("blad", "Link nieaktualny. Poproś trenera o nowy.");
+  } else if (zalega) {
+    const trening = zapis.zadania().some((z) => z.sciezka === "/dzien");
+    pokaz("", trening
+      ? (siec ? "⏳ Trening zapisany w telefonie, ale jeszcze nie u trenera. Próbuję ponownie."
+        : "⏳ Trening zapisany w telefonie — wyśle się, gdy wróci internet.")
+      : siec ? `⏳ ${wpisow(czeka)} na wysłanie. Próbuję ponownie.` : `⏳ ${wpisow(czeka)} na internet. Są zapisane w telefonie.`);
+  } else if (!siec) {
+    pokaz("", TEKST_OFFLINE);
+  } else if (potwierdzenie) {
+    pokaz("dobrze", potwierdzenie);
+  } else {
+    pasek.classList.add("ukryty");
+  }
 }
 
-addEventListener("online", synchronizuj);
-addEventListener("offline", () => pokazStanPolaczenia(false));
+function potwierdz(tekst) {
+  potwierdzenie = tekst;
+  clearTimeout(zegarPotwierdzenia);
+  zegarPotwierdzenia = setTimeout(() => { potwierdzenie = null; pokazStanZapisu(); }, 6000);
+  pokazStanZapisu();
+}
+
+/** Coraz rzadziej, ale do skutku — dotąd próba wracała dopiero przy następnym zapisie albo po powrocie sieci. */
+const PONAWIANIE_S = [10, 20, 40, 80, 160, 300];
+let nieudanych = 0;
+let zegarPonowienia = null;
+function zaplanujPonowienie(wyslane) {
+  clearTimeout(zegarPonowienia);
+  if (wyslane) { nieudanych = 0; return; }
+  const za = PONAWIANIE_S[Math.min(nieudanych++, PONAWIANIE_S.length - 1)];
+  zegarPonowienia = setTimeout(() => synchronizuj(), za * 1000);
+}
+
+/** Zwraca `true`, gdy nic już nie czeka. */
+async function synchronizuj(odswiez = true) {
+  const zalegalo = zalega;
+  const { wyslane, odrzucone } = await zapis.wyslij();
+  zaplanujPonowienie(wyslane);
+  if (wyslane && zalegalo && !odrzucone && !potwierdzenie) potwierdz("✓ Wszystko zapisane u trenera");
+  // Serwer czegoś nie przyjął, a ekran pokazuje to jak zapisane — bierzemy prawdę z serwera.
+  if (odrzucone > 0) await pobierzPlan().catch(() => null);
+  if (wyslane && odswiez) rysuj();
+  return wyslane;
+}
+
+/**
+ * Plan z serwera. `null` — brak odpowiedzi z planem; w trakcie pobierania
+ * klient coś zapisał — zostaje to, co jest na ekranie.
+ */
+async function pobierzPlan() {
+  const przed = zapisow;
+  const odp = await fetch(`/api/klient/${TOKEN}`);
+  linkNieaktualny = odp.status === 404;
+  if (!odp.ok) return { ok: false };
+  const swiezy = await odp.json();
+  if (swiezy.planId && (zapisow === przed || !widok)) przyjmijWidok(swiezy);
+  return { ok: true, swiezy };
+}
+
+addEventListener("online", () => { pokazStanZapisu(); synchronizuj(); });
+addEventListener("offline", () => pokazStanZapisu());
+// Druga karta z tym samym planem zmieniła kolejkę.
+addEventListener("storage", (e) => { if (e.key?.endsWith(TOKEN)) pokazStanZapisu(); });
+
+/*
+ * Klient chowa aplikację w trakcie wpisywania: liczba zapisuje się przy wyjściu
+ * z pola, a zablokowanie telefonu z pola nie wychodzi. Po powrocie — od razu
+ * próba wysłania tego, co czeka.
+ */
+addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    const pole = document.activeElement;
+    if (pole?.matches?.("input, textarea")) pole.blur();
+  } else if (zapis.stan().czeka > 0) synchronizuj();
+});
+// Zapisy, które nie zmieściły się w pamięci telefonu, znikną razem ze stroną.
+addEventListener("beforeunload", (e) => {
+  if (zapis.stan().ulotnych > 0) e.preventDefault();
+});
 
 // ── wysyłanie z natychmiastowym efektem lokalnym ───────────────────
 //
@@ -214,16 +297,20 @@ addEventListener("offline", () => pokazStanPolaczenia(false));
 // właśnie pisze: przerysowanie podmieniłoby pole pod palcem i na telefonie
 // zamknęłoby klawiaturę w połowie wpisywania.
 async function wyslij(sciezka, dane, zmienLokalnie, { odswiez = true } = {}) {
-  zmienLokalnie();
-  zapiszWidokLokalnie();
-  if (odswiez) rysuj();
+  // Najpierw kolejka, potem ekran (25.12.2026): przy pełnej pamięci zapis do
+  // kolejki się wywracał, a klient widział już zakończony trening.
+  //
   // Zadanie zapamiętuje cykl, którego dotyczy. Klient bywa offline przez kilka
   // dni; gdy w międzyczasie trener wyśle kolejny plan, ocena ma trafić do tego
   // treningu, który się faktycznie odbył, a nie do nowego cyklu.
   // I znacznik resetu planu, który telefon widział — zapis sprzed „↺ Resetuj
   // plan” serwer odrzuci, zamiast przywrócić wyczyszczony trening.
-  kolejka.dodaj({ sciezka, dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
-  await synchronizuj(odswiez);
+  zapisow++;
+  zapis.dodaj({ sciezka, dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
+  zmienLokalnie();
+  zapiszWidokLokalnie();
+  if (odswiez) rysuj();
+  return synchronizuj(odswiez);
 }
 
 // ── ekrany a przycisk „wstecz" ─────────────────────────────────────
@@ -403,7 +490,7 @@ function rysuj({ pomiary = true } = {}) {
  * przy następnym wejściu widać ją od razu, także bez zasięgu.
  */
 async function wczytajHistorie() {
-  const zapamietana = localStorage.getItem(KLUCZ_HISTORII);
+  const zapamietana = czytaj(KLUCZ_HISTORII);
   if (zapamietana && !historia) {
     try { historia = JSON.parse(zapamietana); } catch { /* uszkodzone — pobierzemy */ }
   }
@@ -3773,6 +3860,8 @@ async function zakonczTrening() {
   wyslij("/dzien", { dzien: d.dzien, tydzien: biezacy.tydzien }, () => {
     d.ukonczony = true;
     for (const c of d.cwiczenia) c.feedback ??= "OK";
+  }).then((wyslane) => {
+    if (wyslane && zapis.stan().niezapisane.length === 0) potwierdz("✓ Trening zapisany u trenera");
   });
   zatrzymajOdliczanie();
   wroc();
@@ -4274,18 +4363,20 @@ function komunikat(tytul, tresc) {
 // ── start ──────────────────────────────────────────────────────────
 (async () => {
   // Najpierw to, co mamy lokalnie — żeby aplikacja otworzyła się bez sieci.
-  const zapamietany = localStorage.getItem(KLUCZ_WIDOKU);
+  // Uszkodzony zapis nie może jej zatrzymać: plan przyjdzie z serwera.
+  let zapamietany = null;
+  try { zapamietany = JSON.parse(czytaj(KLUCZ_WIDOKU) || "null"); } catch { /* pobierzemy */ }
   if (zapamietany) {
-    widok = JSON.parse(zapamietany);
+    // Z tym, co jeszcze czeka w kolejce — pamięć widoku mogła się nie zapisać.
+    widok = nalozCzekajace(zapamietany, zapis.zadania());
     await ustawJezyk(widok.jezyk);
     rysuj();
   }
+  pokazStanZapisu();
 
   try {
-    const odp = await fetch(`/api/klient/${TOKEN}`);
-    if (odp.ok) {
-      const swiezy = await odp.json();
-
+    const { ok, swiezy } = await pobierzPlan();
+    if (ok) {
       // Link działa, ale trener nie wysłał jeszcze planu — między cyklami
       // albo po cofnięciu planu do szkicu. Klient planu nie widzi wcale
       // (trener, 01.11.2026: „po zmianie statusu z »wysłany« na »szkic«
@@ -4294,13 +4385,11 @@ function komunikat(tytul, tresc) {
       //
       // Najpierw jednak kolejka: oceny i serie z odbytego treningu muszą
       // dojść do trenera, zanim plan zniknie z telefonu. Bez sieci tu nie
-      // dochodzimy (fetch wyżej się nie uda) — klient ma wtedy plan
+      // dochodzimy (pobranie wyżej się nie uda) — klient ma wtedy plan
       // z pamięci, a kolejka czeka.
       if (swiezy.czekaNaPlan) {
-        if (zapamietany) {
-          await synchronizuj(false);
-          try { localStorage.removeItem(KLUCZ_WIDOKU); } catch { /* bez pamięci */ }
-        }
+        if (zapis.stan().czeka > 0) await synchronizuj(false);
+        try { localStorage.removeItem(KLUCZ_WIDOKU); } catch { /* bez pamięci */ }
         await ustawJezyk(swiezy.jezyk);
         // Samo imię (02.12.2026, trener: „nawet jak klient wpisany jest imieniem
         // i nazwiskiem — Cześć Jakub, bez nazwiska”).
@@ -4310,18 +4399,15 @@ function komunikat(tytul, tresc) {
         zarejestrujWorkera();
         return;
       }
-
-      widok = swiezy;
-      zapiszWidokLokalnie();
       await ustawJezyk(widok.jezyk);
-      pokazStanPolaczenia(true);
       rysuj();
     } else if (!zapamietany) {
-      komunikat("Link nieaktualny", "Poproś trenera o nowy.");
+      // Awaria serwera to nie zły link — klient niepotrzebnie prosiłby o nowy.
+      if (linkNieaktualny) komunikat("Link nieaktualny", "Poproś trenera o nowy.");
+      else komunikat("Serwer chwilowo nie odpowiada", "Spróbuj ponownie za kilka minut.");
       return;
     }
   } catch {
-    pokazStanPolaczenia(false);
     if (!zapamietany) {
       komunikat("Brak połączenia i nic zapisanego", "Otwórz raz z zasięgiem.");
       return;

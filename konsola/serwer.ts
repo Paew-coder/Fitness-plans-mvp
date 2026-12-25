@@ -2655,7 +2655,9 @@ const serwer = createServer(async (req, res) => {
       // Dzięki temu ten sam link działa przez kolejne cykle — trener oznacza
       // nowy plan jako wysłany i klient widzi go bez wymiany adresu.
       const osoba = magazyn.klientPoTokenie(token!);
-      if (!osoba) return blad(res, "Link nieaktualny. Poproś trenera o nowy.", 404);
+      // Znacznik dla kolejki w telefonie: to link nie działa, a nie dany zapis —
+      // niewysłany trening ma zostać w telefonie, nie wylecieć jako odrzucony.
+      if (!osoba) return json(res, { blad: "Link nieaktualny. Poproś trenera o nowy.", linkNieaktualny: true }, 404);
 
       /**
        * Nagrania klienta (29.11.2026) — przed resztą, bo ciało to plik, nie
@@ -3067,6 +3069,7 @@ const serwer = createServer(async (req, res) => {
         const cialoZadania = await cialo(req);
         const cel = doZapisu(cialoZadania);
         if (!cel) return blad(res, "Ten plan już nie istnieje.", 404);
+        if (sprzedResetu(cialoZadania, cel)) return blad(res, ZAPIS_SPRZED_RESETU, 409);
         if (cel.status === "zakończony") return json(res, naEkran(cel));
         if (cel.status !== "wysłany") return blad(res, "Tego planu nie da się teraz zakończyć.", 409);
         return json(res, naEkran(magazyn.zapisz({

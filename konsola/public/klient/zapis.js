@@ -1,0 +1,293 @@
+/**
+ * Zapis treningu: kolejka w telefonie i wysyłanie do serwera.
+ *
+ * Wydzielone z `app.js` 25.12.2026 (etap stabilizacji). Moduł nie dotyka
+ * ekranu — pamięć, sieć i blokadę dostaje z zewnątrz, więc każdy scenariusz
+ * da się sprawdzić bez przeglądarki (`testy/zapis-klienta.test.ts`).
+ *
+ * Zasady, których tu pilnujemy:
+ *  1. Zapis nigdy nie ginie po cichu. Pełna pamięć telefonu → zwalniamy to, co
+ *     serwer odda jeszcze raz; jak dalej brak miejsca → zapis czeka w pamięci
+ *     otwartej aplikacji i wychodzi od razu.
+ *  2. „Spróbuj później” (brak sieci, chwilowy błąd serwera, strona logowania
+ *     hotelowego wi-fi) to nie to samo, co „tego nie da się zapisać” (odmowa
+ *     serwera z powodem). Pierwsze zostaje w kolejce, drugie trafia na listę
+ *     niezapisanych, którą klient widzi, dopóki jej nie potwierdzi.
+ *  3. Kolejność zapisów tego samego ćwiczenia jest zachowana — zapis niesie
+ *     całą listę serii, więc starszy po nowszym cofnąłby trening.
+ */
+
+/** Ile czekamy na odpowiedź, zanim uznamy, że sieci nie ma. */
+export const CZAS_ODPOWIEDZI_MS = 30_000;
+/** Kody, które znaczą „spróbuj później”, choć zaczynają się od 4. */
+const CHWILOWE = new Set([408, 425, 429]);
+const NIEZAPISANYCH_NAJWYZEJ = 20;
+
+/**
+ * Tożsamość zadania. Po niej usuwamy je z kolejki — nie po miejscu na liście,
+ * bo tę samą kolejkę może opróżniać druga otwarta karta. Zadania sprzed tej
+ * wersji nie mają `id`; starczy ich treść.
+ */
+const tozsamosc = (z) => z.id ?? JSON.stringify(z);
+let licznik = 0;
+const noweId = () => `${Date.now().toString(36)}-${(licznik++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** Czego dotyczy zadanie: ćwiczenie w tygodniu, seria maksymalna, dzień… */
+const cel = ({ sciezka, dane = {} }) =>
+  [dane.planId, sciezka === "/topset" ? sciezka : "", dane.positionId ?? dane.cwiczenieId ?? sciezka, dane.tydzien, dane.dzien].join("|");
+
+/**
+ * @param {object} o
+ * @param {string} o.token        link klienta
+ * @param {Storage} o.magazyn     `localStorage`
+ * @param {typeof fetch} o.pobierz
+ * @param {() => boolean} [o.zwolnij]  zwalnia trochę miejsca; `false`, gdy nie ma już czego
+ * @param {(praca: () => Promise<any>) => Promise<any>} [o.wylacznie]  jedno opróżnianie naraz między kartami
+ * @param {(stan: object) => void} [o.zmiana]  wołane po każdej zmianie stanu
+ * @param {(widok: object) => void} [o.nowyWidok]  plan z serwera, gdy nic już nie czeka —
+ *   wołane od razu, żeby żaden zapis nie wszedł między sprawdzenie kolejki a podmianę widoku
+ */
+export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, wylacznie = (p) => p(), zmiana = () => {},
+  nowyWidok = () => {}, czas = CZAS_ODPOWIEDZI_MS }) {
+  const KLUCZ = `kolejka-${token}`;
+  const KLUCZ_NIEZAPISANYCH = `niezapisane-${token}`;
+  /** Zadania, które nie zmieściły się w pamięci telefonu — do zamknięcia aplikacji. */
+  let ulotne = [];
+  let niezapisaneUlotne = [];
+  let wysyla = false;
+  /** Dlaczego ostatnia próba stanęła: „siec”, „serwer”, „link” albo `null`. */
+  let przyczyna = null;
+
+  function czytajListe(klucz) {
+    let tekst = null;
+    try { tekst = magazyn.getItem(klucz); } catch { return []; }
+    if (!tekst) return [];
+    try {
+      const lista = JSON.parse(tekst);
+      if (Array.isArray(lista)) return lista.filter((z) => z && typeof z === "object");
+    } catch { /* niżej */ }
+    // Uszkodzona kolejka blokowała dotąd każdy następny zapis. Odkładamy ją
+    // na bok (do ewentualnego odczytania) i zaczynamy od pustej.
+    try { magazyn.setItem(`${klucz}-uszkodzona`, tekst); } catch { /* brak miejsca */ }
+    try { magazyn.removeItem(klucz); } catch { /* trudno */ }
+    return [];
+  }
+
+  /** Zapis listy; przy braku miejsca zwalnia je i próbuje dalej. */
+  function zapiszListe(klucz, lista) {
+    const tekst = JSON.stringify(lista);
+    for (;;) {
+      try {
+        if (lista.length === 0) magazyn.removeItem(klucz); else magazyn.setItem(klucz, tekst);
+        return true;
+      } catch {
+        let zwolnione = false;
+        try { zwolnione = zwolnij(); } catch { /* bez pamięci */ }
+        if (!zwolnione) return false;
+      }
+    }
+  }
+
+  const wszystkie = () => [...czytajListe(KLUCZ), ...ulotne];
+
+  /** Zwolniło się miejsce? Zadania z otwartej aplikacji wracają do pamięci telefonu. */
+  function utrwal() {
+    if (ulotne.length > 0 && zapiszListe(KLUCZ, wszystkie())) ulotne = [];
+    return ulotne.length === 0;
+  }
+
+  function usun(zadanie) {
+    const id = tozsamosc(zadanie);
+    const bez = (lista) => {
+      const i = lista.findIndex((z) => tozsamosc(z) === id);
+      return i < 0 ? lista : lista.filter((_, j) => j !== i);
+    };
+    ulotne = bez(ulotne);
+    const zapisane = czytajListe(KLUCZ);
+    const reszta = bez(zapisane);
+    if (reszta.length === zapisane.length) return;
+    if (zapiszListe(KLUCZ, reszta)) return;
+    // Nie da się zapisać nawet krótszej listy: wysłane zadanie nie może w niej
+    // zostać (przy następnym otwarciu poszłoby drugi raz, po nowszych).
+    try { magazyn.removeItem(KLUCZ); } catch { /* trudno */ }
+    if (!zapiszListe(KLUCZ, reszta)) ulotne = [...reszta, ...ulotne];
+  }
+
+  const niezapisane = () => [...czytajListe(KLUCZ_NIEZAPISANYCH), ...niezapisaneUlotne];
+
+  function odrzuc(zadanie, powod) {
+    const lista = [...niezapisane(), { sciezka: zadanie.sciezka, dane: zadanie.dane, powod, kiedy: new Date().toISOString() }]
+      .slice(-NIEZAPISANYCH_NAJWYZEJ);
+    niezapisaneUlotne = zapiszListe(KLUCZ_NIEZAPISANYCH, lista) ? [] : lista;
+  }
+
+  function stan() {
+    return { czeka: wszystkie().length, ulotnych: ulotne.length, wysyla, przyczyna, niezapisane: niezapisane() };
+  }
+  const oglos = () => zmiana(stan());
+
+  /** Jedno zadanie → co z nim dalej. */
+  async function wyslijJedno(zadanie) {
+    const przerwij = new AbortController();
+    const zegar = setTimeout(() => przerwij.abort(), czas);
+    try {
+      const tresc = JSON.stringify(zadanie.dane);
+      const odp = await pobierz(`/api/klient/${token}${zadanie.sciezka}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: tresc,
+        signal: przerwij.signal,
+        // Zapis w drodze dochodzi także wtedy, gdy klient właśnie zamyka aplikację.
+        // Przeglądarka przyjmuje tak najwyżej 64 KB.
+        ...(tresc.length < 30_000 ? { keepalive: true } : {}),
+      });
+      const dane = await odp.json().catch(() => undefined);
+      // Odpowiedź, która nie jest nasza (np. strona logowania wi-fi z kodem
+      // 200), nie znaczy, że trening jest u trenera.
+      const nasza = dane !== null && typeof dane === "object";
+      if (odp.ok) return nasza ? { co: "zapisane", dane } : { co: "siec" };
+      if (nasza && dane.linkNieaktualny) return { co: "link" };
+      // Tylko 500 z naszym komunikatem dotyczy tego zadania; 502–504 to cały serwer.
+      if (odp.status >= 500) return nasza && odp.status === 500 ? { co: "to-zadanie" } : { co: "serwer" };
+      if (CHWILOWE.has(odp.status) || !nasza || typeof dane.blad !== "string") return { co: "serwer" };
+      return { co: "odmowa", powod: dane.blad };
+    } catch {
+      return { co: "siec" };
+    } finally {
+      clearTimeout(zegar);
+    }
+  }
+
+  /**
+   * Opróżnia kolejkę. Widok z serwera oddaje dopiero, gdy nic już nie czeka:
+   * odpowiedź na zapis niesie stan sprzed zapisów, które stoją za nim, i wzięta
+   * od razu zdejmowałaby z telefonu serię wpisaną przed chwilą.
+   */
+  async function oproznij() {
+    let ostatniWidok = null;
+    let odrzucone = 0;
+    /*
+     * Zadanie, na którym serwer się wywraca, nie może zatrzymać całej reszty.
+     * Pomijamy je w tej próbie razem z późniejszymi o tym samym (kolejność!),
+     * a zostaje w kolejce do następnej.
+     */
+    const pominieteCele = new Set();
+    const pominiete = new Set();
+    przyczyna = null;
+    wysyla = true;
+    try {
+      for (;;) {
+        const lista = wszystkie();
+        const zadanie = lista.find((z) => !pominiete.has(tozsamosc(z)));
+        if (!zadanie) break;
+        // Zakończenie dnia i cyklu nie wyprzedza zapisów, które jeszcze czekają.
+        const konczy = zadanie.sciezka === "/dzien" || zadanie.sciezka === "/koniec";
+        if (pominieteCele.has(cel(zadanie)) || (konczy && pominiete.size > 0)) {
+          pominiete.add(tozsamosc(zadanie));
+          continue;
+        }
+        oglos();
+        const wynik = await wyslijJedno(zadanie);
+        if (wynik.co === "zapisane") {
+          usun(zadanie);
+          // Odpowiedź bez planu znaczy „zapisane, ale trener właśnie poprawia
+          // cykl” — nie zastępuje planu, który klient ma na ekranie.
+          if (wynik.dane.planId) ostatniWidok = wynik.dane;
+        } else if (wynik.co === "odmowa") {
+          usun(zadanie);
+          odrzuc(zadanie, wynik.powod);
+          odrzucone++;
+        } else if (wynik.co === "to-zadanie") {
+          pominiete.add(tozsamosc(zadanie));
+          pominieteCele.add(cel(zadanie));
+          przyczyna = "serwer";
+        } else {
+          przyczyna = wynik.co;
+          break;
+        }
+      }
+    } finally {
+      wysyla = false;
+      utrwal();
+    }
+    const wyslane = wszystkie().length === 0;
+    if (wyslane && ostatniWidok) nowyWidok(ostatniWidok);
+    oglos();
+    return { wyslane, odrzucone };
+  }
+
+  /**
+   * Trwające opróżnianie. Naraz może trwać tylko jedno — w tej karcie (łańcuch)
+   * i między kartami (`wylacznie`). Równolegle te same zadania szły dwa razy,
+   * a odpowiedź na starsze nadpisywała świeższy widok.
+   */
+  let trwa = Promise.resolve();
+
+  return {
+    /** Dopisuje zapis. Nie rzuca nigdy; `false` — tylko w otwartej aplikacji. */
+    dodaj({ sciezka, dane }) {
+      ulotne.push({ id: noweId(), sciezka, dane: JSON.parse(JSON.stringify(dane)) });
+      const trwale = utrwal();
+      oglos();
+      return trwale;
+    },
+    wyslij() {
+      const teraz = trwa.then(() => wylacznie(oproznij));
+      trwa = teraz.catch(() => {});
+      return teraz;
+    },
+    zadania: wszystkie,
+    stan,
+    /** Klient przeczytał, czego nie udało się zapisać. */
+    potwierdzNiezapisane() {
+      niezapisaneUlotne = [];
+      try { magazyn.removeItem(KLUCZ_NIEZAPISANYCH); } catch { /* trudno */ }
+      oglos();
+    },
+  };
+}
+
+/**
+ * Widok z serwera (albo starszy z pamięci) uzupełniony o to, co jeszcze czeka
+ * w kolejce.
+ *
+ * Bez tego po ponownym otwarciu aplikacji bez zasięgu — albo gdy odczyt planu
+ * się udał, a wysyłka nie — z ekranu znikały serie wpisane wcześniej. Następna
+ * seria tego ćwiczenia zapisywała się wtedy na krótszej liście i u trenera
+ * poprzednie przepadały.
+ */
+export function nalozCzekajace(widok, zadania) {
+  if (!widok?.planId) return widok;
+  for (const { sciezka, dane = {} } of zadania) {
+    if (dane.planId && dane.planId !== widok.planId) continue;
+    if ("resetOd" in dane && (dane.resetOd ?? null) !== (widok.resetOd ?? null)) continue;
+    if (sciezka === "/koniec") { widok.zakonczony = true; widok.zakonczonyPrzez = "klient"; continue; }
+    const dni = widok.tygodnie?.find((t) => t.tydzien === dane.tydzien)?.dni ?? [];
+    if (sciezka === "/dzien") {
+      const d = dni.find((x) => x.dzien === dane.dzien);
+      if (d) {
+        d.ukonczony = true;
+        for (const c of d.cwiczenia ?? []) c.feedback ??= "OK";
+      }
+      continue;
+    }
+    for (const d of dni) {
+      if (sciezka === "/topset") {
+        const ts = (d.topSety ?? []).find((x) => x.positionId === dane.positionId);
+        if (ts) {
+          ts.klient = dane.feedback || dane.kg
+            ? { ...(dane.feedback ? { feedback: dane.feedback } : {}), ...(dane.kg ? { kg: dane.kg } : {}) } : null;
+        }
+        continue;
+      }
+      const c = (d.cwiczenia ?? []).find((x) => x.positionId === dane.positionId);
+      if (!c) continue;
+      if (sciezka === "/notatka") c.notatka = dane.tekst || null;
+      if (sciezka === "/odczucie") {
+        if ("feedback" in dane) c.feedback = dane.feedback || null;
+        if (Array.isArray(dane.serie)) c.serieWykonane = dane.serie;
+      }
+    }
+  }
+  return widok;
+}

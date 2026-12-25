@@ -19,7 +19,7 @@
 </head>
 <body>
 
-<div id="stan-polaczenia" class="offline ukryty">Offline — zapiszę, gdy wróci zasięg</div>
+<div id="stan-polaczenia" class="offline ukryty" role="status">Offline — zapiszę, gdy wróci zasięg</div>
 
 <!-- ── wybór treningu ─────────────────────────────────────────────── -->
 <div id="ekran-tygodnie" class="ekran">
@@ -29,6 +29,8 @@
     <p class="nadtytul">Twój plan treningowy</p>
     <h1 id="tytul" translate="no">—</h1>
     <p id="podtytul" class="podtytul-planu"></p>
+    <!-- Czy trening jest u trenera (25.12.2026) — to samo w nagłówku treningu i prowadzenia. -->
+    <p class="stan-zapisu"></p>
     <div id="postep-cyklu" class="postep-cyklu ukryty" role="progressbar"
       aria-label="Postęp cyklu" aria-valuemin="0" aria-valuemax="100">
       <div class="postep-cyklu-wypelnienie"></div>
@@ -232,6 +234,7 @@
       <p id="trening-tydzien" class="nadtytul"></p>
       <h1 id="trening-tytul">—</h1>
       <p id="trening-postep" class="drobne"></p>
+      <p class="stan-zapisu"></p>
     </div>
   </header>
 
@@ -259,6 +262,7 @@
       <p id="seria-tydzien" class="nadtytul"></p>
       <h1 id="seria-tytul">—</h1>
       <p id="seria-postep" class="drobne"></p>
+      <p class="stan-zapisu"></p>
     </div>
   </header>
   <div class="pasek"><div id="pasek-wypelnienie"></div></div>
