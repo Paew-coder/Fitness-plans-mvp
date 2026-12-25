@@ -509,7 +509,7 @@ Trasy: `POST /api/nagrania/:id/odpowiedz` (ciało = plik, typ w `content-type`: 
 
 ### Analiza biegu na bieżni (od 05.12.2026)
 
-Konsola → „Analiza biegu” (`/ruch/?tryb=bieg`): nagranie albo plik z bieżni (z boku), wzrost i prędkość bieżni → kroki, overstriding (pięta przed linią bioder, kąt goleni i stopy), zgięcie kolana, czas kontaktu, podskakiwanie bioder / głowy / środka ciężkości, kadencja, współczynnik pionowy, lewa vs prawa — z orientacyjnymi normami i źródłami (`public/ruch/bieg.js`, ekran `bieg-ekran.js`). Zapis u istniejącego albo nowego klienta (`analizy-biegu.ts`, baza v20), w profilu: Analiza → „Analizy biegu”. `.env`: `ANALIZA_BIEGU_MB` (400), `ANALIZY_PO_DNIACH` (365).
+Konsola → „Analiza biegu” (`/ruch/?tryb=bieg`): nagranie albo plik z bieżni (z boku), wzrost i prędkość bieżni → kroki, overstriding (pięta przed linią bioder, kąt goleni i stopy), zgięcie kolana, czas kontaktu, podskakiwanie bioder / głowy / środka ciężkości, kadencja, współczynnik pionowy, lewa vs prawa — z orientacyjnymi normami i źródłami (`public/ruch/bieg.js`, ekran `bieg-ekran.js`). Zapis u istniejącego albo nowego klienta (`analizy-biegu.ts`, baza v20), w profilu: Analiza → „Analizy ruchu i biegu”. Od 25.12.2026 tak samo zapisuje się przysiad i inne ćwiczenia (`public/ruch/zapis-u-klienta.js`, baza v24, `?cwiczenie=przysiad|ogolny`); zapisana analiza otwiera się pod `/ruch/?analiza=<id>`. `.env`: `ANALIZA_BIEGU_MB` (400), `ANALIZY_PO_DNIACH` (365).
 
 ### Nagrania przerabiane na H.264 (od 29.11.2026)
 

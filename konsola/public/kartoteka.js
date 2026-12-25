@@ -11,7 +11,7 @@ import {
   rysujCwiczeniaKlienta, rysujDziennik, rysujHistorieFrekwencji, rysujHistorieObciazenia,
   rysujHistorieWzorcow, rysujSciezki1RM, rysujTeraz,
 } from "./analiza-klienta.js";
-import { rysujAnalizyBiegu } from "./analizy-biegu.js";
+import { rysujAnalizy } from "./analizy-biegu.js";
 import { pokazHistorieCwiczenia } from "./historia-cwiczenia.js";
 import { pokazLinkKlienta } from "./link-klienta.js";
 import { pokazModal, zamknijModal } from "./modal.js";
@@ -89,14 +89,14 @@ function rysujKartoteke() {
   rysujSciezki1RM(kartoteka.sciezki1RM ?? historia.cwiczenia);
   rysujCwiczeniaKlienta(kartoteka.cwiczeniaKlienta);
   rysujOdKlienta(kartoteka.odKlienta);
-  rysujAnalizyBiegu(kartoteka.analizyBiegu ?? []);
+  rysujAnalizy(kartoteka.analizyBiegu ?? [], kartoteka.klient.id);
   // „Więcej analiz” — w nagłówku to, co tam czeka, gdy jest czego szukać.
-  const ileBiegu = (kartoteka.analizyBiegu ?? []).length;
+  const ileAnaliz = (kartoteka.analizyBiegu ?? []).length;
   const ileTreningow = (kartoteka.dziennik ?? []).length;
   $("#opis-wiecej-analiz").textContent = [
     "progres 1RM, stres, skoki obciążenia",
     ileTreningow ? `dziennik (${ileTreningow} ${odmiana(ileTreningow, ["trening", "treningi", "treningów"])})` : "dziennik treningów",
-    ileBiegu ? `analizy biegu (${ileBiegu})` : "analizy biegu",
+    ileAnaliz ? `analizy ruchu i biegu (${ileAnaliz})` : "analizy ruchu i biegu",
     "ćwiczenia, frekwencja",
   ].join(", ");
   // Włącznik nagrań od klienta (29.11.2026).
@@ -137,6 +137,8 @@ export function pokazZakladke(nazwa) {
 // „Więcej analiz” rozwinięte zostaje rozwinięte — w tej przeglądarce.
 try { if (localStorage.getItem("konsola-wiecej-analiz") === "1") $("#wiecej-analiz").open = true; } catch { /* bez pamięci */ }
 $("#wiecej-analiz").addEventListener("toggle", (e) => {
+  // Otwarte linkiem z analizy ruchu — to nie wybór trenera, nie zapamiętujemy.
+  if (e.target.dataset.zLinku) { delete e.target.dataset.zLinku; return; }
   try { localStorage.setItem("konsola-wiecej-analiz", e.target.open ? "1" : "0"); } catch { /* bez pamięci */ }
 });
 for (const b of document.querySelectorAll("#zakladki-profilu button")) {
@@ -167,6 +169,19 @@ for (const sekcja of document.querySelectorAll("#zakladka-analiza .panel, #zakla
   naglowek.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); przelacz(); }
   });
+}
+
+/** Prosto do „Analizy ruchu i biegu” — po zapisaniu analizy u klienta (25.12.2026). */
+export function rozwinAnalizyRuchu() {
+  const wiecej = $("#wiecej-analiz");
+  if (!wiecej.open) {
+    wiecej.dataset.zLinku = "1";
+    wiecej.open = true;
+  }
+  const sekcja = $("#panel-analizy-ruchu");
+  sekcja.classList.remove("zwiniety");
+  sekcja.querySelector(":scope > h2")?.setAttribute("aria-expanded", "true");
+  sekcja.scrollIntoView({ block: "start" });
 }
 
 function rysujCykle(plany) {

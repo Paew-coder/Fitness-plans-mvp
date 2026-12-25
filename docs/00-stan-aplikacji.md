@@ -33,7 +33,7 @@ Klient dostaje **jeden stały link**, bez konta i hasła. Może dodać go do ekr
 | [`silnik/`](../silnik/README.md) | Same obliczenia: ciężary, progresja, stres, kontrola planu. Nie zna bazy ani internetu. |
 | [`konsola/`](../konsola/README.md) | Serwer, baza danych i ekrany trenera. Serwer pyta silnik o wszystkie liczby. |
 | [`konsola/public/klient/`](../klient/README.md) | Aplikacja klienta w telefonie. Korzysta z tego samego serwera. |
-| [`konsola/public/ruch/`](06-analiza-ruchu.md) | Analiza ruchu. Film liczy się w przeglądarce trenera, bez wysyłania do zewnętrznej usługi. Wynik przysiadu zapisuje się do pliku, a analizę biegu można zapisać przy kliencie. |
+| [`konsola/public/ruch/`](06-analiza-ruchu.md) | Analiza ruchu. Film liczy się w przeglądarce trenera, bez wysyłania do zewnętrznej usługi. Film z podsumowaniem można zapisać przy kliencie (bieg, przysiad, inne ćwiczenia), a pełną analizę do pliku. |
 
 Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela wymaga Pythona, a przerabianie nagrań programu `ffmpeg`; oba są w obrazie serwera.
 
@@ -43,7 +43,7 @@ Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela w
 - **Kopie bazy robią się same:** raz na dobę, przed przebudową bazy i przed każdą aktualizacją serwera. Zostaje 30 ostatnich z każdego rodzaju, najdłużej 90 dni (pięć najnowszych zawsze). Leżą na tym samym serwerze co baza i **nie obejmują nagrań**.
 - **Kopię poza serwerem robi trener:** „Pobierz bazę” i „Pobierz nagrania” na liście klientów. Konsola przypomina po 7 dniach, ale tylko wtedy, gdy się ją otworzy.
 - **Powrót z kopii:** `npm run przywroc`, opis w [`konsola/README.md`](../konsola/README.md#kopia-na-twoim-komputerze-od-24122026).
-- Nagrania klienta usuwają się po 90 dniach bez aktywności i bez wysłanego planu, a analizy biegu po roku.
+- Nagrania klienta usuwają się po 90 dniach bez aktywności i bez wysłanego planu, a analizy ruchu i biegu po roku.
 
 ## Jak zmiany trafiają do klientów
 

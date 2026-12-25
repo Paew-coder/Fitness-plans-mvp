@@ -1,5 +1,6 @@
 /**
- * Analizy biegu przy kliencie (05.12.2026) — trasy serwera: nowy albo
+ * Analizy biegu (05.12.2026), przysiadu i innych ćwiczeń (25.12.2026) przy
+ * kliencie — trasy serwera: nowy albo
  * istniejący klient, wyniki i notatka, film, kartoteka, usuwanie.
  */
 import { test, describe, before, after } from "node:test";
@@ -87,6 +88,26 @@ describe("analizy biegu — trasy serwera", () => {
     const k = (await zapytaj(`/api/klienci/${klientId}`)).tresc;
     assert.equal(k.analizyBiegu.length, 2);
     assert.equal(k.analizyBiegu.find((a: any) => a.id === id).wyniki.kadencja, 172);
+  });
+
+  test("przysiad: rodzaj zapisany i oddany; bez rodzaju — bieg; nieznany rodzaj — odmowa bez zakładania klienta", async () => {
+    assert.equal((await zapytaj(`/api/analizy-biegu/${id}`)).tresc.cwiczenie, "bieg");
+    assert.equal((await film("nowyKlient=Anna%20Zmy%C5%9Blona&cwiczenie=plywanie")).kod, 400);
+    assert.ok(!(await zapytaj("/api/klienci")).tresc.some((k: any) => k.nazwa === "Anna Zmyślona"));
+    const r = await film(`klientId=${klientId}&cwiczenie=przysiad`);
+    assert.equal(r.kod, 200, JSON.stringify(r.tresc));
+    assert.equal(r.tresc.cwiczenie, "przysiad");
+    const adresAnalizy = `/api/analizy-biegu/${r.tresc.id}`;
+    const wyniki = { liczbaPowtorzen: 1, powtorzenia: [{ numer: 1, kolano: 118 }] };
+    const po = (await zapytaj(adresAnalizy, "PUT", { wyniki, notatka: "Kolana do środka.", cwiczenie: "ogolny" })).tresc;
+    assert.equal(po.cwiczenie, "ogolny");
+    assert.deepEqual(po.wyniki, wyniki);
+    assert.equal((await zapytaj(adresAnalizy, "PUT", { cwiczenie: "plywanie" })).kod, 400);
+    // Sama notatka nie rusza rodzaju ani wyników.
+    assert.equal((await zapytaj(adresAnalizy, "PUT", { notatka: "x" })).tresc.cwiczenie, "ogolny");
+    const k = (await zapytaj(`/api/klienci/${klientId}`)).tresc;
+    assert.deepEqual(k.analizyBiegu.map((a: any) => a.cwiczenie).sort(), ["bieg", "bieg", "ogolny"]);
+    assert.equal((await zapytaj(adresAnalizy, "DELETE")).kod, 200);
   });
 
   test("usunięcie analizy — plik znika; usunięcie klienta — reszta też", async () => {

@@ -11,7 +11,7 @@ import { podlaczEkrany } from "./nawigacja.js";
 import { rysujAnalize } from "./analiza-planu.js";
 import { asystent, ostatniOdczytAI, ustawOstatniOdczytAI, wczytajStanAsystenta } from "./asystent.js";
 import { historia, migawka, opiszZmianeSerwera, sledzZmianySerwera } from "./cofanie.js";
-import { otworzKlienta, pokazZakladke } from "./kartoteka.js";
+import { otworzKlienta, pokazZakladke, rozwinAnalizyRuchu } from "./kartoteka.js";
 import { cwiczenia, cwiczenie, ustawCwiczenia, ustawCwiczeniaPoId } from "./katalog-cwiczen.js";
 import { pokazLinkKlienta } from "./link-klienta.js";
 import { pokazListe } from "./lista-klientow.js";
@@ -885,6 +885,9 @@ podlaczEkrany({
   if (klientZAdresu) {
     history.replaceState(null, "", location.pathname);
     if (wejscie.get("zakladka") === "analiza") ustawZakladkeProfilu("analiza");
-    try { await otworzKlienta(klientZAdresu); } catch { /* klienta już nie ma — zostaje lista */ }
+    try {
+      await otworzKlienta(klientZAdresu);
+      if (wejscie.get("panel") === "analizy-ruchu") rozwinAnalizyRuchu();
+    } catch { /* klienta już nie ma — zostaje lista */ }
   }
 })();

@@ -1,21 +1,100 @@
 /**
- * Zapisane analizy biegu w profilu klienta.
+ * Zapisane analizy ruchu i biegu w profilu klienta.
  * Wydzielone z `app.js` (25.12.2026).
  */
-import { $, api, dataKrotko, el, liczba } from "./wspolne.js";
+import { $, api, dataKrotko, el, liczba, odmiana } from "./wspolne.js";
+import { klasaGlebokosci } from "./ruch/profile.js";
+
+const RODZAJ = { bieg: "Bieg", przysiad: "Przysiad", ogolny: "Ćwiczenie" };
+const jest = (v) => v !== null && v !== undefined;
+const katPoziomu = (v) => (Math.abs(v) < 0.5 ? "0°" : `${liczba(Math.abs(v), 0)}° ${v > 0 ? "pod" : "nad"} poziomem`);
+
+/** „śr. 118° (112–124°)” — średnia i zakres z powtórzeń; jedno powtórzenie — sama wartość. */
+function sredniaIZakres(wartosci, jednostka, miejsc = 0, opis = (v) => `${liczba(v, miejsc)}${jednostka}`) {
+  const w = wartosci.filter(jest);
+  if (!w.length) return null;
+  const srednia = w.reduce((a, b) => a + b, 0) / w.length;
+  const [min, maks] = [Math.min(...w), Math.max(...w)];
+  if (w.length === 1 || liczba(min, miejsc) === liczba(maks, miejsc)) return opis(srednia);
+  // „do” zamiast kreski przy liczbach ujemnych — „−5–3” czyta się źle.
+  return `śr. ${opis(srednia)} (${liczba(min, miejsc)}${min < 0 ? " do " : "–"}${liczba(maks, miejsc)}${jednostka})`;
+}
+
+/**
+ * Przysiad i inne ćwiczenia (25.12.2026): średnia i zakres z powtórzeń,
+ * a każde powtórzenie osobno — pod „Powtórzenia”. Bez powtórzeń („Inne
+ * ćwiczenie”) — od–do każdego kąta.
+ */
+function wynikiRuchu(w) {
+  const czesci = [];
+  const t = el("table", "tabela-dziennika");
+  const wiersz = (etykieta, wartosc) => {
+    if (!wartosc) return;
+    const r = el("tr");
+    r.append(el("td", "", etykieta), el("td", "mono", wartosc));
+    t.append(r);
+  };
+  const powt = w.powtorzenia ?? [];
+  if (powt.length) {
+    const z = (klucz) => powt.map((r) => r[klucz]);
+    const udo = z("udoDoPoziomu").filter(jest);
+    if (udo.length) {
+      const srednia = udo.reduce((a, b) => a + b, 0) / udo.length;
+      wiersz("Głębokość (udo w najniższym punkcie)", `${klasaGlebokosci(srednia)} — ${sredniaIZakres(udo, "°", 0, katPoziomu)}`);
+    }
+    wiersz("Zgięcie kolana w dole", sredniaIZakres(z("kolano"), "°"));
+    wiersz("Zgięcie biodra w dole", sredniaIZakres(z("biodro"), "°"));
+    wiersz("Zgięcie grzbietowe stawu skokowego", sredniaIZakres(z("skokowy"), "°"));
+    wiersz("Pochylenie tułowia w dole", sredniaIZakres(z("tulow"), "°"));
+    wiersz("Rozstaw kolan do stóp", sredniaIZakres(z("kolanaDoStop"), "", 2));
+    wiersz(w.ujecie === "bok" ? "Środek ciężkości nad stopą w dole (% od pięty)" : "Środek ciężkości między stopami w dole",
+      sredniaIZakres(z("srodek"), "%"));
+    wiersz("Czas w dół / w górę", `${sredniaIZakres(z("zejscie"), " s", 1) ?? "—"} / ${sredniaIZakres(z("wstawanie"), " s", 1) ?? "—"}`);
+  } else {
+    for (const k of w.zakresy ?? []) {
+      const [min, maks] = [liczba(k.min, 0), liczba(k.maks, 0)];
+      wiersz(k.nazwa, min === maks ? `${maks}°` : `${min}${k.min < 0 ? " do " : "–"}${maks}°`);
+    }
+  }
+  if (t.rows.length) czesci.push(t);
+  if (powt.length > 1) {
+    const szczegoly = el("details", "powtorzenia-analizy");
+    const lista = el("ol");
+    for (const r of powt) {
+      lista.append(el("li", "", [
+        jest(r.udoDoPoziomu) ? `${klasaGlebokosci(r.udoDoPoziomu)}, udo ${katPoziomu(r.udoDoPoziomu)}` : null,
+        jest(r.kolano) ? `kolano ${liczba(r.kolano, 0)}°` : null, jest(r.biodro) ? `biodro ${liczba(r.biodro, 0)}°` : null,
+        jest(r.skokowy) ? `skokowy ${liczba(r.skokowy, 0)}°` : null, jest(r.tulow) ? `tułów ${liczba(r.tulow, 0)}°` : null,
+      ].filter(Boolean).join(" · ") || "—"));
+    }
+    szczegoly.append(el("summary", "", w.liczbaPowtorzen > powt.length ? `Powtórzenia (pierwsze ${powt.length} z ${w.liczbaPowtorzen})` : `Powtórzenia (${powt.length})`), lista);
+    czesci.push(szczegoly);
+  }
+  if (w.strona) {
+    czesci.push(el("p", "wskazowka", `Strona ${w.strona === "P" ? "prawa" : "lewa"}, kąty ${w.uklad === "3d" ? "3D (model)" : "2D (obraz)"}${w.ujecie === "przod" ? ", ujęcie z przodu" : w.ujecie === "skos" ? ", ujęcie skośne" : ""}.`));
+  }
+  return czesci;
+}
 
 /**
  * Analizy biegu przy kliencie (05.12.2026). Trener: nagrywa bieg na bieżni
  * w „Analiza biegu” i zapisuje u klienta. Tu: data, najważniejsze liczby,
- * notatka, film i „🔬 Otwórz w analizie biegu” (liczy wszystko od nowa).
+ * notatka, film i „🔬 Otwórz w analizie” (liczy wszystko od nowa). Od
+ * 25.12.2026 na tej samej liście przysiad i inne ćwiczenia.
  */
-export function rysujAnalizyBiegu(lista) {
+export function rysujAnalizy(lista, klientId) {
   const kontener = $("#analizy-biegu");
   kontener.replaceChildren();
-  const nowa = el("a", "przycisk", "➕ Nowa analiza biegu");
-  nowa.href = "/ruch/?tryb=bieg";
+  // Klient w adresie — w „Zapisz u klienta” jest od razu wybrany.
+  const klient = `klient=${encodeURIComponent(klientId)}`;
+  const nowa = el("div", "akcje-nagrania");
+  for (const [tekst, href] of [["➕ Nowa analiza ruchu", `/ruch/?${klient}`], ["➕ Nowa analiza biegu", `/ruch/?tryb=bieg&${klient}`]]) {
+    const a = el("a", "przycisk", tekst);
+    a.href = href;
+    nowa.append(a);
+  }
   if (!lista.length) {
-    kontener.append(el("p", "wskazowka", "Brak analiz biegu. Nagraj bieg w „Analiza biegu” (u góry konsoli) i zapisz go u tego klienta."), nowa);
+    kontener.append(el("p", "wskazowka", "Brak zapisanych analiz. Zrób analizę przysiadu, biegu albo innego ćwiczenia i wybierz w niej „Zapisz analizę u klienta”."), nowa);
     return;
   }
   const f = (n, m = 1) => (n === null || n === undefined ? "—" : liczba(n, m));
@@ -24,10 +103,15 @@ export function rysujAnalizyBiegu(lista) {
     const w = a.wyniki ?? {};
     const j = w.jednostka ?? "cm";
     const k = el("div", "nagranie-trenera analiza-biegu");
-    k.append(el("span", "nazwa-1rm", `Bieg · ${dataKrotko(a.data)}`),
-      el("span", "zrodlo-1rm", [w.predkoscKmh ? `${liczba(w.predkoscKmh, 1)} km/h` : null, w.krokow ? `${w.krokow} kroków` : null,
+    const bieg = a.cwiczenie === "bieg";
+    const kg = w.ustawienia?.srodek?.obciazenieKg;
+    k.append(el("span", "nazwa-1rm", `${w.nazwa || (RODZAJ[a.cwiczenie] ?? RODZAJ.ogolny)} · ${dataKrotko(a.data)}`),
+      el("span", "zrodlo-1rm", [kg > 0 ? `${liczba(kg, Number.isInteger(kg) ? 0 : 1)} kg` : null,
+        w.liczbaPowtorzen ? `${w.liczbaPowtorzen} ${odmiana(w.liczbaPowtorzen, ["powtórzenie", "powtórzenia", "powtórzeń"])}` : null, w.predkoscKmh ? `${liczba(w.predkoscKmh, 1)} km/h` : null, w.krokow ? `${w.krokow} kroków` : null,
         `${liczba(a.rozmiar / 1048576, 1)} MB`].filter(Boolean).join(" · ")));
-    if (a.wyniki) {
+    if (a.wyniki && !bieg) {
+      k.append(...wynikiRuchu(w));
+    } else if (a.wyniki) {
       const t = el("table", "tabela-dziennika");
       const wiersz = (etykieta, wartosc) => { const r = el("tr"); r.append(el("td", "", etykieta), el("td", "mono", wartosc)); t.append(r); };
       wiersz("Kadencja", w.kadencja ? `${w.kadencja} kroków/min` : "—");
@@ -66,11 +150,11 @@ export function rysujAnalizyBiegu(lista) {
         } catch { /* spróbuje za chwilę */ }
       }, 15_000);
     }
-    const otworz = el("a", "przycisk", "🔬 Otwórz w analizie biegu");
-    otworz.href = `/ruch/?tryb=bieg&bieg=${encodeURIComponent(a.id)}`;
+    const otworz = el("a", "przycisk", bieg ? "🔬 Otwórz w analizie biegu" : "🔬 Otwórz w analizie ruchu");
+    otworz.href = bieg ? `/ruch/?tryb=bieg&bieg=${encodeURIComponent(a.id)}` : `/ruch/?analiza=${encodeURIComponent(a.id)}`;
     const usun = el("button", "link", "usuń analizę");
     usun.onclick = async () => {
-      if (!confirm("Usunąć tę analizę biegu razem z filmem?")) return;
+      if (!confirm("Usunąć tę analizę razem z filmem?")) return;
       try {
         await api(`/api/analizy-biegu/${encodeURIComponent(a.id)}`, { method: "DELETE" });
         k.remove();

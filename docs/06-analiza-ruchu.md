@@ -31,7 +31,7 @@ w przeglądarce działa tylko przez HTTPS (albo na `localhost`).
 | MediaPipe z CDN, **wersja przypięta: 0.10.35** | Zero zależności w repozytorium (biblioteka + model ~20 MB). Od wersji 1.0 MediaPipe co minutę wysyła do Google statystyki użycia (`odml.pa.googleapis.com`), a dokumentacja przerzuca na właściciela aplikacji obowiązek zebrania zgody. 0.10.35 nie wysyła nic. Przegląd ruchu blokuje i zgłasza każde połączenie poza bibliotekę i model — sprawdzone: z wersją 1.0.1 robi się czerwony. |
 | Zapis do pliku (JSON, CSV), **jeszcze nie do bazy** | Format jest gotowy do zapisu w bazie przy kliencie — ale to decyzja o przechowywaniu danych biometrycznych klientów, więc czeka na trenera. |
 
-> **Częściowo nieaktualne od 29.11.2026:** samo liczenie dalej odbywa się w przeglądarce, ale film nie zawsze zostaje na urządzeniu. Nagrania wysłane przez klienta, odpowiedzi trenera (punkty 157 i 160) i zapisane analizy biegu (punkt 165) leżą na serwerze. Analiza przysiadu nadal zapisuje się tylko do pliku.
+> **Częściowo nieaktualne od 29.11.2026:** samo liczenie dalej odbywa się w przeglądarce, ale film nie zawsze zostaje na urządzeniu. Nagrania wysłane przez klienta, odpowiedzi trenera (punkty 157 i 160) i zapisane analizy biegu (punkt 165) leżą na serwerze, a od 25.12.2026 także analizy przysiadu i innych ćwiczeń zapisane u klienta (punkt 209): film i podsumowanie, bez klatek.
 
 ## 2. Przepływ
 
@@ -528,15 +528,16 @@ Punkt sztangi i perspektywa — w 5c („Ograniczenia”).
 - Jedna osoba w kadrze (`numPoses: 1`).
 - Kąty 2D zależą od ustawienia kamery — dlatego wskazówka ujęcia, rozpoznanie
   ujęcia i przełącznik 3D. Odległości w pikselach, nie w centymetrach.
-- Analiza nie zapisuje się sama — trzeba pobrać JSON. Zamknięcie karty kasuje
-  niepobraną analizę.
+- Analiza nie zapisuje się sama — trzeba pobrać JSON albo „Zapisz analizę
+  u klienta” (film i podsumowanie; od 25.12.2026). Zamknięcie karty kasuje
+  niezapisaną analizę.
 - Pierwsze otwarcie pobiera bibliotekę i model (~20 MB) — potem z pamięci
   przeglądarki. Bez internetu za pierwszym razem analiza nie ruszy.
 
 ## 9. Co dalej
 
-1. **Zapis przy kliencie** (decyzja trenera): sesja JSON w bazie, przy karcie
-   klienta i ćwiczeniu z planu; film zostaje na urządzeniu.
+1. **Zapis przy kliencie** — zrobiony 25.12.2026 (punkt 209) jako film
+   i podsumowanie. Pełna sesja (klatki, ręczne poprawki) dalej tylko w pliku.
 2. **Podgląd na żywo** przy nagrywaniu — szkielet na obrazie z kamery.
 3. **Kolejne profile**: martwy ciąg, wyciskanie, wykroki — wpisy w `PROFILE`.
 4. **Warstwa AI**: wejście — kąty, trajektorie i podsumowanie powtórzeń (liczby,

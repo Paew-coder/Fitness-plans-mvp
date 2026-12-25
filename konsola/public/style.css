@@ -533,6 +533,10 @@ table.tabela-skokow { border-collapse: collapse; width: 100%; font-size: .85rem;
 .nagranie-trenera textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .45rem .55rem; border-radius: 6px;
   border: 1px solid var(--linia-mocna); background: var(--plaszczyzna); color: var(--tekst); resize: vertical; }
 .nagranie-trenera video { max-height: 45vh; }
+.powtorzenia-analizy { margin: .4rem 0; font-size: .85rem; }
+.powtorzenia-analizy summary { cursor: pointer; color: var(--tekst-slaby); }
+.powtorzenia-analizy ol { margin: .4rem 0 0; padding-left: 1.6rem; }
+.powtorzenia-analizy li { margin: .2rem 0; }
 .akcje-nagrania { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 /* Odpowiedź trenera na nagranie — zdjęcia i filmy (29.11.2026). */
 .ukryty-plik { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

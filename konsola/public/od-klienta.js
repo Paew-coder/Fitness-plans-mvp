@@ -260,7 +260,8 @@ function kartaNagraniaTrenera(n, gdzie) {
   dodaj.title = "Np. film z analizy ruchu z kątami i Twoim głosem albo zrzut ekranu z zaznaczeniami";
   dodaj.onclick = () => plik.click();
   const analiza = el("a", "przycisk", "🔬 Otwórz w analizie ruchu");
-  analiza.href = `/ruch/?nagranie=${encodeURIComponent(n.id)}`;
+  // Klient w adresie — analizę jego nagrania można zapisać u niego jednym kliknięciem.
+  analiza.href = `/ruch/?nagranie=${encodeURIComponent(n.id)}&klient=${encodeURIComponent(kartoteka.klient.id)}`;
   analiza.target = "_blank";
   analiza.rel = "noopener";
   analiza.title = "Analiza z kątami; film z zaznaczeniami (i głosem) wyślesz stamtąd od razu klientowi";

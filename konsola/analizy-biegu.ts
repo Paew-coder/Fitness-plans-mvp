@@ -1,5 +1,8 @@
 /**
- * Analizy biegu przy kliencie (05.12.2026).
+ * Analizy ruchu przy kliencie: bieg (05.12.2026), przysiad i inne ćwiczenia
+ * (25.12.2026, trener: „dodaj możliwość zapisywania też analizy ruchu /
+ * przysiadu”). Wspólna tabela `analiza_biegu` — nazwa została z czasu, gdy
+ * zapisywał się tylko bieg; rodzaj mówi kolumna `cwiczenie`.
  *
  * Trener: „idę z pacjentem na bieżnię, wchodzę z konsoli w tę zakładkę,
  * nagrywam jego bieg i po nagraniu mogę dodać to nagranie do profilu klienta,
@@ -23,21 +26,27 @@ const liczbaZEnv = (nazwa: string, domyslnie: number) => {
   const n = Number(process.env[nazwa]);
   return Number.isFinite(n) && n > 0 ? n : domyslnie;
 };
-/** Film z bieżni (do 60 s przy 120 kl./s bywa spory). */
+/** Film do analizy (bieżnia: do 60 s przy 120 kl./s bywa spory). */
 export const ANALIZA_BIEGU_MB = liczbaZEnv("ANALIZA_BIEGU_MB", 400);
 export const ANALIZY_PO_DNIACH = liczbaZEnv("ANALIZY_PO_DNIACH", 365);
 export const NOTATKA_ANALIZY_MAKS = 2000;
+/** Te same identyfikatory co w `public/ruch/profile.js`. */
+export const CWICZENIA_ANALIZY = ["bieg", "przysiad", "ogolny"] as const;
+export type CwiczenieAnalizy = (typeof CWICZENIA_ANALIZY)[number];
+export const toCwiczenieAnalizy = (c: unknown): c is CwiczenieAnalizy =>
+  (CWICZENIA_ANALIZY as readonly unknown[]).includes(c);
 
 export type AnalizaBiegu = {
   id: string; klientId: string; typ: string; rozmiar: number; data: string;
-  wyniki: unknown | null; notatka: string | null;
+  wyniki: unknown | null; notatka: string | null; cwiczenie: CwiczenieAnalizy;
 };
 type Wiersz = { id: string; klient_id: string; plik: string; typ: string; rozmiar: number; data: string;
-  wyniki_json: string | null; notatka: string | null };
+  wyniki_json: string | null; notatka: string | null; cwiczenie: string };
 const zWiersza = (w: Wiersz): AnalizaBiegu => {
   let wyniki: unknown = null;
   try { wyniki = w.wyniki_json ? JSON.parse(w.wyniki_json) : null; } catch { wyniki = null; }
-  return { id: w.id, klientId: w.klient_id, typ: w.typ, rozmiar: w.rozmiar, data: w.data, wyniki, notatka: w.notatka };
+  return { id: w.id, klientId: w.klient_id, typ: w.typ, rozmiar: w.rozmiar, data: w.data, wyniki, notatka: w.notatka,
+    cwiczenie: toCwiczenieAnalizy(w.cwiczenie) ? w.cwiczenie : "ogolny" };
 };
 
 export function analizyKlienta(trenerId: number, klientId: string): AnalizaBiegu[] {
@@ -50,13 +59,15 @@ export function analiza(trenerId: number, id: string): (AnalizaBiegu & { sciezka
   return w ? { ...zWiersza(w), sciezka: join(katalogNagran(), String(trenerId), w.plik) } : null;
 }
 
-/** Film z bieżni strumieniem na dysk; klient musi istnieć. */
-export async function zapiszAnalize(req: IncomingMessage, trenerId: number, klientId: string, typ: string): Promise<AnalizaBiegu> {
+/** Film strumieniem na dysk; klient musi istnieć. */
+export async function zapiszAnalize(
+  req: IncomingMessage, trenerId: number, klientId: string, typ: string, cwiczenie: CwiczenieAnalizy = "bieg",
+): Promise<AnalizaBiegu> {
   const rozszerzenie = TYPY_NAGRAN[typ];
   if (!rozszerzenie) throw new BladNagrania("To nie jest film (MP4, MOV, WebM).");
   const deklarowany = Number(req.headers["content-length"]);
   if (Number.isFinite(deklarowany) && deklarowany > ANALIZA_BIEGU_MB * 1024 * 1024) {
-    throw new BladNagrania(`Film jest za duży (najwięcej ${ANALIZA_BIEGU_MB} MB). Przytnij go do kilkunastu sekund biegu.`);
+    throw new BladNagrania(`Film jest za duży (najwięcej ${ANALIZA_BIEGU_MB} MB). Przytnij go do kilkunastu sekund.`);
   }
   const odmowa = bladMiejscaRazem(Number.isFinite(deklarowany) ? deklarowany : null);
   if (odmowa) throw new BladNagrania(odmowa.replace(" Daj znać trenerowi.", ""));
@@ -64,14 +75,19 @@ export async function zapiszAnalize(req: IncomingMessage, trenerId: number, klie
   const plik = `b-${id}.${rozszerzenie}`;
   const rozmiar = await zapiszStrumien(req, trenerId, plik, ANALIZA_BIEGU_MB, "Film jest za duży");
   const data = new Date().toISOString();
-  baza().prepare("INSERT INTO analiza_biegu (trener_id, id, klient_id, plik, typ, rozmiar, data) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(trenerId, id, klientId, plik, typ, rozmiar, data);
-  return { id, klientId, typ, rozmiar, data, wyniki: null, notatka: null };
+  baza().prepare("INSERT INTO analiza_biegu (trener_id, id, klient_id, plik, typ, rozmiar, data, cwiczenie) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(trenerId, id, klientId, plik, typ, rozmiar, data, cwiczenie);
+  return { id, klientId, typ, rozmiar, data, wyniki: null, notatka: null, cwiczenie };
 }
 
-/** Wyniki (podsumowanie z `bieg.js`, bez klatek) i notatka trenera. */
-export function aktualizujAnalize(trenerId: number, id: string, zmiany: { wyniki?: unknown; notatka?: string | null }): void {
+/** Wyniki (podsumowanie z przeglądarki, bez klatek), notatka trenera i rodzaj ćwiczenia. */
+export function aktualizujAnalize(
+  trenerId: number, id: string, zmiany: { wyniki?: unknown; notatka?: string | null; cwiczenie?: CwiczenieAnalizy },
+): void {
   const d = baza();
+  if (zmiany.cwiczenie !== undefined) {
+    d.prepare("UPDATE analiza_biegu SET cwiczenie = ? WHERE trener_id = ? AND id = ?").run(zmiany.cwiczenie, trenerId, id);
+  }
   if (zmiany.wyniki !== undefined) {
     d.prepare("UPDATE analiza_biegu SET wyniki_json = ? WHERE trener_id = ? AND id = ?")
       .run(zmiany.wyniki === null ? null : JSON.stringify(zmiany.wyniki), trenerId, id);

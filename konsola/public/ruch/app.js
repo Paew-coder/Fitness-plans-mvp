@@ -27,11 +27,15 @@ import {
 import { wykresKatow } from "./wykres.js";
 import { ustawDlaKlienta } from "./dla-klienta.js";
 import { ustawBieg } from "./bieg-ekran.js";
+import { ustawZapisUKlienta } from "./zapis-u-klienta.js";
+import { podsumowanieRuchu } from "./podsumowanie-ruchu.js";
 import { warstwaRysowania } from "/rysownik.js";
 import { oknoLupy } from "./okno-lupy.js";
 
 /** Analiza biegu (05.12.2026) — ustawiana na końcu pliku, `bieg-ekran.js`. */
 let biegEkran = null;
+/** „Zapisz u klienta” (25.12.2026: także przysiad i inne ćwiczenia) — `zapis-u-klienta.js`. */
+let zapisUKlienta = null;
 /** Kreski na żywym filmie (12.12.2026) — `warstwaRysowania` z rysownik.js. */
 let rysunki = null;
 /** Okno powiększenia (13.12.2026) — `okno-lupy.js`. */
@@ -208,6 +212,8 @@ async function otworzZapis(plik) {
     const sesja = zJSON(await plik.text());
     zatrzymaj();
     zwolnijWideo();
+    // Poprzedni film nie należy do tej analizy — bez dołączenia właściwego nie ma czego zapisać u klienta.
+    ostatniPlik = null;
     stan.sesja = sesja;
     rysunki?.wyczysc();
     lupaOkno?.wylacz();
@@ -234,7 +240,7 @@ $("#plik-dolacz").addEventListener("change", async (e) => {
     pokazKlatke(stan.biezaca);
     return;
   }
-  // Dołączony film należy do tej analizy — zapis biegu u klienta wyśle właśnie jego.
+  // Dołączony film należy do tej analizy — zapis u klienta wyśle właśnie jego.
   ostatniPlik = plik;
   komunikat("");
   pokazKlatke(stan.biezaca);
@@ -301,9 +307,12 @@ async function pokazZaznaczanie(nazwa) {
   zatrzymaj();
   ustawTrybSztangi(false);
   // Ponowna analiza tego samego filmu — zaznaczenie z poprzedniej zostaje.
-  const poprzedni = stan.sesja?.wideo.nazwa === nazwa ? stan.sesja.klatki[0]?.sztanga : null;
+  const tenSamFilm = stan.sesja?.wideo.nazwa === nazwa;
+  // …tak samo punkt z analizy zapisanej u klienta (25.12.2026).
+  const zZapisu = stan.sztangaZZapisu?.nazwa === nazwa ? stan.sztangaZZapisu : null;
+  const poprzedni = (tenSamFilm ? stan.sesja.klatki[0]?.sztanga : null) ?? zZapisu;
   stan.zaznaczanie = { nazwa, x: poprzedni?.x ?? null, y: poprzedni?.y ?? null, blad: null, ostrzezenie: null };
-  if (poprzedni && stan.sesja.sztanga?.tryb) $("#tryb-sledzenia").value = stan.sesja.sztanga.tryb;
+  if (poprzedni && tenSamFilm && stan.sesja.sztanga?.tryb) $("#tryb-sledzenia").value = stan.sesja.sztanga.tryb;
   $("#widok-analizy").classList.add("ukryty");
   $("#panel-zaznaczania").classList.remove("ukryty");
   await przewin(wideo, 0);
@@ -559,6 +568,7 @@ function przygotujWyniki({ zachowajKlatke = false } = {}) {
   wpiszBadanie();
   przeliczWyniki();
   biegEkran?.przelicz();
+  zapisUKlienta?.odswiez();
   dopasujPlotno();
   pokazKlatke(Math.min(stan.biezaca, s.klatki.length - 1));
 }
@@ -2323,10 +2333,61 @@ biegEkran = ustawBieg({
   sesja: () => stan.sesja,
   biezaca: () => stan.biezaca,
   pokazKlatke: (i) => { zatrzymaj(); pokazKlatke(i); },
-  plikFilmu: () => ostatniPlik,
-  otworzPlik,
   rysuj,
   profil,
+});
+
+/* ── zapis u klienta (bieg od 05.12.2026, przysiad i inne od 25.12.2026) ── */
+
+/** Wyniki przysiadu i innych ćwiczeń — te same liczby, co w tabeli powtórzeń. */
+function podsumowanieDoZapisu(nazwa) {
+  const s = stan.sesja;
+  const katy = katyUkladu();
+  const gryf = maSztange(s) ? s.klatki[0]?.sztanga : null;
+  return podsumowanieRuchu({
+    powtorzenia: stan.podsumowanie,
+    serie: profil().wykres.map((grupa) => {
+      const id = katStrony(grupa, strona());
+      return { nazwa: KAT[id].nazwa, wartosci: seria(katy, id) };
+    }),
+    srodekWKlatce: (i) => stan.srodek?.wzgledemGladkie[i] ?? null,
+    nazwa: profil().id === "ogolny" ? nazwa : "",
+    ujecie: stan.ujecie, strona: strona(), uklad: stan.uklad,
+    ustawienia: {
+      model: s.analiza?.model?.replace("pose_landmarker_", "") ?? null,
+      strona: stan.strona,
+      srodek: ustawieniaSrodka(),
+      sztanga: gryf ? { x: gryf.x, y: gryf.y, tryb: s.sztanga?.tryb ?? null } : null,
+    },
+  });
+}
+
+/** Ustawienia zapisanej analizy na ekran — film policzy się z nimi jeszcze raz. */
+function przywrocUstawienia(meta, nazwaFilmu) {
+  $("#cwiczenie").value = PROFIL[meta.cwiczenie] ? meta.cwiczenie : "ogolny";
+  pokazUjecie();
+  biegEkran.przywroc(meta.cwiczenie === "bieg" ? meta.wyniki : null);
+  const u = meta.cwiczenie === "bieg" ? null : meta.wyniki?.ustawienia;
+  if (!u) return;
+  if (MODELE.some((m) => m.id === u.model)) $("#model").value = u.model;
+  stan.strona = ["L", "P"].includes(u.strona) ? u.strona : "auto";
+  $("#strona").value = stan.strona;
+  stan.uklad = meta.wyniki.uklad === "3d" ? "3d" : "2d";
+  $("#uklad").value = stan.uklad;
+  wpiszUstawieniaSrodka(u.srodek);
+  $("#ze-sztanga").checked = !!u.sztanga;
+  stan.sztangaZZapisu = u.sztanga ? { ...u.sztanga, nazwa: nazwaFilmu } : null;
+  if (TRYBY_SLEDZENIA[u.sztanga?.tryb]) $("#tryb-sledzenia").value = u.sztanga.tryb;
+}
+
+zapisUKlienta = ustawZapisUKlienta({
+  sesja: () => stan.sesja,
+  profil,
+  plikFilmu: () => ostatniPlik,
+  otworzPlik,
+  gotowe: () => !!stan.sesja && (profil().id === "bieg" ? !!biegEkran.wynik() : klatekZSylwetka(stan.sesja) > 0),
+  podsumowanie: (nazwa) => (profil().id === "bieg" ? biegEkran.podsumowanie() : podsumowanieDoZapisu(nazwa)),
+  przywroc: przywrocUstawienia,
 });
 
 /* Dla przeglądu ruchu (Playwright): stan ekranu bez sięgania do środka modułu. */

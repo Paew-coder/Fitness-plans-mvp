@@ -1260,7 +1260,7 @@ serwer.listen(PORT, async () => {
       const ile = odKlienta.usunWygasleNagrania();
       if (ile > 0) console.log(`  Usunięto ${ile} nagrań klientów bez współpracy od ${odKlienta.NAGRANIA_PO_DNIACH} dni.`);
       const analiz = analizyBiegu.usunWygasleAnalizy();
-      if (analiz > 0) console.log(`  Usunięto ${analiz} analiz biegu (${analizyBiegu.ANALIZY_PO_DNIACH} dni bez aktywności).`);
+      if (analiz > 0) console.log(`  Usunięto ${analiz} analiz ruchu (${analizyBiegu.ANALIZY_PO_DNIACH} dni bez aktywności).`);
     } catch (e) { console.error("  Wygasłe nagrania:", (e as Error).message); }
   };
   wygasle();

@@ -136,11 +136,13 @@ function zbudujStaraBaze(): void {
 
 let magazyn: typeof import("../magazyn.ts");
 let polaczenie: typeof import("../baza/polaczenie.ts");
+let migracje: typeof import("../baza/migracje.ts");
 
 before(async () => {
   zbudujStaraBaze();
   magazyn = await import("../magazyn.ts");
   polaczenie = await import("../baza/polaczenie.ts");
+  migracje = await import("../baza/migracje.ts");
   polaczenie.baza();   // to tutaj wykonuje się migracja
 });
 
@@ -171,7 +173,19 @@ describe("migracja v1 → v2", () => {
     // 20: analiza biegu przy kliencie (05.12.2026).
     // 21: nowe notatki klienta w „Wymaga uwagi” (08.12.2026).
     // 22: odpowiedź trenera na notatkę klienta (11.12.2026).
-    assert.equal(w, 23);
+    // 23: numery przyjętych zapisów z telefonu (25.12.2026).
+    // 24: analiza przysiadu i innych ćwiczeń przy kliencie (25.12.2026).
+    assert.equal(w, 24);
+  });
+
+  test("v24: analizy zapisane wcześniej są biegiem", () => {
+    const d = new DatabaseSync(":memory:");
+    d.exec("CREATE TABLE analiza_biegu (trener_id INTEGER, id TEXT, wyniki_json TEXT); INSERT INTO analiza_biegu VALUES (1, 'stara', '{}')");
+    const m = migracje.MIGRACJE.find((x) => x.doWersji === 24)!;
+    m.wykonaj(d);
+    m.wykonaj(d); // drugi raz bez błędu
+    assert.equal((d.prepare("SELECT cwiczenie AS c FROM analiza_biegu").get() as { c: string }).c, "bieg");
+    d.close();
   });
 
   test("v15: żaden stary plan nie jest „zakończony przez klienta”", () => {

@@ -34,7 +34,6 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 **Analiza ruchu** ([opis](06-analiza-ruchu.md#9-co-dalej))
 
-- Zapis analizy przysiadu przy kliencie. Do decyzji trenera (49); analiza biegu już się zapisuje.
 - Kolejne ćwiczenia: martwy ciąg, wyciskanie, wykroki.
 - Szkielet na żywo podczas nagrywania.
 - Podpowiedzi AI, zatwierdzane przez trenera.

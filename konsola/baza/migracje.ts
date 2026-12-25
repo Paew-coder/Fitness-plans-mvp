@@ -635,6 +635,16 @@ function doWersji23(d: DatabaseSync): void {
   )`);
 }
 
+/**
+ * Wersja 24 — analiza przysiadu i innych ćwiczeń przy kliencie (25.12.2026).
+ * Dotychczasowe zapisy to same biegi — stąd wartość domyślna.
+ */
+function doWersji24(d: DatabaseSync): void {
+  if (!maKolumne(d, "analiza_biegu", "cwiczenie")) {
+    d.exec("ALTER TABLE analiza_biegu ADD COLUMN cwiczenie TEXT NOT NULL DEFAULT 'bieg'");
+  }
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -658,4 +668,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 21, opis: "nowe notatki klienta w „Wymaga uwagi”", wykonaj: doWersji21 },
   { doWersji: 22, opis: "odpowiedź trenera na notatkę klienta", wykonaj: doWersji22 },
   { doWersji: 23, opis: "numery przyjętych zapisów z telefonu", wykonaj: doWersji23 },
+  { doWersji: 24, opis: "analiza przysiadu i innych ćwiczeń przy kliencie", wykonaj: doWersji24 },
 ];

@@ -1,4 +1,4 @@
-/** Analiza biegu przy kliencie — film i wyniki; zapis w `analizy-biegu.ts`. */
+/** Analiza ruchu przy kliencie (bieg, przysiad, inne) — film i wyniki; zapis w `analizy-biegu.ts`. */
 import * as odKlienta from "../od-klienta.ts";
 import * as konwersja from "../konwersja-nagran.ts";
 import * as analizyBiegu from "../analizy-biegu.ts";
@@ -13,9 +13,12 @@ export async function trasyBiegu(
   /*
    * Analiza biegu (05.12.2026): film z bieżni przy kliencie — istniejącym
    * (`?klientId=`) albo nowym (`?nowyKlient=Imię Nazwisko`). Ciało to film.
-   * Potem `PUT` z wynikami (podsumowanie z `public/ruch/bieg.js`) i notatką.
+   * Potem `PUT` z wynikami (podsumowanie z przeglądarki) i notatką.
+   * `?cwiczenie=przysiad|ogolny` (25.12.2026); bez niego — bieg, jak dotąd.
    */
   if (sciezka === "/api/analizy-biegu" && req.method === "POST") {
+    const cwiczenie = url.searchParams.get("cwiczenie") ?? "bieg";
+    if (!analizyBiegu.toCwiczenieAnalizy(cwiczenie)) return blad(res, "Nieznane ćwiczenie analizy.");
     let klientId = url.searchParams.get("klientId") ?? "";
     const nowy = url.searchParams.get("nowyKlient");
     if (nowy !== null) {
@@ -28,7 +31,7 @@ export async function trasyBiegu(
     let a: analizyBiegu.AnalizaBiegu;
     try {
       a = await analizyBiegu.zapiszAnalize(req, trenerId, klient.id,
-        String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+        String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase(), cwiczenie);
     } catch (e) {
       if (e instanceof odKlienta.BladNagrania) return blad(res, e.message, 413);
       throw e;
@@ -49,14 +52,15 @@ export async function trasyBiegu(
     };
     if (!analizaBiegu[2] && req.method === "GET") return json(res, opis());
     if (!analizaBiegu[2] && req.method === "PUT") {
-      const { wyniki, notatka } = await cialo(req);
+      const { wyniki, notatka, cwiczenie } = await cialo(req);
       if (wyniki !== undefined && (typeof wyniki !== "object" || JSON.stringify(wyniki).length > 20_000)) {
         return blad(res, "Wyniki analizy mają zły kształt.");
       }
       if (notatka !== undefined && notatka !== null && (typeof notatka !== "string" || notatka.length > analizyBiegu.NOTATKA_ANALIZY_MAKS)) {
         return blad(res, `Notatka może mieć najwyżej ${analizyBiegu.NOTATKA_ANALIZY_MAKS} znaków.`);
       }
-      analizyBiegu.aktualizujAnalize(trenerId, a.id, { wyniki, notatka });
+      if (cwiczenie !== undefined && !analizyBiegu.toCwiczenieAnalizy(cwiczenie)) return blad(res, "Nieznane ćwiczenie analizy.");
+      analizyBiegu.aktualizujAnalize(trenerId, a.id, { wyniki, notatka, cwiczenie });
       return json(res, opis());
     }
     if (!analizaBiegu[2] && req.method === "DELETE") {

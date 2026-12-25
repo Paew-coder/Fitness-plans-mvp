@@ -1460,10 +1460,127 @@ await zSerwerem(4231, async ({ adres }) => {
     await zrzut(s, "ruch-bieg-panel", "#panel-biegu");
     await zrzut(s, "ruch-bieg-scena", "#scena");
     sprawdz("zapis u klienta: wybór klienta z „➕ nowy klient…”",
-      await s.locator('#klient-biegu option[value="__nowy"]').count() === 1 && await s.locator("#panel-zapisu-biegu").isVisible());
-    await s.click("#zapisz-bieg");
+      await s.locator('#klient-zapisu option[value="__nowy"]').count() === 1 && await s.locator("#panel-zapisu").isVisible());
+    await s.click("#zapisz-u-klienta");
     sprawdz("…bez filmu i bez klienta — wyjaśnienie zamiast zapisu",
-      (await s.textContent("#stan-zapisu-biegu"))!.length > 10);
+      (await s.textContent("#stan-zapisu"))!.length > 10);
+
+    // ── zapis przysiadu i innych ćwiczeń u klienta (25.12.2026) ───
+    // Trener: „dodaj możliwość zapisywania też analizy ruchu / przysiadu
+    // w zakładce danego klienta”. Punkty ze sztucznej analizy, film z ffmpeg.
+    console.log("\n  Zapis przysiadu u klienta");
+    const filmy = ["jeden", "dwa"].map((n) => join(robocze, `przysiad-${n}.webm`));
+    let saFilmy = true;
+    try {
+      for (const [i, plik] of filmy.entries()) {
+        execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `testsrc=duration=1.4:size=1280x720:rate=${30 - i}`,
+          "-c:v", "libvpx", "-b:v", "1M", plik]);
+      }
+    } catch { saFilmy = false; }
+    if (!saFilmy) console.log("  — pominięty (brak ffmpeg)");
+    else {
+      const klientO = async (nazwa: string) => {
+        const lista = await (await fetch(`${adres}/api/klienci`)).json() as any[];
+        const k = lista.find((x) => x.nazwa === nazwa);
+        return k ? await (await fetch(`${adres}/api/klienci/${k.id}`)).json() as any : null;
+      };
+      const zapisz = async () => {
+        await s.click("#zapisz-u-klienta");
+        await s.waitForFunction(() => /^✓/.test(document.querySelector("#stan-zapisu")!.textContent!), null, { timeout: 15_000 }).catch(() => null);
+        return (await s.textContent("#stan-zapisu"))!;
+      };
+      await s.goto(`${adres}/ruch/`);
+      await s.setInputFiles("#plik-analizy", plikHigh);
+      await s.waitForSelector("#widok-analizy:not(.ukryty)");
+      sprawdz("przysiad: panel „Zapisz u klienta” jest, bez pola nazwy ćwiczenia",
+        await s.locator("#panel-zapisu").isVisible() && !(await s.locator("#nazwa-ruchu-pole").isVisible()));
+      await s.selectOption("#klient-zapisu", "__nowy");
+      await s.fill("#nowy-klient", "Jan Przykładowy");
+      await s.click("#zapisz-u-klienta");
+      sprawdz("…analiza z pliku bez filmu — wyjaśnienie, klient się nie zakłada",
+        /Brak filmu/.test((await s.textContent("#stan-zapisu"))!) && await klientO("Jan Przykładowy") === null);
+      await s.setInputFiles("#plik-dolacz", filmy[0]!);
+      await s.waitForFunction(() => (window as any).__analizaRuchu.stan().maWideo);
+      await s.selectOption("#model-srodka", "deleva-m");
+      await s.evaluate(() => { (document.querySelector("#obciazenie-srodka") as HTMLDetailsElement).open = true; });
+      await s.fill("#obciazenie-kg", "100");
+      await s.fill("#masa-ciala", "80");
+      await s.locator("#masa-ciala").blur();
+      await s.fill("#notatka-zapisu", "Pięty odrywają się w dole.");
+      const stanPierwszy = await zapisz();
+      const k1 = await klientO("Jan Przykładowy");
+      const a1 = k1?.analizyBiegu?.[0];
+      sprawdz("z filmem: zapis u nowego klienta — rodzaj, powtórzenie z kątami, notatka, ustawienia",
+        /Jan Przykładowy/.test(stanPierwszy) && a1?.cwiczenie === "przysiad" && a1.wyniki.liczbaPowtorzen === 1
+          && a1.wyniki.powtorzenia[0].kolano > 90 && a1.wyniki.powtorzenia[0].srodek !== null
+          && a1.notatka === "Pięty odrywają się w dole." && a1.wyniki.ustawienia.srodek.obciazenieKg === 100
+          && a1.wyniki.ustawienia.sztanga.x > 0, `${stanPierwszy} ${JSON.stringify(a1?.wyniki?.powtorzenia?.[0])}`);
+      sprawdz("…kąt kolana w zapisie taki sam jak w tabeli powtórzeń",
+        (await s.locator("#tabela-powtorzen .wiersz-dol td").nth(1).innerText()) === `${Math.round(a1?.wyniki?.powtorzenia?.[0]?.kolano)}°`);
+      await s.fill("#notatka-zapisu", "Pięty już na ziemi.");
+      await zapisz();
+      const k2 = await klientO("Jan Przykładowy");
+      sprawdz("drugi zapis tego samego filmu poprawia wpis, a nie dodaje nowego",
+        k2.analizyBiegu.length === 1 && k2.analizyBiegu[0].notatka === "Pięty już na ziemi.");
+      await zrzut(s, "ruch-zapis-przysiadu", "#panel-zapisu");
+
+      // Następna osoba: inny film — nic nie przechodzi z poprzedniej, a jej wpis zostaje.
+      await s.setInputFiles("#plik-analizy", plikSztuczny);
+      await s.waitForFunction(() => (window as any).__analizaRuchu.sesja().wideo.nazwa === "sztuczna.webm");
+      sprawdz("inne nagranie: klient, notatka i komunikat wyczyszczone",
+        await s.inputValue("#klient-zapisu") === "" && await s.locator("#klient-zapisu").isEnabled()
+          && await s.inputValue("#notatka-zapisu") === "" && await s.textContent("#stan-zapisu") === "");
+      await s.setInputFiles("#plik-dolacz", filmy[1]!);
+      await s.waitForFunction(() => (window as any).__analizaRuchu.stan().maWideo);
+      await s.selectOption("#cwiczenie", "ogolny");
+      await s.fill("#nazwa-ruchu", "Martwy ciąg");
+      await s.selectOption("#klient-zapisu", k1.klient.id);
+      await zapisz();
+      const k3 = await klientO("Jan Przykładowy");
+      const inne = k3.analizyBiegu.find((a: any) => a.cwiczenie === "ogolny");
+      sprawdz("inne ćwiczenie z nazwą — osobny wpis z zakresami kątów, wpis przysiadu bez zmian",
+        k3.analizyBiegu.length === 2 && inne?.wyniki.nazwa === "Martwy ciąg" && inne.wyniki.zakresy.length >= 3
+          && k3.analizyBiegu.find((a: any) => a.id === a1.id).notatka === "Pięty już na ziemi.");
+
+      // Profil klienta — prosto z linku po zapisie.
+      await s.click("#stan-zapisu a");
+      await s.waitForSelector("#analizy-biegu .analiza-biegu");
+      const karty = s.locator("#analizy-biegu .analiza-biegu");
+      const karta = karty.filter({ hasText: "Przysiad" });
+      const tekstKarty = await karta.innerText();
+      sprawdz("link po zapisie otwiera profil na rozwiniętych „Analizach ruchu i biegu”: dwie karty",
+        await karty.count() === 2 && await karta.isVisible() && await karty.filter({ hasText: "Martwy ciąg" }).isVisible());
+      sprawdz("…karta przysiadu: ciężar, głębokość słowem, kąty, notatka, film",
+        /100 kg/.test(tekstKarty) && /równoleg/.test(tekstKarty) && /Zgięcie kolana w dole/.test(tekstKarty)
+          && /Pięty już na ziemi/.test(tekstKarty) && await karta.locator("video").count() === 1, tekstKarty.replace(/\s+/g, " ").slice(0, 300));
+      await zrzut(s, "ruch-profil-analizy", "#panel-analizy-ruchu");
+      for (const [nazwa, szer] of [["telefon", 390], ["iPad", 820]] as const) {
+        await s.setViewportSize({ width: szer, height: 900 });
+        const wystaje = await s.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        sprawdz(`…${nazwa}: bez przewijania w bok`, wystaje <= 0, `${wystaje} px`);
+        if (szer === 390) await zrzut(s, "ruch-profil-analizy-telefon", "#panel-analizy-ruchu");
+      }
+      await s.setViewportSize({ width: 1366, height: 900 });
+
+      // Otwarcie zapisanej: ustawienia i punkt gryfu wracają, zanim film policzy się od nowa.
+      await karta.locator("a", { hasText: "Otwórz w analizie ruchu" }).click();
+      await s.waitForSelector("#analizuj-zapisane:not([disabled])", { timeout: 15_000 });
+      sprawdz("zapisany przysiad otwiera się z ustawieniami: ćwiczenie, 100 kg, model, sztanga, notatka",
+        /Przysiad: Jan Przykładowy/.test((await s.textContent("#opis-zapisanego"))!) && await s.inputValue("#cwiczenie") === "przysiad"
+          && await s.inputValue("#obciazenie-kg") === "100" && await s.inputValue("#model-srodka") === "deleva-m"
+          && await s.isChecked("#ze-sztanga") && await s.inputValue("#notatka-zapisu") === "Pięty już na ziemi.");
+      await s.click("#analizuj-zapisane");
+      await s.waitForSelector("#panel-zaznaczania:not(.ukryty)", { timeout: 15_000 });
+      const punkt = (await stanEkranu(s)).sztanga.zaznaczanie;
+      sprawdz("…„Analizuj” pokazuje klatkę 1 z zapisanym końcem gryfu",
+        punkt?.x !== null && Math.abs(punkt.x - a1.wyniki.ustawienia.sztanga.x) < 0.05, JSON.stringify(punkt));
+
+      // „Nowa analiza ruchu” z profilu — klient od razu wybrany.
+      await s.goto(`${adres}/ruch/?klient=${encodeURIComponent(k1.klient.id)}`);
+      await s.setInputFiles("#plik-analizy", plikHigh);
+      await s.waitForSelector("#panel-zapisu:not(.ukryty)");
+      sprawdz("wejście z profilu: klient od razu wybrany", await s.inputValue("#klient-zapisu") === k1.klient.id);
+    }
 
     // ── nagranie kamerą ───────────────────────────────────────────
     console.log("\n  Nagranie kamerą");

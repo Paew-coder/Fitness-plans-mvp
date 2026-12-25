@@ -330,8 +330,8 @@ td.wartosc-poza { color: var(--zle); font-weight: 600; }
 .wykres-biegu-svg .kursor-biegu { stroke: var(--tekst); stroke-width: 1.5; opacity: .6; }
 .pozycja-legendy { display: inline-flex; align-items: center; gap: .25rem; margin-right: .8rem; font-size: .78rem; color: var(--tekst-slaby); }
 .kropka-legendy { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; }
-label.notatka-biegu { display: flex; margin: .6rem 0; }
-label.notatka-biegu textarea { width: 100%; box-sizing: border-box; font: inherit; text-transform: none; letter-spacing: normal;
+label.notatka-zapisu { display: flex; margin: .6rem 0; }
+label.notatka-zapisu textarea { width: 100%; box-sizing: border-box; font: inherit; text-transform: none; letter-spacing: normal;
   padding: .45rem .55rem; border-radius: 6px; border: 1px solid var(--linia-mocna); background: var(--plaszczyzna); color: var(--tekst); }
 .przelacznik-biegu { flex-direction: row; align-items: center; gap: .45rem; margin-bottom: .6rem; font-family: var(--sans);
   text-transform: none; letter-spacing: normal; font-size: .9rem; color: var(--tekst); }

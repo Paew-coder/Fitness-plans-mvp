@@ -1,14 +1,10 @@
 /**
  * Analiza biegu — ekran (05.12.2026). Liczenie w `bieg.js`; tu panele,
- * rysunek na obrazie, wykres podskakiwania i zapis u klienta.
+ * rysunek na obrazie i wykres podskakiwania. Zapis u klienta — wspólny
+ * z przysiadem, w `zapis-u-klienta.js` (25.12.2026).
  *
  * Wejście z konsoli: „Analiza biegu” → `/ruch/?tryb=bieg` (ćwiczenie „Bieg”,
- * nagrywanie do 120 kl./s, pola wzrost / prędkość bieżni / płeć). Zapisana
- * analiza z profilu klienta: `/ruch/?tryb=bieg&bieg=<id>` — film z serwera,
- * „Analizuj”, a zapis aktualizuje wyniki.
- *
- * Wszystko, co liczy MediaPipe, dzieje się w przeglądarce trenera; na serwer
- * idzie film i podsumowanie, dopiero po „Zapisz analizę u klienta”.
+ * nagrywanie do 120 kl./s, pola wzrost / prędkość bieżni / płeć).
  */
 import { analizaBiegu, JAK_NAGRAC_BIEG, NORMY_BIEGU, ocenaNormy, podsumowanieBiegu } from "./bieg.js";
 
@@ -29,14 +25,11 @@ const OPIS_OCENY = { dobrze: "w normie", uwaga: "na granicy", poza: "poza normą
 
 /**
  * @param {object} e — ekran analizy: `sesja()`, `biezaca()`, `pokazKlatke(i)`,
- *   `plikFilmu()` (ostatnio wczytany film), `otworzPlik(plik)`, `rysuj()`,
- *   `profil()` (bieżący profil ćwiczenia).
+ *   `rysuj()`, `profil()` (bieżący profil ćwiczenia).
  */
 export function ustawBieg(e) {
-  const parametry = new URLSearchParams(location.search);
-  const tryb = parametry.get("tryb") === "bieg";
-  const zapisana = parametry.get("bieg");
-  const stan = { wynik: null, zapisanaId: zapisana, klientZapisu: null };
+  const tryb = new URLSearchParams(location.search).get("tryb") === "bieg";
+  const stan = { wynik: null };
 
   const opcje = () => {
     const wzrost = Number($("#wzrost-biegacza").value);
@@ -86,35 +79,6 @@ export function ustawBieg(e) {
     $(id).addEventListener("change", () => { if (e.sesja() && jestBieg()) przelicz(); });
   }
 
-  // ── zapisana analiza z profilu klienta ───────────────────────────
-  if (zapisana) {
-    const baner = $("#baner-biegu");
-    const przycisk = $("#analizuj-zapisany-bieg");
-    baner.classList.remove("ukryty");
-    (async () => {
-      try {
-        const meta = await (await fetch(`/api/analizy-biegu/${encodeURIComponent(zapisana)}`, { cache: "no-store" })).json();
-        if (meta.blad) throw new Error(meta.blad);
-        stan.klientZapisu = { id: meta.klientId, nazwa: meta.klient };
-        $("#opis-zapisanego-biegu").textContent = `Analiza biegu: ${meta.klient ?? "klient"} · ${new Date(meta.data).toLocaleDateString("pl-PL")}`;
-        if (meta.wyniki?.wzrostCm) $("#wzrost-biegacza").value = meta.wyniki.wzrostCm;
-        if (meta.wyniki?.predkoscKmh) $("#predkosc-biezni").value = String(meta.wyniki.predkoscKmh).replace(".", ",");
-        if (meta.notatka) $("#notatka-biegu").value = meta.notatka;
-        const r = await fetch(`/api/analizy-biegu/${encodeURIComponent(zapisana)}/film`, { cache: "no-store" });
-        if (!r.ok) throw new Error("Nie udało się pobrać filmu.");
-        const blob = await r.blob();
-        const plik = new File([blob], `bieg-${new Date(meta.data).toISOString().slice(0, 10)}.${blob.type.includes("webm") ? "webm" : "mp4"}`, { type: blob.type });
-        przycisk.disabled = false;
-        przycisk.textContent = "Analizuj nagranie";
-        przycisk.onclick = () => e.otworzPlik(plik);
-        rysujWyborKlienta();
-      } catch (b) {
-        przycisk.textContent = "Nie udało się wczytać";
-        $("#opis-zapisanego-biegu").textContent = b.message;
-      }
-    })();
-  }
-
   // ── liczenie i panele ────────────────────────────────────────────
   function przelicz() {
     // Ćwiczenie mogło przyjść z wczytanej analizy (bez zmiany listy) — pola i pas śródstopia wg niego.
@@ -122,7 +86,6 @@ export function ustawBieg(e) {
     const s = e.sesja();
     stan.wynik = s && jestBieg() ? analizaBiegu(s, opcje()) : null;
     $("#panel-biegu").classList.toggle("ukryty", !stan.wynik);
-    $("#panel-zapisu-biegu").classList.toggle("ukryty", !stan.wynik);
     if (!stan.wynik) return;
     rysujWyniki();
     rysujStrony();
@@ -438,78 +401,15 @@ export function ustawBieg(e) {
   }
   $("#pokaz-bieg").addEventListener("change", () => e.rysuj());
 
-  // ── zapis u klienta ──────────────────────────────────────────────
-  let klienci = [];
-  async function rysujWyborKlienta() {
-    const wybor = $("#klient-biegu");
-    if (stan.klientZapisu) {
-      wybor.replaceChildren(new Option(stan.klientZapisu.nazwa ?? "klient", stan.klientZapisu.id));
-      wybor.disabled = true;
-      $("#zapisz-bieg").textContent = "Zaktualizuj wyniki w zapisie";
-      return;
-    }
-    try { klienci = await (await fetch("/api/klienci", { cache: "no-store" })).json(); } catch { klienci = []; }
-    const poprzedni = wybor.value;
-    wybor.replaceChildren(new Option("— wybierz klienta —", ""),
-      ...klienci.map((k) => new Option(k.nazwa, k.id)), new Option("➕ nowy klient…", "__nowy"));
-    wybor.value = poprzedni && [...wybor.options].some((o) => o.value === poprzedni) ? poprzedni : "";
-    $("#nowy-klient-biegu-pole").classList.toggle("ukryty", wybor.value !== "__nowy");
+  /** Pola z zapisanej analizy — przed ponownym liczeniem filmu. */
+  function przywroc(wyniki) {
+    if (wyniki?.wzrostCm) $("#wzrost-biegacza").value = wyniki.wzrostCm;
+    if (wyniki?.predkoscKmh) $("#predkosc-biezni").value = String(wyniki.predkoscKmh).replace(".", ",");
+    pokazUstawienia();
   }
-  $("#klient-biegu").addEventListener("change", () => {
-    $("#nowy-klient-biegu-pole").classList.toggle("ukryty", $("#klient-biegu").value !== "__nowy");
-    if ($("#klient-biegu").value === "__nowy") $("#nowy-klient-biegu").focus();
-  });
-  const stanZapisu = (tekst, link = null) => {
-    const s = $("#stan-zapisu-biegu");
-    s.replaceChildren(tekst);
-    if (link) {
-      const a = el("a", "", link.tekst);
-      a.href = link.href;
-      s.append(" ", a);
-    }
-  };
-  $("#zapisz-bieg").addEventListener("click", async () => {
-    if (!stan.wynik) return;
-    const b = $("#zapisz-bieg");
-    const wyniki = podsumowanieBiegu(stan.wynik, opcje());
-    const notatka = $("#notatka-biegu").value;
-    b.disabled = true;
-    try {
-      let id = stan.zapisanaId;
-      let klientId = stan.klientZapisu?.id;
-      if (!id) {
-        const plik = e.plikFilmu();
-        if (!plik) throw new Error("Brak filmu — nagraj albo wgraj bieg jeszcze raz.");
-        const wybor = $("#klient-biegu").value;
-        const nowy = $("#nowy-klient-biegu").value.trim();
-        if (!wybor) throw new Error("Wybierz klienta albo „➕ nowy klient…”.");
-        if (wybor === "__nowy" && !nowy) throw new Error("Wpisz imię i nazwisko nowego klienta.");
-        const zapytanie = wybor === "__nowy" ? `nowyKlient=${encodeURIComponent(nowy)}` : `klientId=${encodeURIComponent(wybor)}`;
-        stanZapisu(`Wysyłam film (${liczba(plik.size / 1048576, 1)} MB)…`);
-        const r = await fetch(`/api/analizy-biegu?${zapytanie}`, {
-          method: "POST", headers: { "content-type": (plik.type || "video/mp4").split(";")[0] }, body: plik,
-        });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.blad ?? "Nie udało się zapisać.");
-        id = d.id;
-        klientId = d.klientId;
-        stan.zapisanaId = id;
-        stan.klientZapisu = { id: d.klientId, nazwa: d.klient };
-      }
-      const r = await fetch(`/api/analizy-biegu/${encodeURIComponent(id)}`, {
-        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ wyniki, notatka }),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.blad ?? "Nie udało się zapisać wyników.");
-      stanZapisu(`✓ Zapisano u: ${d.klient}.`, { tekst: "Otwórz profil klienta →", href: `/?klient=${encodeURIComponent(klientId)}&zakladka=analiza` });
-      rysujWyborKlienta();
-    } catch (err) {
-      stanZapisu(err.message);
-    } finally {
-      b.disabled = false;
-    }
-  });
-  if (!zapisana) rysujWyborKlienta();
 
-  return { przelicz, rysujNaklad, wynik: () => stan.wynik, zapisana: () => stan.zapisanaId };
+  return {
+    przelicz, rysujNaklad, przywroc, wynik: () => stan.wynik,
+    podsumowanie: () => podsumowanieBiegu(stan.wynik, opcje()),
+  };
 }

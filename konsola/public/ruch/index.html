@@ -20,10 +20,10 @@
   </header>
 
   <section class="panel" id="panel-zrodla">
-    <div class="nagranie-klienta-baner ukryty" id="baner-biegu">
-      <strong id="opis-zapisanego-biegu">Analiza biegu z profilu klienta</strong>
+    <div class="nagranie-klienta-baner ukryty" id="baner-zapisu">
+      <strong id="opis-zapisanego">Analiza z profilu klienta</strong>
       <span>Film zapisany u klienta. „Analizuj” liczy wszystko od nowa; „Zaktualizuj wyniki w zapisie” na dole zapisze nowe liczby.</span>
-      <button id="analizuj-zapisany-bieg" type="button" class="glowny" disabled>Wczytuję film…</button>
+      <button id="analizuj-zapisane" type="button" class="glowny" disabled>Wczytuję film…</button>
     </div>
     <div class="nagranie-klienta-baner ukryty" id="baner-klienta">
       <strong id="opis-nagrania-klienta">Nagranie klienta</strong>
@@ -222,25 +222,29 @@
           </details>
         </section>
 
-        <section class="panel ukryty" id="panel-zapisu-biegu">
+        <section class="panel ukryty" id="panel-zapisu">
           <h2>Zapisz u klienta</h2>
           <div class="rzad-zrodla">
             <label>Klient
-              <select id="klient-biegu"></select>
+              <select id="klient-zapisu"></select>
             </label>
-            <label class="ukryty" id="nowy-klient-biegu-pole">Imię i nazwisko nowego klienta
-              <input id="nowy-klient-biegu" type="text" maxlength="80" autocomplete="off" placeholder="np. Jan Przykładowy">
+            <label class="ukryty" id="nowy-klient-pole">Imię i nazwisko nowego klienta
+              <input id="nowy-klient" type="text" maxlength="80" autocomplete="off" placeholder="np. Jan Przykładowy">
+            </label>
+            <label class="ukryty" id="nazwa-ruchu-pole">Nazwa ćwiczenia
+              <input id="nazwa-ruchu" type="text" maxlength="80" autocomplete="off" placeholder="np. martwy ciąg">
             </label>
           </div>
-          <label class="notatka-biegu">Notatka (widzisz tylko Ty)
-            <textarea id="notatka-biegu" rows="2" maxlength="2000"></textarea>
+          <label class="notatka-zapisu">Notatka (widzisz tylko Ty)
+            <textarea id="notatka-zapisu" rows="2" maxlength="2000"></textarea>
           </label>
           <div class="rzad-zrodla">
-            <button id="zapisz-bieg" type="button" class="glowny">Zapisz analizę u klienta</button>
-            <span class="wskazowka" id="stan-zapisu-biegu"></span>
+            <button id="zapisz-u-klienta" type="button" class="glowny">Zapisz analizę u klienta</button>
+            <span class="wskazowka" id="stan-zapisu" role="status"></span>
           </div>
-          <p class="wskazowka">Na serwer idzie film i podsumowanie wyników; zobaczysz je w profilu klienta → Analiza → „Analizy biegu”.
-            Zrzuty z zaznaczeniami i film z kątami (z głosem) — w panelu „Film i zrzut z analizą” wyżej.</p>
+          <p class="wskazowka">Na serwer idzie film i podsumowanie wyników; zobaczysz je w profilu klienta → Analiza → „Analizy ruchu i biegu”.
+            Ręczne poprawki sztangi i sugerowane pozycje zachowa tylko plik z panelu „Zapis” na dole,
+            a kreski — zrzut albo film z panelu „Film i zrzut z analizą”.</p>
         </section>
 
         <section class="panel" id="panel-dla-klienta">

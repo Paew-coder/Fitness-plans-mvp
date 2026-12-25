@@ -8,7 +8,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
@@ -18,7 +18,8 @@ const pliki = readdirSync(PUBLIC).filter((p) => p.endsWith(".js"));
 /** `import { a, b } from "./x.js"` i `import "./x.js"`. */
 const importy = (plik: string) =>
   [...zrodlo(plik).matchAll(/^import (?:\{([^}]*)\} from )?"\.\/([^"]+)";/gm)]
-    .map((m) => ({ skad: m[2], nazwy: (m[1] ?? "").split(",").map((n) => n.trim()).filter(Boolean) }));
+    // Adres względem pliku — konsola bierze też moduły z podkatalogu `ruch/`.
+    .map((m) => ({ skad: posix.join(posix.dirname(plik), m[2]!), nazwy: (m[1] ?? "").split(",").map((n) => n.trim()).filter(Boolean) }));
 const eksporty = (plik: string) =>
   new Set([...zrodlo(plik).matchAll(/^export (?:async )?(?:function|const|let) ([\p{L}\w$]+)/gmu)].map((m) => m[1]));
 

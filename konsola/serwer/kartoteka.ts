@@ -43,7 +43,7 @@ export function kartotekaKlienta(trenerId: number, klientId: string) {
   // (szkic po cyklu), najnowszy z wpisami klienta; „Dziennik” — wszystkie cykle.
   const biezacy = aktywny ?? [...plany].reverse().find((p) => (p.wykonania ?? []).length > 0) ?? null;
   return {
-    // Analizy biegu przy kliencie, od najnowszych (05.12.2026).
+    // Analizy ruchu i biegu przy kliencie, od najnowszych (05.12.2026, przysiad 25.12.2026).
     analizyBiegu: analizyBiegu.analizyKlienta(trenerId, klientId)
       .map((a) => ({ ...a, ...(konwersja.przygotowywane(a.id) ? { przygotowywane: true } : {}) })),
     // Czy klient ma włączone powiadomienia na telefonie (29.11.2026); kiedy

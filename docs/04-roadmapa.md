@@ -1948,6 +1948,14 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Gdy GitHub przez godzinę nie poda wyniku testów, nowa wersja wchodzi bez niego (202) — zostaje.
     - W dokumentach zamiast listy klientów z początku projektu są oznaczenia „Klient B, C…”.
 
+209. **Zapis analizy przysiadu i innych ćwiczeń u klienta** (25.12.2026). Trener: „dodaj mi możliwość zapisywania też analizy ruchu / przysiadu w zakładce danego klienta”. Dotąd zapisywał się tylko bieg (165).
+    - „Zapisz u klienta” jest teraz przy każdej analizie: klient istniejący albo nowy, notatka, przy „Inne ćwiczenie” także nazwa. Na serwer idzie film i podsumowanie: kąty w najniższym punkcie każdego powtórzenia, głębokość, środek ciężkości, czasy; bez powtórzeń — zakres każdego kąta.
+    - W profilu: Analiza → Więcej analiz → „Analizy ruchu i biegu” (dawniej „Analizy biegu”). Link po zapisie otwiera od razu ten panel, a przyciski „Nowa analiza” i „Otwórz w analizie ruchu” przy nagraniu klienta podpowiadają jego nazwisko.
+    - „Otwórz w analizie ruchu” przywraca płeć, ciężar, stronę ciała i zaznaczony koniec gryfu; film liczy się od nowa. Ręczne poprawki toru sztangi zostają tylko w pliku .json.
+    - Kod osoby z badania nie trafia do profilu — obok nazwiska przestałby być anonimowy.
+    - Przy okazji poprawiony błąd zapisu biegu: po zapisaniu jednego filmu i wczytaniu następnego „Zapisz” podmieniało wyniki pierwszej osoby, a drugi film nie zapisywał się wcale. Teraz każde nagranie ma osobny wpis, a klient i notatka się czyszczą.
+    - Baza w wersji 24: kolumna `cwiczenie` w `analiza_biegu` (dotychczasowe wpisy to bieg). Limity te same co przy biegu: 400 MB na film, usuwanie po roku bez aktywności.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
