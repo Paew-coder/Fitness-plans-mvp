@@ -11,6 +11,7 @@ const CACHE = "trening-v117";
 const SZKIELET = [
   "/klient/index.html", "/klient/style.css", "/klient/app.js", "/klient/zapis.js", "/klient/karta-cwiczenia.js", "/klient/karta-cwiczenia.css",
   "/klient/stan.js", "/klient/pomocnicze.js",
+  "/klient/opis-serii.js",
   "/klient/angielski.js",
   "/klient/manifest.json",
   "/klient/ikona-180.png", "/klient/ikona-192.png", "/klient/ikona-512.png",
