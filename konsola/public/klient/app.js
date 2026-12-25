@@ -285,11 +285,16 @@ addEventListener("storage", (e) => { if (e.key?.endsWith(TOKEN)) pokazStanZapisu
  * z pola, a zablokowanie telefonu z pola nie wychodzi. Po powrocie — od razu
  * próba wysłania tego, co czeka.
  */
+let ukrytaOd = null;
 addEventListener("visibilitychange", () => {
+  const nieByloMs = !document.hidden && ukrytaOd ? Date.now() - ukrytaOd : 0;
+  ukrytaOd = document.hidden ? Date.now() : null;
   if (document.hidden) {
     const pole = document.activeElement;
     if (pole?.matches?.("input, textarea")) pole.blur();
   } else if (zapis.stan().czeka > 0) synchronizuj();
+  // Po dłuższej przerwie — świeży plan: klient mógł w tym czasie trenować z drugiego urządzenia.
+  else if (nieByloMs > 60_000 && widok) pobierzPlan().then(({ ok, swiezy }) => { if (ok && swiezy.planId) rysuj(); }).catch(() => {});
 });
 // Zapisy, które nie zmieściły się w pamięci telefonu, znikną razem ze stroną.
 addEventListener("beforeunload", (e) => {
@@ -2585,7 +2590,8 @@ function listaSerii(serie) {
  */
 function wyslijSerie(c, serie) {
   return wyslij("/odczucie",
-    { positionId: c.positionId, tydzien: biezacy.tydzien, serie },
+    // `bylo` — z czego ten ekran wychodził; serwer nie skasuje serii z drugiego urządzenia.
+    { positionId: c.positionId, tydzien: biezacy.tydzien, serie, bylo: serieWykonane(c) },
     () => {
       c.serieWykonane = serie;
       // Karta nie przerysowuje się po zapisie, więc po pierwszej odpowiedzi

@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore — moduł przeglądarki, zwykły JavaScript
-import { nalozCzekajace, utworzKolejke } from "../public/klient/zapis.js";
+import { nalozCzekajace, scalSerie, utworzKolejke } from "../public/klient/zapis.js";
 
 const TOKEN = "token-testowy";
 const KLUCZ = `kolejka-${TOKEN}`;
@@ -218,4 +218,15 @@ test("widok z serwera z tym, co jeszcze czeka: serie, ocena, notatka i koniec dn
   const obcy: any = nalozCzekajace(widok(), [{ ...seria(2), dane: { ...seria(2).dane, planId: "p0" } },
     { ...seria(2), dane: { ...seria(2).dane, resetOd: "2026-01-01" } }]);
   assert.equal(obcy.tygodnie[0].dni[0].cwiczenia[0].serieWykonane, null);
+});
+
+test("dwa urządzenia: zmienia się tylko to, co klient ruszył na tym ekranie", () => {
+  const [a, b, c, d] = [[60, 8], [60, 7], [55, 8], [50, 10]].map(([ciezar, powtorzenia]) => ({ ciezar, powtorzenia }));
+  const pusta = { ciezar: null, powtorzenia: null };
+  assert.deepEqual(scalSerie([], [a], []), [a]);
+  assert.deepEqual(scalSerie([a], [a, pusta, c], [a, b]), [a, b, c], "seria z drugiego urządzenia zostaje");
+  assert.deepEqual(scalSerie([a], [d], [a, b]), [d, b], "poprawka pierwszej nie rusza drugiej");
+  assert.deepEqual(scalSerie([a, b], [a], [a, b]), [a], "cofnięcie serii dalej ją kasuje");
+  assert.deepEqual(scalSerie([a], [a, c], [a, b]), [a, c], "ta sama seria w obu miejscach — później wysłana");
+  assert.deepEqual(scalSerie([], [a], [a]), [a], "ponowiony zapis niczego nie dubluje");
 });

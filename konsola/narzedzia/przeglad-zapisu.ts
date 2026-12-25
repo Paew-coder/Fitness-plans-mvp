@@ -304,6 +304,27 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await t.kontekst.close();
   });
 
+  // ── dwa urządzenia naraz ──────────────────────────────────────────
+  scenariusze.push(async () => {
+    const t = await nowy();
+    const tablet = await przegladarka.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+    const s2 = await tablet.newPage();
+    await s2.goto(adres + t.sciezka, { waitUntil: "networkidle" });
+    await t.wejdz(s2);
+    // Telefon wpisuje dwie serie, tablet — otwarty wcześniej — dopisuje trzecią.
+    await wpisz(t, 57.5, 8);
+    await wpisz(t, 57.5, 7);
+    await czekaj(async () => serie(await t.baza()).length === 2 && (await t.kolejka()) === 0);
+    const k = karta(t, 0, s2);
+    await k.getByRole("button", { name: /Wpisz serie ręcznie/ }).click();
+    const trzecia = k.locator(".wykonanie-pola .wiersz-serii").nth(2).locator("input");
+    await trzecia.nth(0).fill("55"); await trzecia.nth(1).fill("6"); await trzecia.nth(1).blur();
+    await czekaj(async () => serie(await t.baza())[2]?.powtorzenia === 6);
+    const lista = serie(await t.baza()).map((x: any) => `${x.ciezar}×${x.powtorzenia}`).join(" ");
+    sprawdz("telefon i tablet naraz: serie z obu urządzeń zostają", lista === "57.5×8 57.5×7 55×6", lista);
+    await tablet.close(); await t.kontekst.close();
+  });
+
   // ── 10. uszkodzona pamięć telefonu ────────────────────────────────
   scenariusze.push(async () => {
     const t = await nowy({ otworz: false });

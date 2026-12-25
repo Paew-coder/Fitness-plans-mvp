@@ -9,6 +9,9 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { execFileSync } from "node:child_process";
+// Ta sama reguła na serwerze i w telefonie — jeden plik.
+// @ts-ignore — moduł przeglądarki, zwykły JavaScript
+import { scalSerie } from "./public/klient/zapis.js";
 import { pipeline } from "node:stream";
 import { readFileSync, existsSync, statSync, writeFileSync, mkdtempSync, rmSync, createReadStream } from "node:fs";
 import { tmpdir } from "node:os";
@@ -2898,6 +2901,10 @@ const serwer = createServer(async (req, res) => {
         if ("serie" in cialoZadania) {
           const sprawdzone = sprawdzSerie(cialoZadania.serie, GRANICE);
           if ("blad" in sprawdzone) return blad(res, sprawdzone.blad);
+          // Dwa urządzenia naraz: zmieniamy tylko serie ruszone na tym ekranie.
+          // Starsza aplikacja nie przysyła `bylo` — wtedy lista jak dotąd w całości.
+          const bylo = Array.isArray(cialoZadania.bylo) ? sprawdzSerie(cialoZadania.bylo, GRANICE) : null;
+          if (bylo && !("blad" in bylo)) sprawdzone.serie = scalSerie(bylo.serie, sprawdzone.serie, serieWpisu(wpis) ?? []);
           const top = najciezsza(sprawdzone.serie);
           wpis.serie = sprawdzone.serie.length > 0 ? sprawdzone.serie : undefined;
           wpis.ciezarWykonany = top?.ciezar ?? undefined;

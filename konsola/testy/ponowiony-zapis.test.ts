@@ -75,6 +75,19 @@ for (const [nazwa, sciezka, dane] of [
   });
 }
 
+test("telefon i tablet naraz: seria wpisana na drugim nie znika; stara aplikacja działa jak dotąd", async () => {
+  const [a, b, c] = [[60, 8], [60, 7], [55, 8]].map(([ciezar, powtorzenia]) => ({ ciezar, powtorzenia }));
+  const cwiczenie = { ...zWoli, tydzien: 2 };
+  const serie = async () => (await api(`/api/plany/${id}`)).dane.zapisany.wykonania.find((w: any) => w.tydzien === 2).serie;
+  const wyslij = (cialo: object) => api(`/api/klient/${token}/odczucie`, "POST", { ...cwiczenie, ...cialo });
+  await wyslij({ serie: [a], bylo: [] });
+  await wyslij({ serie: [a, b], bylo: [a] });                                            // telefon
+  await wyslij({ serie: [a, { ciezar: null, powtorzenia: null }, c], bylo: [a] });       // tablet, nie widział drugiej serii
+  assert.deepEqual(await serie(), [a, b, c]);
+  await wyslij({ serie: [a] });                                                          // aplikacja sprzed zmiany
+  assert.deepEqual(await serie(), [a]);
+});
+
 test("zakończenie cyklu sprzed resetu planu nie zamyka planu zaczętego od nowa", async () => {
   await api(`/api/plany/${id}/reset`, "POST", {});
   const { zapisany } = (await api(`/api/plany/${id}`)).dane;

@@ -249,6 +249,26 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
   };
 }
 
+const pustaSeria = (s) => !s || (!s.ciezar && !s.powtorzenia);
+const taSama = (a, b) => (pustaSeria(a) && pustaSeria(b))
+  || ((a?.ciezar || null) === (b?.ciezar || null) && (a?.powtorzenia || null) === (b?.powtorzenia || null));
+
+/**
+ * Serie z dwóch urządzeń naraz (25.12.2026): telefon i tablet z tym samym planem.
+ *
+ * Zapis niesie całą listę serii, więc ekran otwarty wcześniej kasował to, co
+ * klient wpisał na drugim. `bylo` to lista, z której ten ekran wychodził:
+ * zmieniamy tylko serie, które klient na nim ruszył, resztę zostawiamy taką,
+ * jaka jest u trenera. Ta sama seria poprawiona w obu miejscach — wygrywa
+ * zapis, który przyszedł później. Używa tego serwer i `nalozCzekajace`.
+ */
+export function scalSerie(bylo, moje, teraz) {
+  const wynik = Array.from({ length: Math.max(bylo.length, moje.length, teraz.length) }, (_, i) =>
+    (taSama(bylo[i], moje[i]) ? teraz[i] : moje[i]) ?? { ciezar: null, powtorzenia: null });
+  while (wynik.length > 0 && pustaSeria(wynik.at(-1))) wynik.pop();
+  return wynik;
+}
+
 /**
  * Widok z serwera (albo starszy z pamięci) uzupełniony o to, co jeszcze czeka
  * w kolejce.
@@ -287,7 +307,9 @@ export function nalozCzekajace(widok, zadania) {
       if (sciezka === "/notatka") c.notatka = dane.tekst || null;
       if (sciezka === "/odczucie") {
         if ("feedback" in dane) c.feedback = dane.feedback || null;
-        if (Array.isArray(dane.serie)) c.serieWykonane = dane.serie;
+        if (Array.isArray(dane.serie)) {
+          c.serieWykonane = Array.isArray(dane.bylo) ? scalSerie(dane.bylo, dane.serie, c.serieWykonane ?? []) : dane.serie;
+        }
       }
     }
   }
