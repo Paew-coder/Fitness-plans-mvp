@@ -147,7 +147,9 @@ describe("instrukcja dla klienta (18.10.2026)", () => {
 
   test("podobny adres nie przechodzi za instrukcją — konsola dalej za hasłem", async () => {
     assert.equal((await fetch(`${adres}/instrukcjax`)).status, 401);
-    assert.equal((await fetch(`${adres}/app.js`)).status, 401);
+    for (const plik of ["/app.js", "/stan.js", "/nawigacja.js", "/kartoteka.js"]) {
+      assert.equal((await fetch(`${adres}${plik}`)).status, 401, plik);
+    }
   });
 });
 
