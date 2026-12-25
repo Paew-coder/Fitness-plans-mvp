@@ -4,9 +4,9 @@
  * notatka” — z zapisem notatki — rysuje `notatkaINagrania` w `app.js`.
  */
 
-import { otworz, rysuj, zapiszWidokLokalnie } from "./akcje.js";
+import { otworz, przyjmijWidok, rysujGdyMozna } from "./akcje.js";
 import { $, el, numerTygodnia, okienko } from "./pomocnicze.js";
-import { TOKEN, ustawBiezacy, ustawWidok, widok } from "./stan.js";
+import { TOKEN, ustawBiezacy, widok } from "./stan.js";
 
 /**
  * Uwaga trenera do ćwiczenia (30.10.2026) — zwinięta, rozwija się dotknięciem.
@@ -178,8 +178,8 @@ export function kartaNagrania(n) {
       const odp = await fetch(`/api/klient/${TOKEN}/nagranie?id=${encodeURIComponent(n.id)}`, { method: "DELETE" });
       if (!odp.ok) throw new Error();
       const nowy = await odp.json();
-      if (nowy?.tygodnie) { ustawWidok(nowy); zapiszWidokLokalnie(); }
-      rysuj();
+      if (nowy?.tygodnie) przyjmijWidok(nowy);
+      rysujGdyMozna();
     } catch {
       alert("Nie udało się usunąć — sprawdź zasięg i spróbuj jeszcze raz.");
     }
@@ -219,10 +219,9 @@ export async function wyslijNagranieKlienta(c, tydzien, plikWideo, postep) {
     let odp = null;
     try { odp = JSON.parse(xhr.responseText); } catch { /* nie JSON */ }
     if (xhr.status >= 200 && xhr.status < 300 && odp?.tygodnie) {
-      ustawWidok(odp);
-      zapiszWidokLokalnie();
+      przyjmijWidok(odp);
       otwarteNotatki.add(`${c.positionId}/${tydzien}`);
-      rysuj();
+      rysujGdyMozna();
     } else {
       komunikatNagrania(postep, odp?.blad ?? "Nie udało się wysłać nagrania. Spróbuj jeszcze raz.");
     }

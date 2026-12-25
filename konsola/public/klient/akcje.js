@@ -8,8 +8,8 @@
  * stąd i wołają jak zwykłe funkcje — zawsze po dotknięciu albo po odpowiedzi
  * serwera, nigdy w chwili wczytywania pliku.
  */
-export let wyslij, rysuj, otworz, zapiszWidokLokalnie, rysujPanel;
+export let wyslij, rysuj, rysujGdyMozna, przyjmijWidok, otworz, rysujPanel;
 
 export function podlaczAkcje(akcje) {
-  ({ wyslij, rysuj, otworz, zapiszWidokLokalnie, rysujPanel } = akcje);
+  ({ wyslij, rysuj, rysujGdyMozna, przyjmijWidok, otworz, rysujPanel } = akcje);
 }

@@ -25,7 +25,7 @@ import {
 } from "./opis-serii.js";
 import { rysujPomiary } from "./pomiary.js";
 import {
-  $, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko, zeZnakiem,
+  $, czytaj, dopisekTygodnia, el, liczba, nazwaDnia, numerTygodnia, odmiana, okienko, pisz, zeZnakiem,
 } from "./pomocnicze.js";
 import { KLUCZ_HISTORII, rysujHistorie, wczytajHistorie } from "./postep.js";
 import {
@@ -40,10 +40,10 @@ import {
   licznikPrzerw, panelPrzerwy, przelacznikPrzerw, uruchomOdliczanie, zatrzymajOdliczanie, zostaloSekund,
 } from "./przerwa.js";
 import { biezacy, dzienBiezacy, pierwszyNiezrobiony, TOKEN, tydzienWidoku, ustawBiezacy } from "./stan.js";
-import { nalozCzekajace, utworzKolejke } from "./zapis.js";
+import { bezOdrzuconych, nalozCzekajace, noweId, utworzKolejke } from "./zapis.js";
 
 // Ekrany z osobnych plików wołają te funkcje przez `akcje.js`.
-podlaczAkcje({ wyslij, rysuj, otworz, zapiszWidokLokalnie, rysujPanel });
+podlaczAkcje({ wyslij, rysuj, rysujGdyMozna, przyjmijWidok, otworz, rysujPanel });
 
 /** Plan na ekranie. Podmienia go zapis i start aplikacji; ekrany czytają go ze `stan.js`. */
 export let widok = null;
@@ -99,6 +99,11 @@ let zapisow = 0;
 /** Ostatnia próba się nie udała i coś czeka — pasek zostaje, dopóki nie wyjdzie. */
 let zalega = false;
 let linkNieaktualny = false;
+/** Ile prób wysłania trwa — „Wysyłam…” tylko wtedy, gdy naprawdę coś wychodzi. */
+let trwaProb = 0;
+/** Karty, z których klient wpisywał serie: po odmowie serwera poprawiamy ich punkt wyjścia. */
+const kartySerii = new Map();
+let bylaOdmowa = false;
 /** Krótkie potwierdzenie na pasku („✓ Trening zapisany u trenera”). */
 let potwierdzenie = null;
 let zegarPotwierdzenia = null;
@@ -141,6 +146,7 @@ const zapis = utworzKolejke({
     getItem: (k) => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
     removeItem: (k) => localStorage.removeItem(k),
+    klucze: () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(Boolean),
   },
   pobierz: (...a) => fetch(...a),
   zwolnij: zwolnijPamiec,
@@ -151,8 +157,55 @@ const zapis = utworzKolejke({
 
 function przyjmijWidok(swiezy) {
   widok = nalozCzekajace(swiezy, zapis.zadania());
+  linkNieaktualny = false;
+  if (bylaOdmowa) {
+    bylaOdmowa = false;
+    for (const { c, tydzien } of kartySerii.values()) {
+      const teraz = widok.tygodnie?.find((t) => t.tydzien === tydzien)?.dni
+        .flatMap((d) => d.cwiczenia ?? []).find((x) => x.positionId === c.positionId);
+      if (teraz && teraz !== c) c.serieWykonane = bezOdrzuconych(serieWykonane(c), serieWykonane(teraz));
+    }
+  }
   zapiszWidokLokalnie();
   ustawJezyk(widok.jezyk);
+}
+
+// ── rysowanie, które nie przeszkadza w pisaniu ─────────────────────
+//
+// Próby wysłania wracają same (25.12.2026), więc odpowiedź z serwera przychodzi
+// także wtedy, gdy klient akurat pisze: przerysowanie kasowało notatkę w połowie
+// zdania i ucinało wpisywaną liczbę. Czekamy, aż skończy.
+const POLA_TEKSTU = 'input[type="number"], input[type="text"], textarea';
+/** Pola z tekstem, którego jeszcze nigdzie nie zapisaliśmy. */
+const niezapisanePola = new Set();
+addEventListener("input", (e) => { if (e.target.matches?.(POLA_TEKSTU) && !e.target.matches(".pole-notatki")) niezapisanePola.add(e.target); });
+// Ciężar TOP SETU zapisuje się przy wyjściu z pola; wiersze serii pilnują się same (`polaWykonania`).
+addEventListener("change", (e) => { if (e.target.closest?.(".inny-ciezar")) niezapisanePola.delete(e.target); });
+
+function klientPisze() {
+  if (document.activeElement?.matches?.(POLA_TEKSTU)) return true;
+  for (const p of niezapisanePola) if (!p.isConnected || p.value === "") niezapisanePola.delete(p);
+  return [...niezapisanePola].some((p) => p.getClientRects().length > 0);
+}
+
+/** Zamiast planu stoi sam komunikat (patrz `komunikat`) — nie ma czego rysować. */
+let samKomunikat = false;
+let widokPrzyKomunikacie = null;
+/** Rysowanie odłożone do chwili, gdy klient skończy pisać. */
+let odlozone = null;
+function rysujGdyMozna({ pomiary = true } = {}) {
+  if (samKomunikat) {
+    // Zamiast planu stoi sam komunikat, a plan właśnie przyszedł — otwieramy aplikację od nowa.
+    if (widok && widok !== widokPrzyKomunikacie) location.reload();
+    return;
+  }
+  if (klientPisze()) { odlozone = { pomiary: pomiary || Boolean(odlozone?.pomiary) }; return; }
+  odlozone = null;
+  rysuj({ pomiary });
+}
+for (const z of ["focusout", "click"]) {
+  // Z zapasem: podmiana karty między dotknięciem a kliknięciem zjadłaby przycisk.
+  addEventListener(z, () => { if (odlozone) setTimeout(() => { if (odlozone) rysujGdyMozna(odlozone); }, 400); });
 }
 
 /**
@@ -203,8 +256,10 @@ function pokazStanZapisu() {
   if (czeka === 0) zalega = false;
   else if (!wysyla && przyczyna) zalega = true;
 
+  const wychodzi = !zalega && (wysyla || trwaProb > 0);
+  odswiezSledzone(wychodzi);
   const [napis, rodzaj] = niezapisane.length > 0 ? ["⚠ Nie wszystko zapisane", "blad"]
-    : czeka > 0 ? (zalega ? ["⏳ Czeka na wysłanie", "czeka"] : ["⏳ Wysyłam…", "wysyla"])
+    : czeka > 0 ? (wychodzi ? ["⏳ Wysyłam…", "wysyla"] : ["⏳ Czeka na wysłanie", "czeka"])
       : ["✓ Zapisane u trenera", "ok"];
   for (const e of document.querySelectorAll(".stan-zapisu")) {
     if (e.textContent !== napis && e.dataset.stan !== rodzaj) e.textContent = napis;
@@ -224,24 +279,30 @@ function pokazStanZapisu() {
     wysokosc();
   };
   const siec = navigator.onLine !== false;
-  if (niezapisane.length > 0) {
+  // Pełna pamięć pierwsza: tylko tu zamknięcie aplikacji kasuje trening.
+  const pelnaPamiec = ulotnych > 0 && zalega;
+  const link = linkNieaktualny || (czeka > 0 && przyczyna === "link") ? "Link nieaktualny. Poproś trenera o nowy." : null;
+  const zaleglosci = !zalega ? null : zapis.zadania().some((z) => z.sciezka === "/dzien")
+    ? (siec ? "⏳ Trening zapisany w telefonie, ale jeszcze nie u trenera. Próbuję ponownie."
+      : "⏳ Trening zapisany w telefonie — wyśle się, gdy wróci internet.")
+    : siec ? `⏳ ${wpisow(czeka)} na wysłanie. Próbuję ponownie.` : `⏳ ${wpisow(czeka)} na internet. Są zapisane w telefonie.`;
+  if (niezapisane.length > 0 && !pelnaPamiec) {
     const n = niezapisane.at(-1);
     const rozumiem = el("button", "", "Rozumiem");
     rozumiem.type = "button";
     rozumiem.onclick = () => zapis.potwierdzNiezapisane();
     const nazwa = el("span", "", czegoDotyczy(n));
     const ile = niezapisane.length > 1 ? [el("span", "", `i jeszcze ${niezapisane.length - 1}`)] : [];
-    pokaz("blad", el("strong", "", "⚠ Nie zapisano:"), nazwa, ...ile, el("p", "", n.powod), rozumiem);
-  } else if (ulotnych > 0 && zalega) {
+    // Odmowa sprzed chwili nie zasłania tego, że coś innego jeszcze czeka.
+    const obok = link ?? zaleglosci;
+    pokaz("blad", el("strong", "", "⚠ Nie zapisano:"), nazwa, ...ile, el("p", "", n.powod),
+      ...(obok ? [el("p", "", obok)] : []), rozumiem);
+  } else if (pelnaPamiec) {
     pokaz("blad", "⚠ Pamięć telefonu jest pełna — nie zamykaj aplikacji, dopóki trening się nie wyśle.");
-  } else if (linkNieaktualny || (czeka > 0 && przyczyna === "link")) {
-    pokaz("blad", "Link nieaktualny. Poproś trenera o nowy.");
-  } else if (zalega) {
-    const trening = zapis.zadania().some((z) => z.sciezka === "/dzien");
-    pokaz("", trening
-      ? (siec ? "⏳ Trening zapisany w telefonie, ale jeszcze nie u trenera. Próbuję ponownie."
-        : "⏳ Trening zapisany w telefonie — wyśle się, gdy wróci internet.")
-      : siec ? `⏳ ${wpisow(czeka)} na wysłanie. Próbuję ponownie.` : `⏳ ${wpisow(czeka)} na internet. Są zapisane w telefonie.`);
+  } else if (link) {
+    pokaz("blad", link);
+  } else if (zaleglosci) {
+    pokaz("", zaleglosci);
   } else if (!siec) {
     pokaz("", TEKST_OFFLINE);
   } else if (potwierdzenie) {
@@ -252,6 +313,20 @@ function pokazStanZapisu() {
   }
 }
 
+/**
+ * Napis przy samym wpisie (notatka, waga): „Zapisane” dopiero, gdy jest u trenera.
+ * Zmienia się razem ze stanem kolejki, także gdy wysyłka uda się później.
+ */
+let sledzone = [];
+function odswiezSledzone(wychodzi) {
+  sledzone = sledzone.filter((s) => {
+    const los = zapis.los(s.id);
+    s.pokaz(los === "czeka" ? (wychodzi ? "⏳ Wysyłam…" : "⏳ Czeka na wysłanie")
+      : los === "odrzucone" ? "⚠ Nie zapisano" : s.zapisane);
+    return los === "czeka";
+  });
+}
+
 function potwierdz(tekst) {
   potwierdzenie = tekst;
   clearTimeout(zegarPotwierdzenia);
@@ -259,26 +334,32 @@ function potwierdz(tekst) {
   pokazStanZapisu();
 }
 
-/** Coraz rzadziej, ale do skutku — dotąd próba wracała dopiero przy następnym zapisie albo po powrocie sieci. */
+/**
+ * Coraz rzadziej, ale do skutku — dotąd próba wracała dopiero przy następnym zapisie albo po powrocie sieci.
+ * Rzadziej tylko po próbach z zegara: kilka serii wpisanych podczas awarii nie odsuwa następnej o pięć minut.
+ */
 const PONAWIANIE_S = [10, 20, 40, 80, 160, 300];
 let nieudanych = 0;
 let zegarPonowienia = null;
 function zaplanujPonowienie(wyslane) {
   clearTimeout(zegarPonowienia);
   if (wyslane) { nieudanych = 0; return; }
-  const za = PONAWIANIE_S[Math.min(nieudanych++, PONAWIANIE_S.length - 1)];
-  zegarPonowienia = setTimeout(() => synchronizuj(), za * 1000);
+  const za = PONAWIANIE_S[Math.min(nieudanych, PONAWIANIE_S.length - 1)];
+  zegarPonowienia = setTimeout(() => { nieudanych++; synchronizuj(); }, za * 1000);
 }
 
 /** Zwraca `true`, gdy nic już nie czeka. */
 async function synchronizuj(odswiez = true) {
   const zalegalo = zalega;
-  const { wyslane, odrzucone } = await zapis.wyslij();
+  trwaProb++;
+  pokazStanZapisu();
+  const { wyslane, odrzucone } = await zapis.wyslij().finally(() => { trwaProb--; });
+  pokazStanZapisu();
   zaplanujPonowienie(wyslane);
   if (wyslane && zalegalo && !odrzucone && !potwierdzenie) potwierdz("✓ Wszystko zapisane u trenera");
   // Serwer czegoś nie przyjął, a ekran pokazuje to jak zapisane — bierzemy prawdę z serwera.
-  if (odrzucone > 0) await pobierzPlan().catch(() => null);
-  if (wyslane && odswiez) rysuj();
+  if (odrzucone > 0) { bylaOdmowa = true; await pobierzPlan().catch(() => null); }
+  if ((wyslane && odswiez) || odrzucone > 0) rysujGdyMozna();
   return wyslane;
 }
 
@@ -286,13 +367,30 @@ async function synchronizuj(odswiez = true) {
  * Plan z serwera. `null` — brak odpowiedzi z planem; w trakcie pobierania
  * klient coś zapisał — zostaje to, co jest na ekranie.
  */
-async function pobierzPlan() {
+async function pobierzPlan(ktory = 1) {
   const przed = zapisow;
-  const odp = await fetch(`/api/klient/${TOKEN}`);
-  linkNieaktualny = odp.status === 404;
-  if (!odp.ok) return { ok: false };
-  const swiezy = await odp.json();
-  if (swiezy.planId && (zapisow === przed || !widok)) przyjmijWidok(swiezy);
+  const czekaly = zapis.zadania();
+  // Bez limitu wiszące pobieranie wstrzymywało wysyłkę zaległych wpisów. Kto
+  // nie ma jeszcze planu w telefonie, czeka dłużej — nie ma mu czego pokazać.
+  const przerwij = new AbortController();
+  const zegar = setTimeout(() => przerwij.abort(), widok ? 15_000 : 60_000);
+  let swiezy;
+  try {
+    const odp = await fetch(`/api/klient/${TOKEN}`, { signal: przerwij.signal });
+    linkNieaktualny = odp.status === 404;
+    if (!odp.ok) return { ok: false };
+    swiezy = await odp.json();
+  } finally {
+    clearTimeout(zegar);
+  }
+  zapis.przejmijPoStarymLinku(swiezy.planId);
+  if (swiezy.planId && (zapisow === przed || !widok)) {
+    // Zaległe wpisy wyszły, gdy plan był w drodze: ta odpowiedź może być sprzed
+    // nich. Przyjęta — zdjęłaby je z ekranu, a następna seria nadpisałaby je u trenera.
+    if (!zapis.wyszloZ(czekaly)) przyjmijWidok(swiezy);
+    else if (ktory < 4) return pobierzPlan(ktory + 1);
+    else if (!widok) przyjmijWidok(swiezy);
+  }
   return { ok: true, swiezy };
 }
 
@@ -312,10 +410,13 @@ addEventListener("visibilitychange", () => {
   ukrytaOd = document.hidden ? Date.now() : null;
   if (document.hidden) {
     const pole = document.activeElement;
-    if (pole?.matches?.("input, textarea")) pole.blur();
+    // Blady wiersz to jeszcze nie seria: „6” z „60” nie może pójść do trenera
+    // jako 6 kg × powtórzenia z propozycji. Zostaje szkicem — patrz `polaWykonania`.
+    if (pole?.closest?.(".wiersz-serii.proponowana")) pole.dispatchEvent(new Event("zostawSzkic", { bubbles: true }));
+    else if (pole?.matches?.("input, textarea")) pole.blur();
   } else if (zapis.stan().czeka > 0) synchronizuj();
   // Po dłuższej przerwie — świeży plan: klient mógł w tym czasie trenować z drugiego urządzenia.
-  else if (nieByloMs > 60_000 && widok) pobierzPlan().then(({ ok, swiezy }) => { if (ok && swiezy.planId) rysuj(); }).catch(() => {});
+  else if (nieByloMs > 60_000 && widok) pobierzPlan().then(({ ok, swiezy }) => { if (ok && swiezy.planId) rysujGdyMozna(); }).catch(() => {});
 });
 // Zapisy, które nie zmieściły się w pamięci telefonu, znikną razem ze stroną.
 addEventListener("beforeunload", (e) => {
@@ -327,7 +428,10 @@ addEventListener("beforeunload", (e) => {
 // `odswiez: false` zostawia ekran w spokoju. Potrzebne tam, gdzie klient
 // właśnie pisze: przerysowanie podmieniłoby pole pod palcem i na telefonie
 // zamknęłoby klawiaturę w połowie wpisywania.
-async function wyslij(sciezka, dane, zmienLokalnie, { odswiez = true } = {}) {
+//
+// `sledz` — napis przy wpisie, który ma iść za jego losem (patrz `odswiezSledzone`).
+// Zwraca los zapisu: „zapisane”, „czeka” albo „odrzucone”.
+async function wyslij(sciezka, dane, zmienLokalnie, { odswiez = true, sledz = null } = {}) {
   // Najpierw kolejka, potem ekran (25.12.2026): przy pełnej pamięci zapis do
   // kolejki się wywracał, a klient widział już zakończony trening.
   //
@@ -337,11 +441,14 @@ async function wyslij(sciezka, dane, zmienLokalnie, { odswiez = true } = {}) {
   // I znacznik resetu planu, który telefon widział — zapis sprzed „↺ Resetuj
   // plan” serwer odrzuci, zamiast przywrócić wyczyszczony trening.
   zapisow++;
-  zapis.dodaj({ sciezka, opis: czegoDotyczy({ sciezka, dane }), dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
+  const id = noweId();
+  if (sledz) sledzone.push({ id, ...sledz });
+  zapis.dodaj({ id, sciezka, opis: czegoDotyczy({ sciezka, dane }), dane: { ...dane, planId: widok?.planId ?? null, resetOd: widok?.resetOd ?? null } });
   zmienLokalnie();
   zapiszWidokLokalnie();
   if (odswiez) rysuj();
-  return synchronizuj(odswiez);
+  await synchronizuj(odswiez);
+  return zapis.los(id);
 }
 
 // ── ekrany a przycisk „wstecz" ─────────────────────────────────────
@@ -427,7 +534,7 @@ history.replaceState({ ekran: EKRAN_GLOWNY }, "");
 
 /** `pomiary: false` zostawia pola serii maksymalnych w spokoju — patrz `wyslijPomiar` niżej. */
 function rysuj({ pomiary = true } = {}) {
-  if (!widok) return;
+  if (!widok || samKomunikat) return;
   // Samo imię klienta. „Marek X 1.0" — numer wersji był dla trenera,
   // klientowi nic nie mówił; cykl stoi w podtytule (26.09.2026).
   $("#tytul").textContent = widok.klient;
@@ -580,11 +687,10 @@ function rysujPostep() {
       // zapisywał je pod dzisiejszą. Na ekranie pojawiały się dwa wpisy.
       const dzisiaj = new Date().toLocaleDateString("sv-SE");
       p.waga.punkty = [...p.waga.punkty.filter((x) => x.data !== dzisiaj), { data: dzisiaj, kg }];
-    }, { odswiez: false });
+    }, { odswiez: false, sledz: { zapisane: `✓ Zapisano: ${liczba(kg)} kg · dziś`, pokaz: (t) => { potwierdzenie.textContent = t; } } });
     wKg.value = "";
     wKg.blur();
     poziom.textContent = `${liczba(kg)} kg`;
-    potwierdzenie.textContent = `✓ Zapisano: ${liczba(kg)} kg · dziś`;
     potwierdzenie.classList.remove("ukryty", "blad");
   };
   waga.append(formularz, potwierdzenie);
@@ -661,6 +767,9 @@ function rysujPostep() {
  * jak uwaga trenera; rozwinięte zostaje rozwinięte do zamknięcia aplikacji.
  */
 const ZGODA_NAGRAN = "zgoda-nagrania";
+/** Notatki pisane, a jeszcze niezapisane — przerysowana karta oddaje je z powrotem. */
+const szkiceNotatek = new Map();
+
 function notatkaINagrania(c) {
   if (!c || !biezacy) return null;
   const tydzien = biezacy.tydzien;
@@ -699,15 +808,17 @@ function notatkaINagrania(c) {
   pole.rows = 2;
   pole.maxLength = 500;
   // Bez translate="no": treść pola to wartość (słownik jej nie rusza), a podpowiedź ma iść po angielsku.
-  pole.value = c.notatka ?? "";
+  const kluczSzkicu = `${widok.planId}/${klucz}`;
+  pole.value = szkiceNotatek.get(kluczSzkicu) ?? c.notatka ?? "";
+  pole.oninput = () => szkiceNotatek.set(kluczSzkicu, pole.value);
   const stan = el("span", "stan-notatki drobne", "");
   const zapisz = el("button", "poboczny", "Zapisz notatkę");
   zapisz.onclick = () => {
     const tekst = pole.value.trim();
+    szkiceNotatek.delete(kluczSzkicu);
     if ((c.notatka ?? "") === tekst) return;
     wyslij("/notatka", { positionId: c.positionId, tydzien, tekst }, () => { c.notatka = tekst || null; },
-      { odswiez: false });
-    stan.textContent = tekst ? "Zapisane ✓" : "Usunięte";
+      { odswiez: false, sledz: { zapisane: tekst ? "Zapisane ✓" : "Usunięte", pokaz: (t) => { stan.textContent = t; } } });
   };
   const rzad = el("div", "rzad-notatki");
   rzad.append(zapisz, stan);
@@ -817,7 +928,7 @@ function blokProbyMaksu(c) {
     if (!(kg > 0)) { pole.focus(); return; }
     zapisz.disabled = true;
     poTescie1RM.add(kluczTestu(c));
-    await wyslij("/serie", { cwiczenieId: c.cwiczenieId, ciezar: kg, powtorzenia: 1 }, () => {
+    const los = await wyslij("/serie", { cwiczenieId: c.cwiczenieId, ciezar: kg, powtorzenia: 1 }, () => {
       const p = widok?.doZmierzenia.find((x) => x.cwiczenieId === c.cwiczenieId);
       if (p) { p.ciezar = kg; p.powtorzenia = 1; p.oneRM = kg; }
     }, { odswiez: false });
@@ -826,7 +937,8 @@ function blokProbyMaksu(c) {
     const swiezy = dzienBiezacy()?.cwiczenia.find((x) => x.positionId === c.positionId);
     if (swiezy?.probaMaksu) {
       zapisz.disabled = false;
-      notka.textContent = `✓ Zapisane: ${liczba(kg)} kg. Ciężary policzę, gdy wróci zasięg.`;
+      notka.textContent = los === "odrzucone" ? "⚠ Nie zapisano"
+        : los === "czeka" ? `⏳ ${liczba(kg)} kg czeka na wysłanie. Ciężary policzę, gdy wróci zasięg.` : `✓ Zapisano: ${liczba(kg)} kg · dziś`;
       return;
     }
     if (!$("#ekran-seria").classList.contains("ukryty")) rysujPanel();
@@ -1561,6 +1673,7 @@ function ocenaWPanelu(k, c, wCiezar, bezCiezaru, wPowt) {
  * najcięższą — tę, która idzie do 1RM — wylicza serwer.
  */
 function wyslijSerie(c, serie) {
+  kartySerii.set(`${c.positionId}/${biezacy.tydzien}`, { c, tydzien: biezacy.tydzien });
   return wyslij("/odczucie",
     // `bylo` — z czego ten ekran wychodził; serwer nie skasuje serii z drugiego urządzenia.
     { positionId: c.positionId, tydzien: biezacy.tydzien, serie, bylo: serieWykonane(c) },
@@ -1575,6 +1688,26 @@ function wyslijSerie(c, serie) {
     },
     { odswiez: false });
 }
+
+/**
+ * Seria zaczęta w bladym wierszu, gdy klient zgasił telefon (25.12.2026).
+ * W pamięci telefonu, bo iPhone zamyka aplikację w tle.
+ */
+const KLUCZ_SZKICU = `szkic-serii-${TOKEN}`;
+let szkicZPamieci;
+function szkicSerii(c) {
+  if (szkicZPamieci === undefined) {
+    try { szkicZPamieci = JSON.parse(czytaj(KLUCZ_SZKICU) ?? "null"); } catch { szkicZPamieci = null; }
+  }
+  const s = szkicZPamieci;
+  return s && s.planId === widok?.planId && s.positionId === c.positionId && s.tydzien === biezacy?.tydzien ? s : null;
+}
+function zapiszSzkicSerii(szkic) {
+  szkicZPamieci = szkic;
+  pisz(KLUCZ_SZKICU, szkic && JSON.stringify(szkic));
+}
+/** Klient wyszedł z aplikacji, a nie z pola: pole dalej jest wybrane. */
+const aplikacjaSchowana = (pole) => document.hidden || (!document.hasFocus() && document.activeElement === pole);
 
 /**
  * Co faktycznie poszło na sztandze. Ocena mówi „jak było", to mówi „ile było" —
@@ -1615,7 +1748,8 @@ function polaWykonania(c) {
   // Przy ćwiczeniu bez ciężaru pola są od razu na wierzchu, dopóki klient nie
   // wpisze serii: tu wpis nie jest dodatkiem, tylko jedynym źródłem ciężarów.
   const otwarte = otwarteWykonania.has(c.positionId)
-    || ((c.dobierzCiezar || c.ciezarWybieraKlient || c.maks) && !seriaWpisana(c));
+    || ((c.dobierzCiezar || c.ciezarWybieraKlient || c.maks) && !seriaWpisana(c))
+    || Boolean(szkicSerii(c));
 
   // Po treningu: linijka, co poszło, i osobno „edytuj". Formularz na wierzchu
   // wyglądał jak coś do wypełnienia, a to jest zapis — do poprawienia literówki
@@ -1719,6 +1853,8 @@ function polaWykonania(c) {
       const p = propozycja(i);
       r.w.classList.toggle("proponowana", Boolean(p));
       r.potwierdz.classList.toggle("ukryty", !p);
+      if (!p) r.szkic = false;
+      if (r.szkic) return;   // zaczęte przez klienta — nie wraca do propozycji
       // Pod palcem niczego nie podmieniamy — klient może właśnie pisać.
       if (document.activeElement === r.wCiezar || document.activeElement === r.wPowt) return;
       if (p) {
@@ -1765,15 +1901,28 @@ function polaWykonania(c) {
       x.inputMode = "decimal";
       x.min = "0";
     }
+    const zPol = () => ({
+      ciezar: bezCiezaru ? null : Number(String(wCiezar.value).replace(",", ".")) || null,
+      powtorzenia: Number(wPowt.value) || null,
+    });
+    // Telefon zgaszony w połowie liczby w bladym wierszu (25.12.2026): liczby
+    // zostają w polach i w telefonie, ale seria zapisze się dopiero, gdy klient
+    // wróci i dokończy — wyjdzie z pola albo dotknie ✓.
+    const zostawSzkic = () => {
+      r.szkic = true;
+      zapiszSzkicSerii({ planId: widok?.planId, positionId: c.positionId, tydzien: biezacy?.tydzien, i, kg: wCiezar.value, powt: wPowt.value });
+    };
+    w.addEventListener("zostawSzkic", zostawSzkic);
     const zmien = () => {
+      if (propozycja(i) && [wCiezar, wPowt].some(aplikacjaSchowana)) return zostawSzkic();
+      if (r.szkic) zapiszSzkicSerii(null);
+      r.szkic = false;
+      for (const x of [wCiezar, wPowt]) niezapisanePola.delete(x);
       // Kto pisze, ten chce dalej pisać — karta odświeżona po zapisie zostaje
       // rozwinięta, zamiast chować wiersze spod palca.
       otwarteWykonania.add(c.positionId);
       // Poprawka w wierszu z propozycją zapisuje cały wiersz — tak, jak stoi.
-      serie[i] = {
-        ciezar: bezCiezaru ? null : Number(String(wCiezar.value).replace(",", ".")) || null,
-        powtorzenia: Number(wPowt.value) || null,
-      };
+      serie[i] = zPol();
       zapisz();
       odswiezPropozycje();
     };
@@ -1787,8 +1936,10 @@ function polaWykonania(c) {
       let pisane = false;
       x.addEventListener("input", () => { pisane = true; });
       x.addEventListener("blur", () => {
-        if (pisane && x.value !== "" && pustaSeria(serie[i])) zmien();
+        if (aplikacjaSchowana(x) && propozycja(i)) return;
+        if ((pisane || r.szkic) && x.value !== "" && pustaSeria(serie[i])) zmien();
         pisane = false;
+        niezapisanePola.delete(x);
       });
     }
     if (!bezCiezaru) w.append(wCiezar, el("span", "razy", "kg ×"));
@@ -1799,13 +1950,15 @@ function polaWykonania(c) {
     potwierdz.onclick = () => {
       const p = propozycja(i);
       if (!p) return;
+      if (r.szkic) return zmien();
       otwarteWykonania.add(c.positionId);
       serie[i] = { ciezar: p.ciezar, powtorzenia: p.powtorzenia };
       zapisz();
       odswiezPropozycje();
     };
     w.append(potwierdz);
-    wiersze.push({ w, wCiezar, wPowt, potwierdz });
+    const r = { w, wCiezar, wPowt, potwierdz, zPol, szkic: false };
+    wiersze.push(r);
     return w;
   };
 
@@ -1816,14 +1969,22 @@ function polaWykonania(c) {
     otwarteWykonania.add(c.positionId);
     for (let i = 0; i < wiersze.length; i++) {
       const p = propozycja(i);
-      if (p) serie[i] = { ciezar: p.ciezar, powtorzenia: p.powtorzenia };
+      if (p) serie[i] = wiersze[i].szkic ? wiersze[i].zPol() : { ciezar: p.ciezar, powtorzenia: p.powtorzenia };
     }
+    if (szkicSerii(c)) zapiszSzkicSerii(null);
     zapisz();
     odswiezPropozycje();
   };
   stopka.append(opisPropozycji, wszystkie);
   pola.append(stopka);
   odswiezPropozycje();
+  const szkic = szkicSerii(c);
+  if (szkic && propozycja(szkic.i) && wiersze[szkic.i]) {
+    const r = wiersze[szkic.i];
+    r.wCiezar.value = szkic.kg;
+    r.wPowt.value = szkic.powt;
+    r.szkic = true;
+  }
 
   const naglowek = el("div", "wykonanie-naglowek");
   naglowek.append(opisEl, przelacz);
@@ -2490,8 +2651,8 @@ async function zakonczTrening() {
   wyslij("/dzien", { dzien: d.dzien, tydzien: biezacy.tydzien }, () => {
     d.ukonczony = true;
     for (const c of d.cwiczenia) c.feedback ??= "OK";
-  }).then((wyslane) => {
-    if (wyslane && zapis.stan().niezapisane.length === 0) potwierdz("✓ Trening zapisany u trenera");
+  }).then((los) => {
+    if (los === "zapisane" && zapis.stan().niezapisane.length === 0) potwierdz("✓ Trening zapisany u trenera");
   });
   zatrzymajOdliczanie();
   wroc();
@@ -2580,10 +2741,14 @@ $("#zakoncz").onclick = () => zakonczTrening();
 
 /** Cały ekran zastąpiony jednym komunikatem — bez planu nie ma czego rysować. */
 function komunikat(tytul, tresc) {
-  document.body.replaceChildren();
+  samKomunikat = true;
+  widokPrzyKomunikacie = widok;
   const blok = el("div", "komunikat-pelny");
   blok.append(el("h1", "", tytul), el("p", "", tresc));
-  document.body.append(blok);
+  // Pasek stanu zostaje: wpisy, które czekają albo się nie zapisały, klient ma widzieć także tutaj.
+  const pasek = $("#stan-polaczenia");
+  document.body.replaceChildren(...(pasek ? [pasek] : []), blok);
+  pokazStanZapisu();
 }
 
 // ── start ──────────────────────────────────────────────────────────
@@ -2593,6 +2758,7 @@ function komunikat(tytul, tresc) {
   let zapamietany = null;
   try { zapamietany = JSON.parse(czytaj(KLUCZ_WIDOKU) || "null"); } catch { /* pobierzemy */ }
   if (zapamietany) {
+    zapis.przejmijPoStarymLinku(zapamietany.planId);
     // Z tym, co jeszcze czeka w kolejce — pamięć widoku mogła się nie zapisać.
     widok = nalozCzekajace(zapamietany, zapis.zadania());
     await ustawJezyk(widok.jezyk);
@@ -2626,16 +2792,21 @@ function komunikat(tytul, tresc) {
         return;
       }
       await ustawJezyk(widok.jezyk);
-      rysuj();
+      rysujGdyMozna();
     } else if (!zapamietany) {
       // Awaria serwera to nie zły link — klient niepotrzebnie prosiłby o nowy.
       if (linkNieaktualny) komunikat("Link nieaktualny", "Poproś trenera o nowy.");
       else komunikat("Serwer chwilowo nie odpowiada", "Spróbuj ponownie za kilka minut.");
+      // Bez planu na ekranie zaległe wpisy i tak mają wyjść — i ponawiać się same.
+      if (zapis.stan().czeka > 0) synchronizuj();
       return;
     }
   } catch {
     if (!zapamietany) {
-      komunikat("Brak połączenia i nic zapisanego", "Otwórz raz z zasięgiem.");
+      if (zapis.stan().czeka > 0) {
+        komunikat("Brak połączenia", "Twoje wpisy są w telefonie i czekają na wysłanie. Plan pokaże się, gdy wróci internet.");
+        synchronizuj();
+      } else komunikat("Brak połączenia i nic zapisanego", "Otwórz raz z zasięgiem.");
       return;
     }
   }
