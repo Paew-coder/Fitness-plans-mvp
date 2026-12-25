@@ -8,7 +8,7 @@
  * Tygodnie, które klient już zrobił, zostają przy starym 1RM (`wczesniej`) —
  * historia nie przepisuje się po fakcie.
  *
- * Czysta logika na planie — trasy w serwer.ts, testy w testy/zmiana-1rm.test.ts.
+ * Czysta logika na planie — trasy w serwer/trasy-planu.ts, testy w testy/zmiana-1rm.test.ts.
  */
 import { numerTygodniaNaEkranie, przeliczPlan, TYDZIEN_MAKSOW, tygodniePlanu, type Plan } from "../silnik/src/plan.ts";
 import { rozwiaz1RM, type SeriaMaksymalna } from "../silnik/src/rpe.ts";

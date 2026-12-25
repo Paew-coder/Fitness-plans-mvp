@@ -71,13 +71,6 @@ const PORT = Number(process.env.PORT ?? 4173);
 const WERSJA_NARZEDZIA = wersjaNarzedzia();
 
 /**
- * Właściciel danych w tej instalacji.
- *
- * Trener jest dziś jeden, więc to stała. Gdy dojdą kolejni, `rozpoznajTrenera`
- * poniżej już zwraca id z sesji — zmieni się tylko to, że przestanie mieć
- * awaryjny tryb lokalny.
- */
-/**
  * Pierwsze dotknięcie bazy. Idzie przez `try`, bo to tutaj wychodzi uszkodzony
  * plik, brak praw do katalogu albo pełny dysk — a każde z nich kończyło się
  * śladem stosu po angielsku w oknie, które zaraz potem gasło.
@@ -91,6 +84,13 @@ function pierwszeOtwarcieBazy(): number {
   }
 }
 
+/**
+ * Właściciel danych w tej instalacji.
+ *
+ * Trener jest dziś jeden, więc to stała. Gdy dojdą kolejni, `rozpoznajTrenera`
+ * poniżej już zwraca id z sesji — zmieni się tylko to, że przestanie mieć
+ * awaryjny tryb lokalny.
+ */
 const TRENER = pierwszeOtwarcieBazy();
 // Własne ćwiczenia trenera (17.10.2026) wchodzą do katalogu silnika, zanim
 // przyjdzie pierwsze zapytanie — plan z nimi liczy się od pierwszej chwili.
@@ -228,13 +228,6 @@ function wyslijNagranie(req: IncomingMessage, res: ServerResponse, sciezka: stri
 }
 
 const ZAPIS_SPRZED_RESETU = "Trener zresetował plan — ten zapis jest sprzed resetu, więc go pominąłem.";
-
-/*
- * Adresy tej maszyny w sieci lokalnej mieszkają w `adresy.ts` — potrzebuje ich
- * też narzędzie do ustawiania hasła. Podajemy je tylko w trybie z hasłem: bez
- * niego konsola i tak odmawia połączeń spoza tej maszyny, więc taki adres
- * byłby obietnicą bez pokrycia.
- */
 
 /**
  * Adresy, do których klient dostaje się bez konta trenera: samym tokenem
