@@ -3,7 +3,7 @@
  * przed zapisem. Zapisane 1RM liczy serwer.
  */
 
-import { rysuj, wyslij } from "./akcje.js";
+import { rysujGdyMozna, wyslij } from "./akcje.js";
 import { przyciskFilmu } from "./karta-cwiczenia.js";
 import { $, el, liczba } from "./pomocnicze.js";
 import { widok } from "./stan.js";
@@ -221,5 +221,5 @@ async function wyslijPomiar(p, karta, ciezar, powtorzenia) {
   }, { odswiez: false });
   const swiezy = widok?.doZmierzenia.find((x) => x.cwiczenieId === p.cwiczenieId) ?? p;
   if (karta.isConnected) karta.replaceWith(kartaPomiaru(swiezy));
-  rysuj({ pomiary: false });   // baner „uzupełnij 1RM" i ciężary w planie
+  rysujGdyMozna({ pomiary: false });   // baner „uzupełnij 1RM" i ciężary w planie
 }

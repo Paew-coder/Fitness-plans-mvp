@@ -561,6 +561,7 @@ details.rampa:not([open]) { padding-top: .45rem; padding-bottom: .45rem; }
   align-items: center; justify-content: center; gap: .5rem;
   padding: 2rem; text-align: center;
 }
+.offline:not(.ukryty) + .komunikat-pelny { min-height: calc(100vh - var(--pasek-stanu, 0px)); }
 .komunikat-pelny h1 { font-size: 1.2rem; margin: 0; }
 .komunikat-pelny p { margin: 0; color: var(--tekst-slaby, #666); max-width: 22rem; }
 

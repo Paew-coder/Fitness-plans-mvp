@@ -30,16 +30,26 @@ const NIEZAPISANYCH_NAJWYZEJ = 20;
  */
 const tozsamosc = (z) => z.id ?? JSON.stringify(z);
 let licznik = 0;
-const noweId = () => `${Date.now().toString(36)}-${(licznik++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+export const noweId = () => `${Date.now().toString(36)}-${(licznik++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 /** Czego dotyczy zadanie: ćwiczenie w tygodniu, seria maksymalna, dzień… */
 const cel = ({ sciezka, dane = {} }) =>
   [dane.planId, sciezka === "/topset" ? sciezka : "", dane.positionId ?? dane.cwiczenieId ?? sciezka, dane.tydzien, dane.dzien].join("|");
 
+/** Rodzaj wpisu: serie i ocena tego samego ćwiczenia to dwie różne rzeczy. */
+const rodzaj = (z) => [z.sciezka, cel(z), z.dane?.serie ? "serie" : ""].join("|");
+/** Numery serii, które ten zapis zmienia (bez `bylo` — wszystkie). */
+const zmienioneSerie = ({ serie, bylo }) => (Array.isArray(serie)
+  ? Array.from({ length: Math.max(serie.length, bylo?.length ?? 0) }, (_, i) => i)
+    .filter((i) => !Array.isArray(bylo) || !taSama(bylo[i], serie[i])) : []);
+
+/** Kolejki po innych linkach na tym telefonie; odłożone uszkodzone pomijamy. */
+const innaKolejka = (k, moja) => k.startsWith("kolejka-") && k !== moja && !k.endsWith("-uszkodzona");
+
 /**
  * @param {object} o
  * @param {string} o.token        link klienta
- * @param {Storage} o.magazyn     `localStorage`
+ * @param {Storage} o.magazyn     `localStorage`; `klucze()` — nazwy wszystkich wpisów
  * @param {typeof fetch} o.pobierz
  * @param {() => boolean} [o.zwolnij]  zwalnia trochę miejsca; `false`, gdy nie ma już czego
  * @param {(praca: () => Promise<any>) => Promise<any>} [o.wylacznie]  jedno opróżnianie naraz między kartami
@@ -53,11 +63,15 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
   const KLUCZ_NIEZAPISANYCH = `niezapisane-${token}`;
   /** Zadania, które nie zmieściły się w pamięci telefonu — do zamknięcia aplikacji. */
   let ulotne = [];
-  let niezapisaneUlotne = [];
+  /** Cała lista niezapisanych, gdy nie zmieściła się w pamięci telefonu; inaczej `null`. */
+  let niezapisaneUlotne = null;
+  /** Załatwione, których nie dało się wykreślić z pamięci telefonu — bez tego szłyby w kółko. */
+  const zalatwione = new Set();
   let wysyla = false;
   /** Dlaczego ostatnia próba stanęła: „siec”, „serwer”, „link” albo `null`. */
   let przyczyna = null;
 
+  let uszkodzenieZgloszone = false;
   function czytajListe(klucz) {
     let tekst = null;
     try { tekst = magazyn.getItem(klucz); } catch { return []; }
@@ -70,6 +84,12 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
     // na bok (do ewentualnego odczytania) i zaczynamy od pustej.
     try { magazyn.setItem(`${klucz}-uszkodzona`, tekst); } catch { /* brak miejsca */ }
     try { magazyn.removeItem(klucz); } catch { /* trudno */ }
+    // Klient ma o tym wiedzieć: te wpisy do trenera nie dojdą.
+    if (!uszkodzenieZgloszone) {
+      uszkodzenieZgloszone = true;
+      odrzuc({ id: noweId(), sciezka: "/uszkodzone", dane: {}, opis: "Wpisy zapamiętane w telefonie" },
+        "Pamięć telefonu się uszkodziła i nie da się ich odczytać. Sprawdź ostatni trening i wpisz to, czego brakuje.");
+    }
     return [];
   }
 
@@ -88,7 +108,7 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
     }
   }
 
-  const wszystkie = () => [...czytajListe(KLUCZ), ...ulotne];
+  const wszystkie = () => [...czytajListe(KLUCZ), ...ulotne].filter((z) => !zalatwione.has(tozsamosc(z)));
 
   /** Zwolniło się miejsce? Zadania z otwartej aplikacji wracają do pamięci telefonu. */
   function utrwal() {
@@ -110,17 +130,43 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
     // Nie da się zapisać nawet krótszej listy: wysłane zadanie nie może w niej
     // zostać (przy następnym otwarciu poszłoby drugi raz, po nowszych).
     try { magazyn.removeItem(KLUCZ); } catch { /* trudno */ }
-    if (!zapiszListe(KLUCZ, reszta)) ulotne = [...reszta, ...ulotne];
+    if (zapiszListe(KLUCZ, reszta)) return;
+    // Pamięć tylko do odczytu: zadanie zostało na liście — zapamiętujemy, że jest załatwione.
+    if (czytajListe(KLUCZ).some((z) => tozsamosc(z) === id)) zalatwione.add(id);
+    else ulotne = [...reszta, ...ulotne];
   }
 
-  const niezapisane = () => [...czytajListe(KLUCZ_NIEZAPISANYCH), ...niezapisaneUlotne];
+  const niezapisane = () => niezapisaneUlotne ?? czytajListe(KLUCZ_NIEZAPISANYCH);
+
+  function ustawNiezapisane(lista) {
+    niezapisaneUlotne = zapiszListe(KLUCZ_NIEZAPISANYCH, lista) ? null : lista;
+  }
 
   function odrzuc(zadanie, powod) {
     // Jedna seria to dwa zapisy (kilogramy i powtórzenia) — klient ma zobaczyć jeden wpis, nie dwa.
-    const inne = niezapisane().filter((n) => n.sciezka !== zadanie.sciezka || cel(n) !== cel(zadanie));
-    const lista = [...inne, { sciezka: zadanie.sciezka, dane: zadanie.dane, opis: zadanie.opis, powod, kiedy: new Date().toISOString() }]
-      .slice(-NIEZAPISANYCH_NAJWYZEJ);
-    niezapisaneUlotne = zapiszListe(KLUCZ_NIEZAPISANYCH, lista) ? [] : lista;
+    const teSame = (n) => rodzaj(n) === rodzaj(zadanie);
+    const lista = niezapisane();
+    const numery = [...new Set([...lista.filter(teSame).flatMap((n) => n.numery ?? []), ...zmienioneSerie(zadanie.dane)])];
+    ustawNiezapisane([...lista.filter((n) => !teSame(n)),
+      { id: zadanie.id, sciezka: zadanie.sciezka, dane: zadanie.dane, opis: zadanie.opis, powod, kiedy: new Date().toISOString(), numery }]
+      .slice(-NIEZAPISANYCH_NAJWYZEJ));
+  }
+
+  /**
+   * Klient poprawił to, czego serwer nie przyjął, i poprawka doszła — „Nie
+   * zapisano” znika samo. Przy seriach dopiero wtedy, gdy poprawione są
+   * wszystkie odrzucone: następna seria nie załatwia poprzedniej.
+   */
+  function naprawione(zadanie) {
+    const lista = niezapisane();
+    if (lista.length === 0) return;
+    const zmienione = new Set(zmienioneSerie(zadanie.dane));
+    const nowa = lista.flatMap((n) => {
+      if (rodzaj(n) !== rodzaj(zadanie)) return [n];
+      const numery = (n.numery ?? []).filter((i) => !zmienione.has(i));
+      return numery.length > 0 ? [{ ...n, numery }] : [];
+    });
+    if (JSON.stringify(nowa) !== JSON.stringify(lista)) ustawNiezapisane(nowa);
   }
 
   function stan() {
@@ -133,7 +179,9 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
     const przerwij = new AbortController();
     const zegar = setTimeout(() => przerwij.abort(), czas);
     try {
-      const tresc = JSON.stringify(zadanie.dane);
+      // Po `idZapisu` serwer poznaje ponowienie i nie nakłada starego zapisu na
+      // nowszy (z drugiego urządzenia albo drugiej karty). Starsze zadania go nie mają.
+      const tresc = JSON.stringify(zadanie.id ? { ...zadanie.dane, idZapisu: String(zadanie.id) } : zadanie.dane);
       const odp = await pobierz(`/api/klient/${token}${zadanie.sciezka}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -192,6 +240,7 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
         const wynik = await wyslijJedno(zadanie);
         if (wynik.co === "zapisane") {
           usun(zadanie);
+          naprawione(zadanie);
           // Odpowiedź bez planu znaczy „zapisane, ale trener właśnie poprawia
           // cykl” — nie zastępuje planu, który klient ma na ekranie.
           if (wynik.dane.planId) ostatniWidok = wynik.dane;
@@ -227,8 +276,8 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
 
   return {
     /** Dopisuje zapis. Nie rzuca nigdy; `false` — tylko w otwartej aplikacji. */
-    dodaj({ sciezka, dane, opis }) {
-      ulotne.push({ id: noweId(), sciezka, dane: JSON.parse(JSON.stringify(dane)), ...(opis ? { opis } : {}) });
+    dodaj({ id = noweId(), sciezka, dane, opis }) {
+      ulotne.push({ id, sciezka, dane: JSON.parse(JSON.stringify(dane)), ...(opis ? { opis } : {}) });
       const trwale = utrwal();
       oglos();
       return trwale;
@@ -240,10 +289,46 @@ export function utworzKolejke({ token, magazyn, pobierz, zwolnij = () => false, 
     },
     zadania: wszystkie,
     stan,
+    /** Czy któreś z tych zadań już wyszło — z tej albo z innej karty. */
+    wyszloZ(zadania) {
+      const czekaja = new Set(wszystkie().map(tozsamosc));
+      return zadania.some((z) => !czekaja.has(tozsamosc(z)));
+    },
+    /** Co się stało z zapisem: „czeka”, „odrzucone” albo „zapisane”. */
+    los(id) {
+      if (wszystkie().some((z) => z.id === id)) return "czeka";
+      return niezapisane().some((n) => n.id === id) ? "odrzucone" : "zapisane";
+    },
+    /**
+     * Trener dał nowy link, a na starym zostały niewysłane wpisy (25.12.2026):
+     * bierzemy te, które dotyczą planu, który klient ma teraz — cudze, z innego
+     * planu na tym samym telefonie, zostają. Idą przed nowymi, bo są starsze.
+     * Ze starego miejsca znikają dopiero, gdy są zapisane w nowym.
+     */
+    przejmijPoStarymLinku(planId) {
+      if (!planId) return;
+      let klucze = [];
+      try { klucze = (magazyn.klucze?.() ?? []).filter((k) => innaKolejka(k, KLUCZ)); } catch { /* bez pamięci */ }
+      for (const klucz of klucze) {
+        let lista = null;
+        try { lista = JSON.parse(magazyn.getItem(klucz) ?? "null"); } catch { /* cudza uszkodzona — nie ruszamy */ }
+        if (!Array.isArray(lista)) continue;
+        const nasze = lista.filter((z) => z?.dane?.planId === planId);
+        if (nasze.length === 0) continue;
+        const teraz = czytajListe(KLUCZ);
+        const mamy = new Set(teraz.map(tozsamosc));
+        if (!zapiszListe(KLUCZ, [...nasze.filter((z) => !mamy.has(tozsamosc(z))), ...teraz])) continue;
+        const reszta = lista.filter((z) => z?.dane?.planId !== planId);
+        try {
+          if (reszta.length > 0) magazyn.setItem(klucz, JSON.stringify(reszta)); else magazyn.removeItem(klucz);
+        } catch { /* zostaną dwa razy — serwer pozna je po `idZapisu` */ }
+      }
+      oglos();
+    },
     /** Klient przeczytał, czego nie udało się zapisać. */
     potwierdzNiezapisane() {
-      niezapisaneUlotne = [];
-      try { magazyn.removeItem(KLUCZ_NIEZAPISANYCH); } catch { /* trudno */ }
+      niezapisaneUlotne = null;
+      try { magazyn.removeItem(KLUCZ_NIEZAPISANYCH); } catch { niezapisaneUlotne = []; }
       oglos();
     },
   };
@@ -268,6 +353,14 @@ export function scalSerie(bylo, moje, teraz) {
   while (wynik.length > 0 && pustaSeria(wynik.at(-1))) wynik.pop();
   return wynik;
 }
+
+/**
+ * Serie na otwartej karcie po odmowie serwera: to, czego u trenera nie ma,
+ * przestaje być punktem wyjścia. Bez tego następny zapis mówiłby „tej serii
+ * nie ruszałem” i na ekranie stałaby seria, której serwer nigdy nie dostał.
+ */
+export const bezOdrzuconych = (naKarcie, uTrenera) =>
+  naKarcie.map((s, i) => (taSama(s, uTrenera[i]) ? s : { ciezar: null, powtorzenia: null }));
 
 /**
  * Widok z serwera (albo starszy z pamięci) uzupełniony o to, co jeszcze czeka

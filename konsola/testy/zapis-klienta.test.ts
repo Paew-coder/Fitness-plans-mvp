@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-ignore — moduł przeglądarki, zwykły JavaScript
-import { nalozCzekajace, scalSerie, utworzKolejke } from "../public/klient/zapis.js";
+import { bezOdrzuconych, nalozCzekajace, scalSerie, utworzKolejke } from "../public/klient/zapis.js";
 
 const TOKEN = "token-testowy";
 const KLUCZ = `kolejka-${TOKEN}`;
@@ -229,4 +229,126 @@ test("dwa urządzenia: zmienia się tylko to, co klient ruszył na tym ekranie",
   assert.deepEqual(scalSerie([a, b], [a], [a, b]), [a], "cofnięcie serii dalej ją kasuje");
   assert.deepEqual(scalSerie([a], [a, c], [a, b]), [a, c], "ta sama seria w obu miejscach — później wysłana");
   assert.deepEqual(scalSerie([], [a], [a]), [a], "ponowiony zapis niczego nie dubluje");
+});
+
+// ── poprawki po przeglądzie (25.12.2026) ─────────────────────────────
+
+const p60 = { ciezar: 60, powtorzenia: 8 }, p800 = { ciezar: 60, powtorzenia: 800 }, pusta = { ciezar: null, powtorzenia: null };
+const lista = (serie: unknown[], bylo: unknown[]) =>
+  ({ sciezka: "/odczucie", dane: { planId: "p1", positionId: "D1-S01", tydzien: 1, serie, bylo } });
+/** Serwer, który nie przyjmuje serii z 800 powtórzeniami. */
+const wybredny = () => serwer((_, d) => ((d.serie ?? []).some((x: any) => x.powtorzenia > 600)
+  ? json({ blad: "Seria 1: za dużo powtórzeń" }, 400) : json({ planId: "p1" })));
+
+test("ponowienie niesie to samo `idZapisu`, więc serwer pozna, że to jeden zapis; starsze zadania go nie mają", async () => {
+  const wyslane: any[] = [];
+  let odpowiada = false;
+  const m = pamiec(Infinity, { [KLUCZ]: JSON.stringify([seria(1, "D1-S09")]) });
+  const k = utworzKolejke({ token: TOKEN, magazyn: m,
+    pobierz: async (_: string, o: any) => { wyslane.push(JSON.parse(o.body)); if (!odpowiada && wyslane.length > 1) brakSieci(); return json({ planId: "p1" }); } });
+  k.dodaj(seria(1)); k.dodaj(seria(2));
+  await k.wyslij();
+  odpowiada = true;
+  await k.wyslij();
+  const [stare, pierwszy, ponowiony, drugi] = wyslane.map((x) => x.idZapisu);
+  assert.equal(stare, undefined);
+  assert.equal(typeof pierwszy, "string");
+  assert.equal(ponowiony, pierwszy);
+  assert.notEqual(drugi, pierwszy);
+});
+
+test("pamięć tylko do odczytu: wysłany zapis nie idzie w kółko", async () => {
+  const m = pamiec();
+  const s = serwer((_, __, ktory) => (ktory > 50 ? brakSieci() : json({ planId: "p1" })));
+  const k = utworzKolejke({ token: TOKEN, magazyn: m, pobierz: s.pobierz });
+  k.dodaj(seria(1)); k.dodaj(seria(2));
+  m.setItem = () => { throw new DOMException("tylko odczyt"); };
+  m.removeItem = () => { throw new DOMException("tylko odczyt"); };
+  await k.wyslij();
+  assert.deepEqual(s.przyjete.map((x) => x.dane.serie.length), [1, 2]);
+  assert.equal(k.stan().czeka, 0);
+});
+
+test("odmowy przy pełnej pamięci: każda na liście raz", async () => {
+  const m = pamiec();
+  const k = utworzKolejke({ token: TOKEN, magazyn: m, pobierz: serwer(() => json({ blad: "nie" }, 400)).pobierz });
+  k.dodaj(seria(1)); await k.wyslij();
+  m.limit = 0;
+  k.dodaj(seria(1, "D1-S02")); await k.wyslij();
+  assert.deepEqual(k.stan().niezapisane.map((n: any) => n.dane.positionId), ["D1-S01", "D1-S02"]);
+  k.potwierdzNiezapisane();
+  assert.deepEqual(k.stan().niezapisane, []);
+});
+
+test("„Nie zapisano” znika, gdy klient poprawił wpis i poprawka doszła", async () => {
+  const k = utworzKolejke({ token: TOKEN, magazyn: pamiec(), pobierz: wybredny().pobierz });
+  k.dodaj(lista([p800], [])); await k.wyslij();
+  assert.equal(k.stan().niezapisane.length, 1);
+  k.dodaj(lista([p60], [p800])); await k.wyslij();
+  assert.equal(k.stan().niezapisane.length, 0);
+});
+
+test("…ale nie znika po samej ocenie, po następnej serii ani po poprawieniu tylko jednej z dwóch", async () => {
+  const k = utworzKolejke({ token: TOKEN, magazyn: pamiec(), pobierz: wybredny().pobierz });
+  k.dodaj(lista([p800], [])); k.dodaj(lista([p800, p800], [p800])); await k.wyslij();
+  assert.deepEqual(k.stan().niezapisane.map((n: any) => n.numery), [[0, 1]]);
+  k.dodaj({ sciezka: "/odczucie", dane: { planId: "p1", positionId: "D1-S01", tydzien: 1, feedback: "OK" } });
+  k.dodaj(lista([p60, pusta, p60], [p60, pusta])); await k.wyslij();
+  assert.equal(k.stan().niezapisane.length, 1);
+  k.dodaj(lista([p60], [])); await k.wyslij();
+  assert.deepEqual(k.stan().niezapisane.map((n: any) => n.numery), [[1]]);
+  k.dodaj(lista([p60, p60], [p60])); await k.wyslij();
+  assert.equal(k.stan().niezapisane.length, 0);
+});
+
+test("po odmowie karta nie udaje, że serwer ma odrzuconą serię", () => {
+  assert.deepEqual(bezOdrzuconych([p60, p800], [p60]), [p60, pusta]);
+  // Następny zapis z tej karty niesie wtedy także serię, która nie doszła.
+  assert.deepEqual(scalSerie(bezOdrzuconych([p60], []), [p60, p60], []), [p60, p60]);
+});
+
+test("uszkodzona kolejka: klient dowiaduje się, że wcześniejsze wpisy przepadły", () => {
+  const m = pamiec(Infinity, { [KLUCZ]: '[{"sciezka":"/odcz' });
+  const k = utworzKolejke({ token: TOKEN, magazyn: m, pobierz: brakSieci });
+  k.stan();
+  assert.deepEqual(k.stan().niezapisane.map((n: any) => n.opis), ["Wpisy zapamiętane w telefonie"]);
+  assert.equal(utworzKolejke({ token: TOKEN, magazyn: m, pobierz: brakSieci }).stan().niezapisane.length, 1, "także po ponownym otwarciu");
+});
+
+const zKluczami = (m: ReturnType<typeof pamiec>) => Object.assign(m, { klucze: () => [...m.m.keys()] });
+const STARY = "kolejka-poprzedni-link-1234", CUDZY = "kolejka-link-innej-osoby-9";
+
+test("nowy link od trenera: wpisy spod starego wychodzą, po kolei i przed nowymi; cudze zostają", async () => {
+  const cudze = JSON.stringify([{ id: "c", ...seria(9), dane: { ...seria(9).dane, planId: "p-inny" } }]);
+  const m = zKluczami(pamiec(Infinity, { [STARY]: JSON.stringify([{ id: "a", ...seria(1) }, { id: "b", ...seria(2) }]),
+    [CUDZY]: cudze, "kolejka-x-uszkodzona": "[{" }));
+  const s = serwer();
+  const k = utworzKolejke({ token: TOKEN, magazyn: m, pobierz: s.pobierz });
+  k.dodaj(seria(3));
+  k.przejmijPoStarymLinku("p1");
+  k.przejmijPoStarymLinku("p1");
+  assert.equal(k.stan().czeka, 3);
+  await k.wyslij();
+  assert.deepEqual(s.przyjete.map((x) => x.dane.serie.length), [1, 2, 3]);
+  assert.deepEqual([m.m.has(STARY), m.m.get(CUDZY)], [false, cudze]);
+});
+
+test("nowy link, a pamięć pełna: wpisy zostają pod starym, nic nie ginie", () => {
+  const stare = JSON.stringify([{ id: "a", ...seria(1) }]);
+  const m = zKluczami(pamiec(STARY.length + stare.length + 5, { [STARY]: stare }));
+  const k = utworzKolejke({ token: TOKEN, magazyn: m, pobierz: brakSieci });
+  k.przejmijPoStarymLinku("p1");
+  assert.equal(m.m.get(STARY), stare);
+  m.limit = Infinity;
+  k.przejmijPoStarymLinku("p1");
+  assert.deepEqual([k.stan().czeka, m.m.has(STARY)], [1, false]);
+});
+
+test("los pojedynczego zapisu i to, czy coś już wyszło", async () => {
+  const k = utworzKolejke({ token: TOKEN, magazyn: pamiec(), pobierz: wybredny().pobierz });
+  k.dodaj({ id: "dobry", ...lista([p60], []) }); k.dodaj({ id: "zly", ...lista([p800], [p60]) });
+  const przed = k.zadania();
+  assert.deepEqual([k.los("dobry"), k.wyszloZ(przed)], ["czeka", false]);
+  await k.wyslij();
+  assert.deepEqual([k.los("dobry"), k.los("zly"), k.wyszloZ(przed)], ["zapisane", "odrzucone", true]);
 });
