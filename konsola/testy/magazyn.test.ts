@@ -6,9 +6,10 @@
  */
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { usunKatalog } from "./pomoc.ts";
 
 const KATALOG = mkdtempSync(join(tmpdir(), "magazyn-test-"));
 process.env.BAZA_CRAFTMYPLAN = join(KATALOG, "test.db");
@@ -18,7 +19,7 @@ const { baza, zamknij, trenerDomyslny } = await import("../baza/polaczenie.ts");
 
 let TRENER = 0;
 before(() => { TRENER = trenerDomyslny(); });
-after(() => { zamknij(); rmSync(KATALOG, { recursive: true, force: true }); });
+after(async () => { zamknij(); await usunKatalog(KATALOG); });
 
 function planTestowy(id: string, klient = "Testowy Klient"): magazyn.ZapisanyPlan {
   return {

@@ -19,7 +19,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { stripTypeScriptTypes } from "node:module";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -69,18 +69,39 @@ describe("składnia — każdy plik da się sparsować", () => {
 
 describe("składnia — skrypty uruchamiające", () => {
   const KORZEN = join(KONSOLA, "..");
-  const skrypty = readdirSync(KORZEN)
+  // Także skrypty serwera (25.12.2026): błąd składni w automacie aktualizacji
+  // odcina serwer od każdej następnej poprawki — łącznie z poprawką tego błędu.
+  const skrypty = [KORZEN, join(KONSOLA, "wdrozenie")].flatMap((katalog) => readdirSync(katalog)
     .filter((w) => w.endsWith(".command") || w.endsWith(".sh"))
-    .map((w) => join(KORZEN, w));
+    .map((w) => join(katalog, w)));
 
-  test("plik uruchamiający jest na swoim miejscu", () => {
-    assert.ok(skrypty.length > 0, "nie znalazłem żadnego skryptu uruchamiającego w korzeniu");
+  test("skrypty są na swoim miejscu", () => {
+    const nazwy = skrypty.map((s) => relative(KORZEN, s).replaceAll("\\", "/"));
+    assert.ok(nazwy.some((n) => n.endsWith(".command")), "nie znalazłem żadnego skryptu uruchamiającego w korzeniu");
+    assert.ok(nazwy.includes("konsola/wdrozenie/aktualizuj-serwer.sh"), nazwy.join(", "));
   });
 
+  /**
+   * Na Windowsie samo `bash` bywa zaślepką WSL-a bez zainstalowanego Linuksa,
+   * więc bierzemy ten, który przychodzi razem z Gitem.
+   */
+  function znajdzBash(): string | null {
+    if (process.platform !== "win32") return "bash";
+    try {
+      const git = execFileSync("git", ["--exec-path"], { encoding: "utf-8" }).trim();
+      const zGita = join(git, "..", "..", "..", "bin", "bash.exe");
+      return existsSync(zGita) ? zGita : null;
+    } catch { return null; }
+  }
+  const bash = znajdzBash();
+
   for (const plik of skrypty) {
-    test(relative(KORZEN, plik), () => {
-      // `bash -n` czyta i parsuje, ale nie wykonuje ani jednej komendy.
-      assert.doesNotThrow(() => execFileSync("bash", ["-n", plik], { stdio: "pipe" }));
+    test(relative(KORZEN, plik), {
+      skip: bash ? false : "na tym Windowsie nie ma basha (przychodzi z Gitem) — skrypty działają na Macu i Linuksie",
+    }, () => {
+      // `bash -n` czyta i parsuje, ale nie wykonuje ani jednej komendy. Treść
+      // idzie wejściem, nie ścieżką — ścieżki Windowsa i basha się różnią.
+      assert.doesNotThrow(() => execFileSync(bash!, ["-n"], { input: readFileSync(plik), stdio: "pipe" }));
     });
   }
 });

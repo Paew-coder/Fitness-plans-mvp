@@ -8,11 +8,12 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage } from "node:http";
 import { createDecipheriv, createECDH, createHmac, createPublicKey, randomBytes, verify } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const hmac = (k: Buffer, d: Buffer) => createHmac("sha256", k).update(d).digest();
 
@@ -66,7 +67,10 @@ describe("powiadomienia — moduł", () => {
     process.env.BAZA_CRAFTMYPLAN = join(KATALOG, "craftmyplan.db");
     p = await import("../powiadomienia.ts");
   });
-  after(() => rmSync(KATALOG, { recursive: true, force: true }));
+  after(async () => {
+    (await import("../baza/polaczenie.ts")).zamknij();
+    await usunKatalog(KATALOG);
+  });
 
   test("szyfrowanie: telefon odczytuje wiadomość swoim kluczem", () => {
     const t = telefon();
@@ -160,10 +164,10 @@ describe("powiadomienia — cała droga przez serwer", () => {
     nagranieId = w.tresc.tygodnie[0].dni[0].cwiczenia[0].nagrania[0].id;
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
+  after(async () => {
+    await zatrzymaj(konsola);
     usluga?.close();
-    rmSync(KATALOG, { recursive: true, force: true });
+    await usunKatalog(KATALOG);
   });
 
   test("telefon dostaje klucz serwera; obcy adres subskrypcji — odmowa", async () => {

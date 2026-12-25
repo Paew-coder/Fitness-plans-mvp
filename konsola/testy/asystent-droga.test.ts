@@ -23,11 +23,12 @@ import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "asystent-test-"));
@@ -126,15 +127,15 @@ before(async () => {
       } catch { /* jeszcze nie */ }
       await new Promise((g) => setTimeout(g, 250));
     }
-    konsola.kill("SIGKILL");
+    await zatrzymaj(konsola);
   }
   throw new Error("konsola nie wstała przy trzech próbach");
 });
 
-after(() => {
-  konsola?.kill("SIGKILL");
+after(async () => {
+  await zatrzymaj(konsola);
   api?.close();
-  rmSync(KATALOG, { recursive: true, force: true });
+  await usunKatalog(KATALOG);
 });
 
 beforeEach(() => { odebrane = []; kolejka = []; });

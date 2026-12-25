@@ -16,7 +16,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -26,6 +26,7 @@ import { bladKsztaltuPlanu, UWAGA_MAKS } from "../ksztalt-planu.ts";
 import { podsumujZmiany } from "../wersja-robocza.ts";
 import { podmienTeksty, tekstyTrenera } from "../plan-po-angielsku.ts";
 import type { ZapisanyPlan } from "../magazyn.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const UWAGA = "Łokcie blisko tułowia.\n  Na dole pauza 2 s.  ";
 
@@ -118,9 +119,9 @@ describe("uwaga do ćwiczenia — trasy serwera", () => {
     token = (await zapytaj(`/api/plany/${planId}/link`, "POST")).tresc.token;
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("telefon dostaje uwagę wiersz po wierszu, bez pustych linii i spacji na brzegach; bez uwagi — null", async () => {

@@ -25,6 +25,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -37,9 +38,9 @@ const SRODOWISKO = { ...process.env, BAZA_CRAFTMYPLAN: BAZA, KOPIE_CRAFTMYPLAN: 
 const KLIENCI = ["Anna K", "Tomek Z", "Celina W"];
 
 const uruchomione: ChildProcess[] = [];
-after(() => {
-  for (const p of uruchomione) p.kill("SIGKILL");
-  rmSync(KATALOG, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(...uruchomione);
+  await usunKatalog(KATALOG);
 });
 
 /** Node z kodem w argumencie, w środowisku wskazującym testową bazę. */
@@ -152,7 +153,7 @@ describe("powrót", () => {
       }
       assert.deepEqual(klienci.map((k) => k.nazwa).sort(), [...KLIENCI].sort());
     } finally {
-      proces.kill("SIGKILL");
+      await zatrzymaj(proces);
     }
   });
 });
@@ -210,24 +211,30 @@ describe("kiedy nie ma gdzie zapisać", () => {
 /**
  * To samo, ale naprawdę: konsola uruchomiona na katalogu bez prawa zapisu.
  *
- * Wymaga `setpriv` i praw roota do zrzucenia uprawnień — bez tego test nie ma
- * jak odtworzyć sytuacji, bo root omija uprawnienia. Pomijamy z podaniem
- * powodu, zamiast udawać, że sprawdziliśmy.
+ * Root omija uprawnienia, więc jako root zrzucamy je przez `setpriv`; ze
+ * zwykłego konta (Mac, GitHub) wystarczy uruchomić konsolę wprost. Windows nie
+ * ma praw zapisu do katalogu w tej postaci — `chmod` niczego tam nie zamyka,
+ * więc sytuacji nie da się odtworzyć. Pomijamy z podaniem powodu, zamiast
+ * udawać, że sprawdziliśmy.
  */
 describe("konsola na katalogu bez prawa zapisu", () => {
-  const mozliwe = process.getuid?.() === 0
-    && spawnSync("which", ["setpriv"], { encoding: "utf-8" }).status === 0;
+  const root = process.getuid?.() === 0;
+  const pomin = process.platform === "win32"
+    ? "Windows nie zna praw zapisu do katalogu z `chmod` — nie ma jak go zamknąć"
+    : root && spawnSync("which", ["setpriv"]).status !== 0
+      ? "root omija uprawnienia, a nie ma `setpriv` do ich zrzucenia" : false;
 
   test("mówi o uprawnieniach, a nie o kopii zapasowej",
-    { skip: mozliwe ? false : "wymaga roota i `setpriv` do zrzucenia uprawnień" },
+    { skip: pomin },
     async () => {
       const zamkniety = join(KATALOG, "zamkniety");
       if (!existsSync(zamkniety)) mkdirSync(zamkniety);
       chmodSync(zamkniety, 0o555);
       try {
-        const wynik = spawnSync("setpriv",
-          ["--reuid=65534", "--regid=65534", "--clear-groups",
-            process.execPath, "--no-warnings", "serwer.ts"],
+        const zrzucenie = ["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups"];
+        const [program, ...argumenty] = [...(root ? zrzucenie : []),
+          process.execPath, "--no-warnings", "serwer.ts"];
+        const wynik = spawnSync(program!, argumenty,
           {
             cwd: KONSOLA, encoding: "utf-8", timeout: 20_000,
             env: {

@@ -17,12 +17,13 @@ import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { adresyLokalnejSieci } from "../adresy.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "start-test-"));
@@ -32,9 +33,9 @@ process.env.KOPIE_CRAFTMYPLAN = join(KATALOG, "kopie");
 const slad = await import("../baza/slad-pracy.ts");
 
 const uruchomione: ChildProcess[] = [];
-after(() => {
-  for (const p of uruchomione) p.kill("SIGKILL");
-  rmSync(KATALOG, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(...uruchomione);
+  await usunKatalog(KATALOG);
 });
 
 /**
@@ -92,7 +93,7 @@ describe("druga konsola na zajętym porcie", () => {
       port = await wolnyPort();
       pierwsza = konsola(port);
       if (await wstala(port)) break;
-      pierwsza.proces.kill("SIGKILL");
+      await zatrzymaj(pierwsza.proces);
       assert.ok(proba < 3, "pierwsza konsola nie wstała przy trzech próbach");
     }
 
@@ -176,7 +177,7 @@ describe("adres dla telefonu przy starcie", () => {
       port = await wolnyPort();
       start = konsola(port);
       if (await wstala(port)) break;
-      start.proces.kill("SIGKILL");
+      await zatrzymaj(start.proces);
       assert.ok(proba < 3, "konsola nie wstała przy trzech próbach");
     }
 
@@ -212,7 +213,7 @@ describe("pusta baza przy starcie", () => {
       port = await wolnyPort();
       start = konsola(port);
       if (await wstala(port)) break;
-      start.proces.kill("SIGKILL");
+      await zatrzymaj(start.proces);
       assert.ok(proba < 3, "konsola nie wstała przy trzech próbach");
     }
     start.proces.kill("SIGTERM");
@@ -231,7 +232,7 @@ describe("pusta baza przy starcie", () => {
       port = await wolnyPort();
       pierwsza = konsola(port);
       if (await wstala(port)) break;
-      pierwsza.proces.kill("SIGKILL");
+      await zatrzymaj(pierwsza.proces);
       assert.ok(proba < 3, "konsola nie wstała przy trzech próbach");
     }
     const zalozony = await fetch(`http://127.0.0.1:${port}/api/plany`, {

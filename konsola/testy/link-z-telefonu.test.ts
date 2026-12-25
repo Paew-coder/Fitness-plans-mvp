@@ -16,12 +16,13 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { adresyLokalnejSieci } from "../adresy.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "telefon-test-"));
@@ -60,15 +61,15 @@ before(async () => {
       await new Promise((g) => setTimeout(g, 250));
     }
     if (wstala) break;
-    proces.kill("SIGKILL");
+    await zatrzymaj(proces);
     if (proba === 3) throw new Error("konsola nie wstała przy trzech próbach");
   }
   zSieci = adresyLokalnejSieci(port)[0] ?? null;
 });
 
-after(() => {
-  proces?.kill("SIGKILL");
-  rmSync(KATALOG, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(proces);
+  await usunKatalog(KATALOG);
 });
 
 /** Klient z linkiem — tak jak powstaje po kliknięciu „Link dla klienta". */

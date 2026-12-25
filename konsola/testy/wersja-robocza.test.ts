@@ -12,7 +12,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,7 @@ import {
   bezPrzestawien, kanonicznie, odwrocMape, podsumujZmiany, przeniesWpisyKlienta, przestaw,
 } from "../wersja-robocza.ts";
 import type { Plan } from "../../silnik/src/plan.ts";
+import { usunKatalog, wolnyPort, zatrzymaj } from "./pomoc.ts";
 
 const plan = (sloty: [string, string | null, Record<string, unknown>?][]): Plan => ({
   nazwa: "x", trybAkcesoriow: "trzymaj z bloku", czescPlanu: "objętość", serieMaksymalne: [],
@@ -147,7 +148,7 @@ describe("lista zmian do zatwierdzenia", () => {
 
 // ── cała droga przez serwer ─────────────────────────────────────────
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 4202;
+const PORT = await wolnyPort();
 const ADRES = `http://127.0.0.1:${PORT}`;
 let katalog = "";
 let serwer: ChildProcess | null = null;
@@ -188,9 +189,9 @@ before(async () => {
   await api("/api/plany", "POST", { klient: "Robocza Osoba", wersja: 1 });
 });
 
-after(() => {
-  serwer?.kill();
-  rmSync(katalog, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(serwer);
+  await usunKatalog(katalog);
 });
 
 describe("wersja robocza przez serwer", () => {

@@ -1904,6 +1904,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
      dotarł później. Starsza aplikacja w telefonie działa jak dotąd. Po minucie w tle plan odświeża się sam.
      Ocena i notatka: dalej wygrywa ostatni zapis.
 
+202. **Testy przed każdym wdrożeniem i testy na Windowsie** (25.12.2026, stabilizacja, etap 3).
+    - GitHub uruchamia komplet testów przy każdym wysłaniu zmian (`.github/workflows/testy.yml`). Serwer instaluje nową wersję dopiero, gdy `testy-linux` przejdą dla dokładnie tego commita; przy czerwonych zostaje na poprzedniej i wpisuje UWAGĘ do logu. Dotąd instalował wszystko bez sprawdzania.
+    - Gdy GitHub nie odpowiada przez godzinę, wersja wchodzi bez wyniku (kopia bazy i tak powstaje wcześniej). Wersja, która raz nie przeszła testów, nigdy nie wejdzie tą drogą. Nagły wypadek: `--bez-testow`.
+    - Błędy testów na Windowsie wynikały ze środowiska: kasowanie plików, które trzymał jeszcze niezamknięty proces, brak `unzip` i `python3`, ścieżki `C:\…`, końce linii, cudzysłowy w `npm test`. Poprawione testy, żaden nie został wyłączony.
+    - Testy nie używają już stałych portów — dwa zestawy na jednym komputerze nie psują sobie wyników.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

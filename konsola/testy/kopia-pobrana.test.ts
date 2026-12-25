@@ -7,9 +7,8 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
 import { createServer } from "node:http";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { czytajTar } from "../paczka-tar.ts";
 import { naglowekTar, rozmiarTar } from "../kopia-pobrana.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 test("tar: nagłówek ustar czyta się z powrotem, także długa ścieżka (prefix)", () => {
   const dluga = `nagrania/1/${"a".repeat(90)}/${"b".repeat(60)}.mp4`;
@@ -78,8 +78,8 @@ describe("kopia poza serwerem — trasy serwera", () => {
   });
 
   after(async () => {
-    if (konsola?.exitCode === null) { konsola.kill("SIGKILL"); await once(konsola, "exit"); }
-    rmSync(KATALOG, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("stan: bez pobranej kopii — przypomnienie, rozmiary bazy i nagrań", async () => {

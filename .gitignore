@@ -149,4 +149,5 @@ konsola/wersja-commit.txt
 # Automat aktualizacji na serwerze (aktualizuj-serwer.sh): stan ostatniego
 # sprawdzenia i blokada przebiegu.
 aktualizacja-ostatnio.txt
+aktualizacja-testy.txt
 .aktualizacja.lock

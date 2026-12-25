@@ -16,6 +16,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { usunKatalog } from "./pomoc.ts";
 
 const KATALOG = mkdtempSync(join(tmpdir(), "kopie-test-"));
 const KOPIE = join(KATALOG, "kopie");
@@ -31,9 +32,9 @@ before(() => {
   // Baza musi istnieć, żeby było co kopiować.
   baza().exec("SELECT 1");
 });
-after(() => {
+after(async () => {
   zamknij();
-  rmSync(KATALOG, { recursive: true, force: true });
+  await usunKatalog(KATALOG);
 });
 beforeEach(() => {
   rmSync(KOPIE, { recursive: true, force: true });

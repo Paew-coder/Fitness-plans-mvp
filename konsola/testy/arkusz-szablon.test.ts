@@ -11,11 +11,11 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PROGRESJA_TOP_SETU } from "../../silnik/src/top-set.ts";
+import { plikZArchiwum } from "./pomoc-xlsx.ts";
 
 const KATALOG = dirname(fileURLToPath(import.meta.url));
 const SZABLON = join(KATALOG, "..", "..", "arkusz", "MasterTemplate-5-18.xlsx");
@@ -24,12 +24,8 @@ const SZABLON = join(KATALOG, "..", "..", "arkusz", "MasterTemplate-5-18.xlsx");
 const ARKUSZE = [1, 2, 3, 4, 5, 6].map((t) => ({ nazwa: `T${t}`, plik: `sheet${t + 2}.xml` }));
 const WIERSZE_TOPSET = [6, 22, 38, 54, 70];
 
-/** Zawartość jednej części archiwum. `unzip -p` jest wszędzie tam, gdzie Node. */
-function czesc(plik: string): string {
-  return execFileSync("unzip", ["-p", SZABLON, `xl/worksheets/${plik}`], {
-    encoding: "utf-8", maxBuffer: 64 * 1024 * 1024,
-  });
-}
+/** Zawartość jednej części archiwum. */
+const czesc = (plik: string): string => plikZArchiwum(SZABLON, `xl/worksheets/${plik}`);
 
 function komorka(xml: string, adres: string): string {
   const m = xml.match(new RegExp(`<c r="${adres}"[^>]*>(.*?)</c>`, "s"));

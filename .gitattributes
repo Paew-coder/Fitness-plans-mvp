@@ -1,3 +1,11 @@
+# Wszystkie pliki tekstowe z końcami linii LF — także po pobraniu na Windowsie,
+# gdzie git domyślnie wstawia CRLF. Skrypt .sh/.command z CRLF nie uruchomi się
+# na serwerze ani na Macu („bad interpreter: /bin/bash^M”), a testy porównujące
+# treść plików padają bez żadnego błędu w kodzie.
+* text=auto eol=lf
+*.sh text eol=lf
+*.command text eol=lf
+
 # Plik uruchamiający dla Windows musi mieć końce linii CRLF — cmd.exe
 # potrafi się wywrócić na etykietach i goto w pliku z samymi LF-ami.
 *.bat text eol=crlf

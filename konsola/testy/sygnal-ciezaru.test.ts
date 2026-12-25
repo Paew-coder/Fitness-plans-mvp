@@ -12,12 +12,13 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sygnalZSerii } from "../kalibracja.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 test("sygnał z serii: cięższa z pełnymi powtórzeniami — za łatwe; lżejsza — za trudne; późniejsza decyduje", () => {
   const s = (ciezar: number, powtorzenia: number) => ({ ciezar, powtorzenia });
@@ -82,9 +83,9 @@ describe("sygnał z ciężaru — trasy serwera", () => {
     }
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("cięższa ostatnia seria bez oceny — od T2 delikatnie w górę (jak „za łatwe”)", async () => {

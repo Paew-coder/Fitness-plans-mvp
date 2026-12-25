@@ -7,11 +7,12 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const maFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0
   && spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status === 0;
@@ -79,9 +80,9 @@ describe("nagrania przerabiane na H.264", { skip: !maFfmpeg && "brak ffmpeg na t
     await zapytaj(`/api/klienci/${nowy.zapisany.klientId}/nagrania`, "PUT", { wlaczone: true });
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("HEVC 10-bit 1920×1080 z Androida → H.264 8-bit 1280×720 z dźwiękiem; konsola i telefon dostają nowy plik", async () => {

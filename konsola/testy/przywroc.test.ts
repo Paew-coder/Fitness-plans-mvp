@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "przywroc-test-"));
@@ -95,9 +96,9 @@ async function zapiszIUbij(klient: string, wersja: number): Promise<void> {
 }
 
 before(() => { baza().exec("SELECT 1"); });
-after(() => {
+after(async () => {
   zamknij();
-  rmSync(KATALOG, { recursive: true, force: true });
+  await usunKatalog(KATALOG);
 });
 beforeEach(() => {
   zamknij();

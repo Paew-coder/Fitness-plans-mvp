@@ -19,10 +19,11 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "brama-test-"));
@@ -70,14 +71,14 @@ before(async () => {
       try { if ((await fetch(`${adres}/zdrowie`)).ok) return; } catch { /* jeszcze nie */ }
       await new Promise((g) => setTimeout(g, 250));
     }
-    proces.kill("SIGKILL");
+    await zatrzymaj(proces);
   }
   throw new Error("konsola nie wstała przy trzech próbach");
 });
 
-after(() => {
-  proces?.kill("SIGKILL");
-  rmSync(KATALOG, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(proces);
+  await usunKatalog(KATALOG);
 });
 
 /** Ciasteczko z odpowiedzi, gotowe do wysłania z powrotem. */
