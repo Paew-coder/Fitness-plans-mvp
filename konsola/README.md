@@ -1002,24 +1002,48 @@ listy klientów jest pasek **„💾 Kopia na Twoim komputerze”**:
   z `node:sqlite`). Waży setki kilobajtów.
 - **Pobierz nagrania** — paczka `craftmyplan-nagrania-RRRR-MM-DD.tar`: filmy
   klientów, odpowiedzi trenera, analizy biegu. Może ważyć dużo — pobieraj rzadziej.
-- Po **7 dniach** bez pobranej bazy pasek robi się wyraźny i przypomina.
-  Kiedy ostatnio pobrano — `dane/kopia-pobrana.json`.
+- Pasek pokazuje **osobno datę pobrania bazy i datę pobrania nagrań**, i osobno
+  o nich przypomina po **7 dniach** — świeża baza nie ucisza przypomnienia
+  o nagraniach. O nagraniach przypomina tylko wtedy, gdy jakieś są.
+  Daty leżą w `dane/kopia-pobrana.json`.
+- **Przerwane pobieranie się nie liczy**: data zapisuje się dopiero, gdy serwer
+  wysłał cały plik. Mimo to zerknij, czy przeglądarka pokazuje pobieranie jako
+  ukończone — małego pliku serwer zdąży się pozbyć, zanim zauważy zerwane łącze.
+- W pobranej bazie **nie ma sesji logowania** — nikt nie wejdzie nią do konsoli
+  bez hasła. Są w niej jednak dane klientów i ich linki, więc trzymaj ją
+  w prywatnym miejscu. Po odtworzeniu logujesz się od nowa, tym samym hasłem.
 - Tylko w instalacji z jednym trenerem (baza obejmuje wszystkich trenerów).
 
 Pliki zapisz u siebie i najlepiej także w chmurze (np. Google Drive).
 
-**Odtworzenie bazy z pobranego pliku** (na serwerze, w `~/Fitness-plans-mvp/konsola`):
+**Odtworzenie całej aplikacji z pobranych plików** (na serwerze, w
+`~/Fitness-plans-mvp/konsola`, oba pliki w tym katalogu). Na nowym serwerze
+najpierw zwykłe wdrożenie z `docker compose up -d` — pusta konsola zakłada
+katalogi, do których trafiają kopie.
 
 ```
+tar -xf craftmyplan-nagrania-RRRR-MM-DD.tar
 docker compose cp craftmyplan-baza-RRRR-MM-DD.db konsola:/app/konsola/dane/kopie/
 docker compose stop konsola
 docker compose run --rm --no-deps konsola npm run przywroc -- dane/kopie/craftmyplan-baza-RRRR-MM-DD.db --wykonaj
+docker compose cp nagrania/. konsola:/app/konsola/dane/nagrania/
 docker compose up -d
 ```
 
-**Nagrania** — rozpakować paczkę do katalogu danych: `tar -xf craftmyplan-nagrania-….tar`
-daje katalog `nagrania/`, który kopiuje się na `/app/konsola/dane/nagrania`
-(`docker compose cp nagrania/. konsola:/app/konsola/dane/nagrania/`).
+Bez Dockera (konsola na komputerze, w katalogu `konsola`, konsola zatrzymana):
+
+```
+npm run przywroc -- /ścieżka/do/craftmyplan-baza-RRRR-MM-DD.db --wykonaj
+tar -xf /ścieżka/do/craftmyplan-nagrania-RRRR-MM-DD.tar -C dane
+npm start
+```
+
+**Kolejność ma znaczenie: baza, potem nagrania, na końcu start.** Konsola przy
+starcie kasuje filmy, których nie zna baza — nagrania wgrane przed bazą znikają.
+A gdy wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
+przerobi już tych z Androida na format, który pokazuje Chrome. Rozpakowany
+katalog `nagrania/` po wszystkim skasuj z serwera. Całą drogę przechodzi test
+`testy/odtworzenie-z-kopii.test.ts`.
 
 ## Odporność serwera
 

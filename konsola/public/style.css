@@ -1259,6 +1259,7 @@ table.tabela-historii-cwiczenia .znacznik-roznicy { margin-left: 0; }
 .pasek-kopii strong { color: var(--tekst); font-weight: 600; }
 .pasek-kopii.przypomnij { border-color: var(--uwaga, #c98a00); background: color-mix(in srgb, var(--uwaga, #c98a00) 10%, transparent); color: var(--tekst); }
 .pasek-kopii .opis-kopii { flex: 1 1 22rem; }
+.pasek-kopii .pilne { font-weight: 600; }
 .przyciski-kopii { display: flex; flex-wrap: wrap; gap: .4rem; }
 .przyciski-kopii .przycisk { font-size: .84rem; white-space: nowrap; }
 
