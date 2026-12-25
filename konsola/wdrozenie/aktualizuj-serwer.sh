@@ -4,6 +4,7 @@
 #
 #   ./aktualizuj-serwer.sh            # pobierz i wdroż, jeśli jest co
 #   ./aktualizuj-serwer.sh --wymus    # przebuduj nawet bez zmian
+#   ./aktualizuj-serwer.sh --bez-testow   # NAGŁY WYPADEK: wdroż, nie patrząc na testy
 #
 # Uruchamiany z crona co minutę (do 17.10.2026 — co kwadrans; trener: „jest
 # możliwe, żeby zmiany były od razu, a nie po tych 15 minutach?”). Bez tego
@@ -12,9 +13,21 @@
 # przebudowa tylko wtedy, gdy faktycznie coś przyszło.
 #
 # Kolejność jest tu treścią, nie stylem:
-#   1. kopia bazy — ZANIM cokolwiek ruszy,
-#   2. pobranie zmian,
-#   3. przebudowa tylko wtedy, gdy faktycznie coś przyszło.
+#   1. wynik testów nowej wersji na GitHubie (25.12.2026),
+#   2. kopia bazy — ZANIM cokolwiek ruszy,
+#   3. pobranie zmian,
+#   4. przebudowa tylko wtedy, gdy faktycznie coś przyszło.
+#
+# Testy: nowa wersja wchodzi dopiero, gdy na GitHubie przeszło zadanie
+# `testy-linux` (`.github/workflows/testy.yml`) dla dokładnie tego commita.
+#   - przeszły      → wdrażamy;
+#   - trwają        → czekamy, konsola chodzi na starej wersji;
+#   - nie przeszły  → zostajemy na starej, wpis UWAGA w logu. Pomaga poprawka
+#                     (nowy commit) albo „Re-run jobs” na GitHubie;
+#   - nie wiadomo (GitHub nie odpowiada, brak wyniku) → czekamy godzinę i dopiero
+#     wtedy wdrażamy z wpisem UWAGA. Awaria GitHuba nie może odciąć serwera od
+#     poprawek na zawsze, a kopia bazy i tak powstaje przed każdą zmianą. Wersja,
+#     o której raz wiadomo, że testy NIE przeszły, nigdy tak nie wejdzie.
 #
 # Nic nie robi po cichu: każdy przebieg dopisuje się do logu razem z powodem,
 # dla którego się skończył.
@@ -27,13 +40,29 @@ COMPOSE=(docker compose)
 
 powiedz() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
 
+wymus=0
+bez_testow=0
+for argument in "$@"; do
+  case "$argument" in
+    --wymus) wymus=1 ;;
+    --bez-testow) bez_testow=1 ;;
+    *) echo "Nie znam opcji „${argument}”. Są dwie: --wymus i --bez-testow." >&2; exit 2 ;;
+  esac
+done
+# Uruchomienie przez człowieka: odpowiada na ekranie i pyta GitHuba od razu.
+recznie=0
+if [ -t 1 ] || [ $# -gt 0 ]; then recznie=1; fi
+
 cd "$KATALOG/konsola"
 
 # Jeden przebieg naraz. Przebudowa trwa dłużej niż minuta, a drugi przebieg
 # w tym czasie zobaczyłby „nową wersję” i zaczął drugą przebudowę obok.
 if command -v flock > /dev/null 2>&1; then
   exec 9> "$KATALOG/.aktualizacja.lock"
-  flock -n 9 || exit 0
+  if ! flock -n 9; then
+    if [ "$recznie" -eq 1 ]; then echo "Inny przebieg aktualizacji właśnie trwa — spróbuj za chwilę."; fi
+    exit 0
+  fi
 fi
 
 # Cron ustawiony dawniej „co kwadrans” przechodzi sam na „co minutę”
@@ -45,9 +74,6 @@ if command -v crontab > /dev/null 2>&1; then
     printf '%s\n' "$nowy" | crontab - && powiedz "automat: sprawdzanie nowej wersji co minutę zamiast co kwadrans"
   fi
 fi
-
-wymus=0
-[ "${1:-}" = "--wymus" ] && wymus=1
 
 # Miejsce na dysku (21.12.2026, trener: „konsola nie działa — link się nie
 # otwiera”). Każda przebudowa zostawiała stary obraz Dockera (~20 MB) i cache
@@ -78,14 +104,115 @@ git -C "$KATALOG" fetch origin "$GALAZ" --quiet
 przed="$(git -C "$KATALOG" rev-parse HEAD)"
 po="$(git -C "$KATALOG" rev-parse FETCH_HEAD)"
 
+# ── Wynik testów nowej wersji ────────────────────────────────────────────────
+STAN_TESTOW="$KATALOG/aktualizacja-testy.txt"
+API="${API_GITHUB_CRAFTMYPLAN:-https://api.github.com}"
+ZADANIE="testy-linux"          # nazwa zadania z .github/workflows/testy.yml
+LIMIT_CZEKANIA=3600            # tyle sekund czekamy, gdy wyniku nie ma skąd wziąć
+# GitHub daje 60 zapytań na godzinę bez logowania, a cron chodzi co minutę.
+# Pytamy więc co drugi przebieg (30/h), a po czerwonych testach co kwadrans.
+# Zapas kilku sekund, bo cron nie startuje co do sekundy.
+CO_ILE=110
+CO_ILE_PO_BLEDZIE=890
+
+skrot() { printf '%s' "$1" | cut -c1-7; }
+ostatnio() {
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" > "$KATALOG/aktualizacja-ostatnio.txt"
+  if [ "$recznie" -eq 1 ]; then echo "$*"; fi
+}
+
+# Ustawia `werdykt` (przeszly / nie-przeszly / trwaja / brak) i `powod`.
+# Nigdy nie kończy skryptu błędem — brak odpowiedzi to też odpowiedź: „brak”.
+zapytaj_github() {
+  local odp kod
+  werdykt=brak
+  if [ -z "$repo" ]; then powod="adres repozytorium nie prowadzi do GitHuba"; return 0; fi
+  if ! odp="$(curl -sS -m 20 -H 'Accept: application/vnd.github+json' -w '\n%{http_code}' \
+      "$API/repos/$repo/commits/$po/check-runs?check_name=$ZADANIE&per_page=100" 2>&1)"; then
+    powod="GitHub nie odpowiada"; return 0
+  fi
+  kod="${odp##*$'\n'}"
+  case "$kod" in
+    200) ;;
+    403|429) powod="GitHub chwilowo ogranicza liczbę zapytań"; return 0 ;;
+    *) powod="GitHub odpowiedział błędem $kod"; return 0 ;;
+  esac
+  # Ten sam commit bywa testowany dwa razy (dwie gałęzie, ponowienie) — jeden
+  # zielony przebieg wystarcza, bo sprawdzał dokładnie ten kod.
+  if grep -qE '"conclusion": *"success"' <<< "$odp"; then
+    werdykt=przeszly; powod="testy przeszły"
+  elif grep -qE '"status": *"(queued|in_progress|waiting|requested|pending)"' <<< "$odp"; then
+    werdykt=trwaja; powod="testy jeszcze trwają"
+  elif grep -qE '"conclusion": *"' <<< "$odp"; then
+    werdykt=nie-przeszly; powod="testy nie przeszły"
+  else
+    powod="GitHub nie ma jeszcze wyniku testów"
+  fi
+}
+
+if [ "$przed" = "$po" ]; then
+  rm -f "$STAN_TESTOW"
+elif [ "$bez_testow" -eq 1 ]; then
+  powiedz "UWAGA: wersja $(skrot "$po") wdrażana ręcznie, bez patrzenia na wynik testów (--bez-testow)"
+else
+  # Właściciel i nazwa repozytorium z adresu, z którego serwer pobiera kod.
+  repo="$(git -C "$KATALOG" config --get remote.origin.url || true)"
+  repo="$(sed -nE 's#^.*github\.com[:/]+([^/]+/[^/]+)/?$#\1#p' <<< "$repo")"
+  repo="${repo%.git}"
+
+  # Stan między przebiegami, jedna linijka: commit, kiedy go zauważyliśmy, kiedy
+  # pytać ponownie, ostatni wynik, czy testy były już czerwone, powód.
+  teraz="$(date +%s)"
+  commit="" od="" nastepne="" werdykt="" czerwone="" powod=""
+  if [ -f "$STAN_TESTOW" ]; then
+    read -r commit od nastepne werdykt czerwone powod < "$STAN_TESTOW" || true
+  fi
+  if [ "$commit" != "$po" ] || ! [[ "$od $nastepne $czerwone" =~ ^[0-9]+\ [0-9]+\ [01]$ ]]; then
+    od="$teraz" nastepne=0 werdykt=nowa czerwone=0 powod=""
+  fi
+
+  if [ "$werdykt" != "przeszly" ] && { [ "$teraz" -ge "$nastepne" ] || [ "$recznie" -eq 1 ]; }; then
+    poprzednio="$werdykt"
+    zapytaj_github
+    nastepne=$((teraz + CO_ILE))
+    if [ "$werdykt" = "nie-przeszly" ]; then
+      czerwone=1
+      nastepne=$((teraz + CO_ILE_PO_BLEDZIE))
+    fi
+    echo "$po $od $nastepne $werdykt $czerwone $powod" > "$STAN_TESTOW"
+    # Do logu tylko zmiana, nie każda minuta czekania.
+    if [ "$werdykt" != "$poprzednio" ]; then
+      case "$werdykt" in
+        przeszly) powiedz "wersja $(skrot "$po"): testy na GitHubie przeszły" ;;
+        nie-przeszly)
+          powiedz "UWAGA: wersja $(skrot "$po") NIE przeszła testów — nie wdrażam jej, zostaje $(skrot "$przed"). Szczegóły: https://github.com/$repo/commit/$po/checks" ;;
+        *) powiedz "wersja $(skrot "$po") czeka na wynik testów ($powod)" ;;
+      esac
+    fi
+  fi
+
+  if [ "$werdykt" != "przeszly" ]; then
+    if [ "$werdykt" != "nie-przeszly" ] && [ "$czerwone" -eq 0 ] && [ $((teraz - od)) -ge "$LIMIT_CZEKANIA" ]; then
+      powiedz "UWAGA: od godziny nie ma wyniku testów wersji $(skrot "$po") ($powod) — wdrażam bez niego, żeby nie blokować poprawek"
+    else
+      ostatnio "zostaje $(skrot "$przed"); wersja $(skrot "$po") niewdrożona: $powod"
+      if [ "$wymus" -eq 0 ]; then
+        if [ "$recznie" -eq 1 ]; then echo "W nagłym wypadku można ją wdrożyć mimo to: $0 --bez-testow"; fi
+        exit 0
+      fi
+      po="$przed"   # --wymus przebudowuje, ale tylko to, co już tu jest
+    fi
+  fi
+fi
+
 if [ "$przed" = "$po" ] && [ "$wymus" -eq 0 ]; then
   # Co minutę — więc nie do logu (1440 linijek na dobę), tylko do jednego
   # pliku, nadpisywanego: widać, że automat żyje i kiedy ostatnio sprawdzał.
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] bez zmian ($(echo "$przed" | cut -c1-7))" > "$KATALOG/aktualizacja-ostatnio.txt"
+  ostatnio "bez zmian ($(skrot "$przed"))"
   exit 0
 fi
 
-powiedz "nowa wersja: $(echo "$przed" | cut -c1-7) → $(echo "$po" | cut -c1-7)"
+powiedz "nowa wersja: $(skrot "$przed") → $(skrot "$po")"
 
 # Kopia PRZED czymkolwiek. Aplikacja da się odtworzyć z repozytorium, plany nie.
 # Osobna pula kopii „przed aktualizacją” — przy częstych aktualizacjach
@@ -101,8 +228,9 @@ else
   exit 1
 fi
 
-if git -C "$KATALOG" merge-base --is-ancestor HEAD FETCH_HEAD; then
-  git -C "$KATALOG" merge --ff-only FETCH_HEAD >> "$LOG" 2>&1
+# Wdrażamy dokładnie sprawdzony commit (`$po`), nie „to, co teraz na gałęzi”.
+if git -C "$KATALOG" merge-base --is-ancestor HEAD "$po"; then
+  git -C "$KATALOG" merge --ff-only "$po" >> "$LOG" 2>&1
 else
   # Historia gałęzi na GitHubie przepisana (23.10.2026: linki do prywatnych
   # filmów trenera usunięte także ze starych wersji). Kod na serwerze ma tylko
@@ -115,7 +243,7 @@ else
     exit 1
   fi
   powiedz "historia gałęzi na GitHubie przepisana — serwer przechodzi na nową"
-  git -C "$KATALOG" reset --hard FETCH_HEAD >> "$LOG" 2>&1
+  git -C "$KATALOG" reset --hard "$po" >> "$LOG" 2>&1
 fi
 powiedz "kod pobrany"
 
@@ -132,4 +260,4 @@ sprzataj
 sleep 5
 "${COMPOSE[@]}" logs --tail 20 konsola >> "$LOG" 2>&1
 powiedz "gotowe"
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] wdrożone $(echo "$po" | cut -c1-7)" > "$KATALOG/aktualizacja-ostatnio.txt"
+ostatnio "wdrożone $(skrot "$po")"

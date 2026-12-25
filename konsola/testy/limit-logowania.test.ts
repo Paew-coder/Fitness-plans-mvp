@@ -8,11 +8,12 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "limit-logowania-test-"));
@@ -36,9 +37,9 @@ before(async () => {
     await new Promise((g) => setTimeout(g, 150));
   }
 });
-after(() => {
-  konsola?.kill("SIGKILL");
-  rmSync(KATALOG, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(konsola);
+  await usunKatalog(KATALOG);
 });
 
 const probuj = (naglowki: Record<string, string> = {}) => fetch(`${adres}/api/logowanie`, {

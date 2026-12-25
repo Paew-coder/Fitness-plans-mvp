@@ -13,10 +13,11 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { usunKatalog } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const NARZEDZIE = join(KONSOLA, "narzedzia", "znajdz-dane.ts");
@@ -25,17 +26,13 @@ let katalog = "";
 /** Baza „tutaj" — ta, do której narzędzie przenosi. */
 let tutaj = "";
 
-/** Zakłada instalację z bazą i podanymi klientami. Zwraca ścieżkę do bazy. */
-async function instalacja(nazwa: string, klienci: string[]): Promise<string> {
-  const dane = join(katalog, nazwa, "konsola", "dane");
-  mkdirSync(dane, { recursive: true });
-  const baza = join(dane, "craftmyplan.db");
-
-  const { baza: otworz, trenerDomyslny, zamknij } = await import(
-    `${join(KONSOLA, "baza", "polaczenie.ts")}?baza=${encodeURIComponent(baza)}`);
-  void otworz; void trenerDomyslny; void zamknij;
-  return baza;
-}
+/**
+ * Adres modułu konsoli do `import()` w osobnym procesie. Goła ścieżka działa
+ * tylko na Macu i Linuksie — na Windowsie „C:\\…” jest dla Node'a nieznanym
+ * protokołem i cały plik testów padał, zanim cokolwiek sprawdził.
+ */
+const modul = (...sciezka: string[]) =>
+  JSON.stringify(pathToFileURL(join(KONSOLA, ...sciezka)).href);
 
 /** Uruchomienie narzędzia jak z wiersza poleceń — z własnymi korzeniami. */
 function uruchom(args: string[], bazaTutaj: string): string {
@@ -57,9 +54,9 @@ function zaloz(sciezka: string, klienci: string[]): void {
   mkdirSync(dirname(sciezka), { recursive: true });
   execFileSync(process.execPath, ["--no-warnings", "--input-type=module", "-e", `
     process.env.BAZA_CRAFTMYPLAN = ${JSON.stringify(sciezka)};
-    const { baza } = await import(${JSON.stringify(join(KONSOLA, "baza", "polaczenie.ts"))});
-    const { zapisz, zapewnijKlienta, pustyPlan, nowyId } = await import(${JSON.stringify(join(KONSOLA, "magazyn.ts"))});
-    const { trenerDomyslny } = await import(${JSON.stringify(join(KONSOLA, "baza", "polaczenie.ts"))});
+    const { baza } = await import(${modul("baza", "polaczenie.ts")});
+    const { zapisz, zapewnijKlienta, pustyPlan, nowyId } = await import(${modul("magazyn.ts")});
+    const { trenerDomyslny } = await import(${modul("baza", "polaczenie.ts")});
     const trener = trenerDomyslny();
     for (const nazwa of ${JSON.stringify(klienci)}) {
       const osoba = zapewnijKlienta(trener, nazwa);
@@ -81,7 +78,7 @@ before(() => {
     ["Anna", "Marek", "Zofia"]);
 });
 
-after(() => rmSync(katalog, { recursive: true, force: true }));
+after(() => usunKatalog(katalog));
 
 describe("szukanie baz z poprzednich paczek", () => {
   test("znajduje obie i stawia bogatszą na górze", () => {

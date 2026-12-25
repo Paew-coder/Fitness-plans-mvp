@@ -11,7 +11,7 @@
     "node": ">=22.6"
   },
   "scripts": {
-    "test": "node --test 'testy/*.test.ts'",
+    "test": "node --test \"testy/*.test.ts\"",
     "policz": "node narzedzia/policz.ts",
     "dane": "python3 narzedzia/generuj-dane.py",
     "sprawdz": "node narzedzia/sprawdz.ts"

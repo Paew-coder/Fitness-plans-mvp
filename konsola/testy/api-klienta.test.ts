@@ -15,10 +15,11 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4193;
@@ -65,9 +66,9 @@ before(async () => {
   token = (await api(`/api/plany/${planCyklu1}/link`, "POST")).dane.token;
 });
 
-after(() => {
-  serwer?.kill();
-  rmSync(katalog, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(serwer);
+  await usunKatalog(katalog);
 });
 
 describe("widok klienta", () => {

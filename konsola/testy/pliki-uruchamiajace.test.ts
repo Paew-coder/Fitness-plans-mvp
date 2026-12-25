@@ -13,7 +13,8 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,14 +27,25 @@ const NA_WINDOWS = ["Uruchom CraftMyPlan.bat", "Ustaw haslo konsoli.bat",
 
 const tresc = (nazwa: string) => readFileSync(join(GLOWNY, nazwa), "utf-8");
 
+/**
+ * Czy plik ma prawo wykonywania. Windows nie zna tego bitu (`stat` pokazuje go
+ * tylko dla .exe i .bat), ale zna go git — a to z gita plik trafia na Maca.
+ */
+function wykonywalny(nazwa: string): boolean {
+  if (process.platform !== "win32") return (statSync(join(GLOWNY, nazwa)).mode & 0o111) !== 0;
+  return execFileSync("git", ["ls-files", "-s", "--", nazwa], { cwd: GLOWNY, encoding: "utf-8" })
+    .startsWith("100755 ");
+}
+const nieMaGdzieSprawdzic = process.platform === "win32" && !existsSync(join(GLOWNY, ".git"))
+  ? "Windows nie przechowuje bitu wykonywalności, a to nie jest repozytorium gita" : false;
+
 describe("pliki uruchamiające", () => {
   for (const nazwa of NA_MACU) {
-    test(`${nazwa}: da się kliknąć`, () => {
+    test(`${nazwa}: da się kliknąć`, { skip: nieMaGdzieSprawdzic }, () => {
       // Plik `.command` bez bitu wykonywalności po dwukliku na Macu nie robi
       // NIC — nie otwiera okna, nie wypisuje błędu, nie mruga. Git ten bit
       // przenosi, więc wystarczy go raz zgubić przy tworzeniu pliku.
-      const prawa = statSync(join(GLOWNY, nazwa)).mode & 0o111;
-      assert.notEqual(prawa, 0, `${nazwa} nie ma prawa wykonywania`);
+      assert.ok(wykonywalny(nazwa), `${nazwa} nie ma prawa wykonywania`);
     });
 
     test(`${nazwa}: ma nagłówek powłoki`, () => {

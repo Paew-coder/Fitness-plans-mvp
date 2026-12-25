@@ -14,12 +14,13 @@ import { test, describe, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { podmienTeksty, sprawdzTlumaczenia } from "../plan-po-angielsku.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KATALOG = mkdtempSync(join(tmpdir(), "angielski-test-"));
@@ -96,10 +97,10 @@ before(async () => {
   token = (await zapytaj(`/api/plany/${planId}/link`, "POST")).tresc.token;
 });
 
-after(() => {
-  konsola?.kill("SIGKILL");
+after(async () => {
+  await zatrzymaj(konsola);
   api?.close();
-  rmSync(KATALOG, { recursive: true, force: true });
+  await usunKatalog(KATALOG);
 });
 
 beforeEach(() => { odebrane = []; kolejka = []; });

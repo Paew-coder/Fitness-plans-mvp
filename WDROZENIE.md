@@ -224,8 +224,8 @@ Powyższe trzeba pamiętać i wpisać. Poniższe ustawia się raz:
 
 Co minutę (od 17.10.2026; wcześniej co kwadrans — trener: „jest możliwe, żeby
 zmiany były od razu, a nie po tych 15 minutach?”). Poprawka jest na serwerze
-w 1–3 minuty od wysłania: do minuty na zauważenie, reszta to kopia bazy
-i przebudowa. Sprawdzenie jest tanie: jedno zapytanie do GitHuba o numer
+w kilka minut od wysłania: do minuty na zauważenie, chwila na testy (niżej),
+reszta to kopia bazy i przebudowa. Sprawdzenie jest tanie: jedno zapytanie do GitHuba o numer
 najnowszej wersji. Przebudowa — ta kosztowna — dzieje się wyłącznie wtedy, gdy
 faktycznie coś przyszło. Dwa przebiegi naraz się nie zdarzą (blokada `flock`),
 a stary wpis „co kwadrans” skrypt przestawia sam przy pierwszym przebiegu.
@@ -234,6 +234,27 @@ Skrypt sprawdza, czy jest nowa wersja; jeśli nie ma, kończy bez robienia
 czegokolwiek. Jeśli jest — **najpierw robi kopię bazy**, i dopiero wtedy
 pobiera kod i przebudowuje. Nieudana kopia przerywa całość: lepiej zostać na
 starej wersji niż aktualizować bez możliwości cofnięcia.
+
+**Nowa wersja wchodzi dopiero po zielonych testach (od 25.12.2026).** GitHub sam
+uruchamia testy po każdym wysłaniu zmian (zakładka **Actions**), a skrypt pyta
+o wynik dla dokładnie tej wersji:
+
+| Testy na GitHubie | Co robi serwer |
+| --- | --- |
+| przeszły | wdraża (zwykle 2–5 minut od wysłania) |
+| trwają | czeka; konsola chodzi na starej wersji |
+| nie przeszły | zostaje na starej wersji i zapisuje w logu „UWAGA … NIE przeszła testów” z linkiem do szczegółów; pomaga poprawka albo „Re-run jobs” na GitHubie (zauważy w kwadrans) |
+| nie wiadomo — GitHub nie odpowiada, wyniku nie ma | czeka godzinę, potem wdraża z wpisem „UWAGA”; awaria GitHuba nie może odciąć serwera od poprawek na zawsze, a kopia bazy i tak powstaje przed zmianą |
+
+Wersja, której testy raz nie przeszły, nie wejdzie sama nigdy. Testy na Windowsie
+(`testy-windows`) są tylko do wglądu i niczego nie blokują.
+
+W nagłym wypadku — poprawka jest pilna, a testy są czerwone z innego powodu —
+można wdrożyć mimo to. Zostaje po tym ślad w logu:
+
+```bash
+~/Fitness-plans-mvp/konsola/wdrozenie/aktualizuj-serwer.sh --bez-testow
+```
 
 Gdy historia gałęzi na GitHubie zostanie przepisana (23.10.2026: linki do
 prywatnych filmów usunięte także ze starych wersji), zwykłe pobranie się nie

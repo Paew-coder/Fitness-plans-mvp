@@ -10,11 +10,12 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { katalog } from "../../silnik/src/katalog.ts";
+import { usunKatalog } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4207;
@@ -58,7 +59,7 @@ before(async () => {
 });
 after(async () => {
   await zatrzymaj();
-  rmSync(katalogDanych, { recursive: true, force: true });
+  await usunKatalog(katalogDanych);
 });
 
 /** Ćwiczenie z listy konsoli w postaci pól okienka. */

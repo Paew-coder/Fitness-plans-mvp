@@ -4,14 +4,15 @@
  */
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { usunKatalog } from "./pomoc.ts";
 
 const KATALOG = mkdtempSync(join(tmpdir(), "wygasle-nagrania-"));
 process.env.BAZA_CRAFTMYPLAN = join(KATALOG, "craftmyplan.db");
 process.env.NAGRANIA_CRAFTMYPLAN = join(KATALOG, "nagrania");
-const { baza } = await import("../baza/polaczenie.ts");
+const { baza, zamknij } = await import("../baza/polaczenie.ts");
 const odKlienta = await import("../od-klienta.ts");
 
 const DZIEN = 86_400_000;
@@ -33,7 +34,7 @@ before(() => {
   writeFileSync(plik, "abc");
   writeFileSync(odpowiedz, "abc");
 });
-after(() => rmSync(KATALOG, { recursive: true, force: true }));
+after(async () => { zamknij(); await usunKatalog(KATALOG); });
 
 test("wysłany plan chroni nagrania nawet po roku ciszy", () => {
   assert.equal(odKlienta.usunWygasleNagrania(new Date(start.getTime() + 365 * DZIEN), 90), 0);

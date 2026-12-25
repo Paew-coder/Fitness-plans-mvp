@@ -7,11 +7,12 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 describe("nazwa planu — trasy serwera", () => {
   const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,9 +56,9 @@ describe("nazwa planu — trasy serwera", () => {
     token = (await zapytaj(`/api/plany/${planId}/link`, "POST")).tresc.token;
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("nowy plan bez nazwy (pole `nazwa` z imieniem klienta to nie nazwa planu)", async () => {

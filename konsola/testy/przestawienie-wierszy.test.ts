@@ -25,11 +25,12 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 /** Pola slotu, które należą do ćwiczenia, a nie do wiersza. */
 const USTAWIENIA = ["bojGlowny", "bojSilowy", "trybCiezaru", "przesunieciePowtorzen", "przedRpeRosnacym", "uwaga"] as const;
@@ -116,9 +117,9 @@ describe("▲▼ — ustawienia ćwiczenia idą razem z nim", () => {
     liczbyPrzed = liczbyCwiczen(zapis.tresc);
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("każdy z przycisków zmienia liczby — inaczej test niczego by nie dowodził", () => {

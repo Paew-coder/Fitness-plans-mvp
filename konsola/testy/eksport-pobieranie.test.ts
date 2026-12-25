@@ -10,15 +10,17 @@
  * z wyjaśnieniem (to sprawdza `blad-pythona.test.ts`) — wtedy test pobrania
  * jest pomijany, a nie czerwony.
  */
-import { test, describe, before, after } from "node:test";
+import { test, describe, before, after, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { naglowekZalacznika } from "../eksport-xlsx.ts";
+import { usunKatalog } from "./pomoc.ts";
+import { wierszeZakladki } from "./pomoc-xlsx.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4204;
@@ -46,7 +48,7 @@ after(async () => {
     const s = serwer;
     await new Promise((r) => { s.once("exit", r); s.kill(); });
   }
-  rmSync(katalog, { recursive: true, force: true });
+  await usunKatalog(katalog);
 });
 
 describe("nagłówek pobrania", () => {
@@ -57,6 +59,18 @@ describe("nagłówek pobrania", () => {
     assert.match(naglowekZalacznika("Łucja Źdźbło 1.0.xlsx"), /filename="Lucja Zdzblo 1\.0\.xlsx"/);
   });
 });
+
+/**
+ * Pomija test, gdy na tej maszynie nie ma Pythona z `openpyxl`. Odpowiedź 503
+ * dostaje też każda **inna** awaria eksportu — tej nie wolno pominąć.
+ */
+async function brakPythona(odp: Response, t: TestContext): Promise<boolean> {
+  if (odp.status !== 503) return false;
+  const { blad } = await odp.json() as { blad: string };
+  assert.match(blad, /python|openpyxl/i, `eksport padł nie z powodu środowiska: ${blad}`);
+  t.skip(`eksport niedostępny na tej maszynie: ${blad}`);
+  return true;
+}
 
 describe("eksport do przeglądarki", () => {
   test("GET …/eksport oddaje plik .xlsx z nazwą klienta", async (t) => {
@@ -69,10 +83,7 @@ describe("eksport do przeglądarki", () => {
     const id = plany.find((p) => p.klient === "Jan Przykładowy")!.id;
 
     const odp = await fetch(`${ADRES}/api/plany/${id}/eksport`);
-    if (odp.status === 503) {
-      t.skip(`eksport niedostępny w tym środowisku: ${(await odp.json() as { blad: string }).blad}`);
-      return;
-    }
+    if (await brakPythona(odp, t)) return;
     assert.equal(odp.status, 200);
     assert.equal(odp.headers.get("content-type"),
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -103,18 +114,13 @@ describe("eksport do przeglądarki", () => {
     });
 
     const odp = await fetch(`${ADRES}/api/plany/${id}/eksport`);
-    if (odp.status === 503) {
-      t.skip("eksport niedostępny w tym środowisku");
-      return;
-    }
+    if (await brakPythona(odp, t)) return;
     assert.equal(odp.status, 200);
     const plik = join(katalog, "bird-dog.xlsx");
     writeFileSync(plik, Buffer.from(await odp.arrayBuffer()));
-    const wiersze = JSON.parse(execFileSync("python3", ["-c",
-      "import sys, json, openpyxl; ws = openpyxl.load_workbook(sys.argv[1])['BAZA']; "
-      + "print(json.dumps([r[0] for r in ws.iter_rows(min_row=3, values_only=True) "
-      + "if r[7] == 'EX-0167' or (r[0] or '').lower().endswith('bird dog') and 'row' not in (r[0] or '').lower()]))",
-      plik], { encoding: "utf-8" }));
+    // Kolumna A to nazwa, H — identyfikator.
+    const wiersze = wierszeZakladki(plik, "BAZA").filter((w) => w.H === "EX-0167"
+      || (/bird dog$/i.test(w.A ?? "") && !/row/i.test(w.A ?? ""))).map((w) => w.A);
     assert.deepEqual(wiersze, ["Elevated bird dog"]);
   });
 

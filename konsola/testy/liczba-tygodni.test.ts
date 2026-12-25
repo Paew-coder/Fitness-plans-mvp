@@ -10,7 +10,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import type { Plan } from "../../silnik/src/plan.ts";
 import { bladKsztaltuPlanu } from "../ksztalt-planu.ts";
 import { podsumujZmiany } from "../wersja-robocza.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const planBazowy = (zmiany: Record<string, unknown> = {}): Plan => ({
   nazwa: "długość", trybAkcesoriow: "trzymaj z bloku", czescPlanu: "objętość", serieMaksymalne: [],
@@ -80,9 +81,9 @@ describe("liczba tygodni — trasy serwera", () => {
     }
   });
 
-  after(() => {
-    konsola?.kill("SIGKILL");
-    rmSync(KATALOG, { recursive: true, force: true });
+  after(async () => {
+    await zatrzymaj(konsola);
+    await usunKatalog(KATALOG);
   });
 
   test("nowy plan: liczba tygodni z formularza; spoza 4–12 — odmowa", async () => {

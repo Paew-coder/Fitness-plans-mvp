@@ -20,11 +20,12 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adresyLokalnejSieci } from "../adresy.ts";
+import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4196;
@@ -56,9 +57,9 @@ before(async () => {
   }
 });
 
-after(() => {
-  serwer?.kill();
-  rmSync(katalog, { recursive: true, force: true });
+after(async () => {
+  await zatrzymaj(serwer);
+  await usunKatalog(katalog);
 });
 
 describe("żądania, które kładły serwer", () => {
