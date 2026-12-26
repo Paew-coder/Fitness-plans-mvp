@@ -84,7 +84,9 @@ export function rysujTabeleMiar({ tabela, opis, profil, powtorzenia, zeSrodkiem,
   slownik.append(el("summary", "", "Co oznaczają te liczby"), dl);
   opis.replaceChildren(...[wstep, ...uwagi, t.opis, t.ograniczenia].filter(Boolean).flatMap((x, n) => (n ? [" ", x] : [x])));
   // Słownik obok akapitu, nie w nim — lista opisów nie może stać w `<p>`.
-  opis.parentNode.querySelector(".slownik-miar")?.remove();
+  const poprzedni = opis.parentNode.querySelector(".slownik-miar");
+  slownik.open = !!poprzedni?.open;   // zmiana strony czy ciężaru go nie zwija
+  poprzedni?.remove();
   slownik.classList.add("slownik-miar");
   if (powtorzenia.length) opis.after(slownik);
 }

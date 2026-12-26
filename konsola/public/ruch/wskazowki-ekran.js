@@ -46,8 +46,13 @@ export function ustawWskazowki(e) {
     return b;
   };
 
+  /** Rozwinięte „dlaczego…” — zmiana strony czy ciężaru ich nie zwija. */
+  let rozwiniete = new Set();
+
   function karta(w, glowna) {
     const szczegoly = el("details", "szczegoly-wskazowki", el("summary", "", "dlaczego i na czym to widać"), el("p", "", w.dlaczego));
+    szczegoly.dataset.wskazowka = w.id;
+    szczegoly.open = rozwiniete.has(w.id);
     if (w.srodek) szczegoly.append(el("p", "", w.srodek));
     szczegoly.append(
       el("ul", "", ...w.wiersze.map((r) => el("li", "", `Powtórzenie ${r.numer}: ${r.tekst} `, doKlatki(r.klatka, `klatka ${r.klatka + 1}`)))),
@@ -71,6 +76,7 @@ export function ustawWskazowki(e) {
     const widoczny = !!e.sesja() && e.profil().id === "przysiad";
     $("#panel-wskazowek").classList.toggle("ukryty", !widoczny);
     const tresc = $("#tresc-wskazowek");
+    rozwiniete = new Set([...tresc.querySelectorAll("details[open]")].map((d) => d.dataset.wskazowka));
     const pokaz = widoczny && przelacznik.checked;
     $("#opis-wskazowek").classList.toggle("ukryty", !pokaz);
     if (!pokaz) { tresc.replaceChildren(); return; }

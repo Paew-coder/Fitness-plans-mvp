@@ -246,6 +246,29 @@ describe("wykroki", () => {
     assert.equal(powt[1].wartosci.dol_kolano, null);
   });
 
+  test("model zamienia nogi na dole (prawdziwy film): przednia noga i jej kąty bez zmian", () => {
+    const sesja = sztuczneNagranie("wykroki", typowyFilm("wykroki", 4), { widocznoscP: 0.7 });
+    const licz = (s: typeof sesja) => {
+      const katy = katySesji(s);
+      return PROFIL.wykroki.podsumowanie(s, katy, "L", przebiegProfilu(PROFIL.wykroki, katy, "L", s).powtorzenia) as any[];
+    };
+    const dobre = licz(sesja);
+    const zla = structuredClone(sesja);
+    for (const r of dobre) {
+      for (let i = r.srodekOd; i <= r.srodekDo; i++) {
+        // Punkty 23–32 to biodra, kolana i stopy: nieparzyste — lewe, parzyste — prawe.
+        const p = zla.klatki[i]!.p as unknown[];
+        for (let j = 23; j < 33; j += 2) [p[j], p[j + 1]] = [p[j + 1], p[j]];
+      }
+    }
+    const po = licz(zla);
+    assert.deepEqual(po.map((r) => r.noga), ["L", "P", "L", "P"]);
+    for (const [n, r] of po.entries()) {
+      okolo(r.wartosci.dol_kolano, dobre[n].wartosci.dol_kolano, 1);
+      okolo(r.wartosci.dol_kolanoTylne, dobre[n].wartosci.dol_kolanoTylne, 1);
+    }
+  });
+
   test("stopy obok siebie (przysiad zamiast wykroku) — nie zgaduje nogi, mówi o tym", () => {
     const { powt } = analiza("wykroki", [[0.5, STANIE], [1, { a: 25, b: 80, c: 40 }], [1, STANIE], [0.3, STANIE]]);
     assert.equal(powt[0].noga, null);

@@ -1974,6 +1974,9 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Bez ocen „dobrze / źle” — same pomiary. Zaokrąglenia pleców nie widać (model nie ma punktów na kręgosłupie) i ekran to mówi. Gdy talerz zasłania goleń i stopę, zamiast zmyślonych kątów jest „—”; **wykres i tabela „Kąty” tej ochrony nie mają**.
     - Przysiad, bieg i „Inne ćwiczenie” liczą się dokładnie jak przedtem — porównane liczba po liczbie z poprzednią wersją (badanie trenera).
     - Sprawdzone na prawdziwych filmach: martwy ciąg, wykroki, wyciskanie. Rumuńskiego na prawdziwym filmie jeszcze nie sprawdzono.
+    - Wykroki: model potrafi na dole ruchu zamienić lewą nogę z prawą. Przednia noga to dlatego ta, która jest z przodu przez większość powtórzenia, a w zamienionych klatkach kąty bierze się z drugiej strony. Zgadza się na 9 z 9 filmów, na których widać nogę z przodu.
+    - Filmy z przodu: przy „Kątach” 2D część powtórzeń może się nie policzyć (na jednym filmie przysiadu 0 z 10, w 3D 10 z 10). Ekran podpowiada wtedy przełączenie na 3D.
+    - W trakcie liczenia analizy nie da się zmienić ćwiczenia — wcześniej zapis mógł dostać zły rodzaj.
 212. **Wskazówki do przysiadu — wersja testowa** (26.12.2026). Trener: „spróbować dodać automatyczne instrukcje … przykładowo »nie cofaj kolana gdy zaczynasz wstawać z pozycji dolnej«”; najczęstsze błędy: „cofanie kolan, odrywanie pięt, koślawienie kolan i zwiększanie pochylenia tułowia podczas wstawania”.
     - Panel pod tabelami przysiadu: najważniejsza wskazówka, dlaczego, pomiar w każdym powtórzeniu i przejście do klatki, a niżej — co sprawdzono i czego na tym filmie nie widać. Koślawienie tylko z przodu, reszta z boku. Cofanie kolan razem z pochyleniem tułowia to jedna wskazówka.
     - Widzi je tylko trener: nie zapisują się u klienta ani w plikach badania; „pokazuj” je wyłącza (warunek „bez wskazówki”). Same reguły, bez AI.

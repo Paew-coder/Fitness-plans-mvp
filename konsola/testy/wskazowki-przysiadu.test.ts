@@ -291,6 +291,10 @@ describe("4. pochylenie tułowia rośnie przy wstawaniu", () => {
     assert.deepEqual(w.ids, ["tulow"]);
     assert.match(w.wskazowki[0]!.dlaczego, /W zejściu ruch wygląda tak samo, więc to raczej nawyk/);
     assert.match(w.wskazowki[0]!.wiersze[0]!.tekst, /w zejściu tak samo/);
+    // Prawie pionowo w dole i tak samo w obie strony — wciąż blisko pionu (prawdziwy film: 7° → 21°).
+    const pionowo = policz(przysiady({ tulow: (n, g) => nawyk(n, g) - 30 * Math.min(1, g * 4) }), { model: null });
+    assert.deepEqual(pionowo.ids, [], JSON.stringify(pionowo.wskazowki));
+    assert.match(pionowo.teksty.tulow, /najwyżej [1-4]\d° więcej niż w dole, ale prawie tak samo jak w zejściu/);
     // 6–10° tak samo w obie strony: panel tylko to podaje.
     const mniej = policz(przysiady({ tulow: (n, g) => nawyk(n, g) / 5 }), { model: null });
     assert.deepEqual(mniej.ids, []);

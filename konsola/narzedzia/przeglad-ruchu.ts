@@ -574,8 +574,29 @@ async function inneCwiczenia(przegladarka: any, adres: string): Promise<void> {
     sprawdz("…i z powrotem: 4 powtórzenia martwego ciągu, ciężar w dłoniach",
       (await stanEkranu(s)).powtorzenia === 4 && /sztanga na ziemi/.test(await tabela()) && await s.inputValue("#miejsce-obciazenia") === "dlonie");
 
+    // Droga przez bieg i „Inne ćwiczenie”: trajektorie nie utykają, wybór trenera zostaje, a kod badania nie wychodzi z przysiadu.
+    for (const c of ["ogolny", "bieg", "martwy-ciag"]) await s.selectOption("#cwiczenie", c);
+    sprawdz("przysiad → inne → bieg → martwy ciąg: trajektoria dłoni jest, lista plików z CSV powtórzeń",
+      (await stanEkranu(s)).trajektorie.join() === "left_wrist,left_hip,left_shoulder" && /powtorzenia\.csv/.test((await s.textContent("#nazwa-pliku"))!));
+    await s.evaluate(() => { (document.querySelector("#obciazenie-srodka") as HTMLDetailsElement).open = true; });
+    await s.selectOption("#miejsce-obciazenia", "barki");
+    await s.locator(".slownik-miar summary").click();
+    await s.selectOption("#strona", "P");
+    sprawdz("zmiana strony nie zwija „Co oznaczają te liczby”", await s.locator(".slownik-miar[open]").count() === 1);
+    await s.selectOption("#strona", "auto");
+    await s.selectOption("#cwiczenie", "rdl");
+    sprawdz("miejsce ciężaru wybrane przez trenera zostaje przy zmianie ćwiczenia", await s.inputValue("#miejsce-obciazenia") === "barki");
+    await s.selectOption("#cwiczenie", "przysiad");
+    await s.fill("#kod-osoby", "P01");
+    const nazwaPrzysiadu = (await s.textContent("#nazwa-pliku"))!;
+    await s.selectOption("#cwiczenie", "martwy-ciag");
+
     const [pobrany] = await Promise.all([s.waitForEvent("download"), s.click("#pobierz-csv-powtorzen")]);
     const csv = readFileSync(await pobrany.path(), "utf-8").replace(/^\ufeff/, "").trim().split("\r\n");
+    sprawdz("kod osoby z badania przysiadu: nie w plikach martwego ciągu, a po powrocie do przysiadu jest",
+      /P01/.test(nazwaPrzysiadu) && !/P01/.test(pobrany.suggestedFilename() + csv.join() + await s.textContent("#nazwa-pliku"))
+        && await s.selectOption("#cwiczenie", "przysiad").then(() => s.inputValue("#kod-osoby")) === "P01");
+    await s.selectOption("#cwiczenie", "martwy-ciag");
     sprawdz("CSV powtórzeń: 4 wiersze z kolumnami martwego ciągu",
       csv.length === 5 && /biodro_start_st;tulow_start_st/.test(csv[0]!) && /;martwy-ciag;1;/.test(csv[1]!), pobrany.suggestedFilename());
 
@@ -1451,7 +1472,9 @@ await zSerwerem(4231, async ({ adres }) => {
         `punkt ${(zazn.x * SZTANGA_FILM.szerokosc).toFixed(1)}, ${(zazn.y * SZTANGA_FILM.wysokosc).toFixed(1)} (znacznik ${start.x}, ${start.y}) · lupa ${lupa} px`);
       await zrzut(s, "ruch-sztanga-zaznaczanie", "#panel-zaznaczania");
       await s.click("#analizuj-ze-sztanga");
+      const zablokowane = await s.waitForSelector("#cwiczenie:disabled", { timeout: 5_000 }).then(() => true, () => false);
       const poAnalizie = await czekajNaAnalize(s, 180_000);
+      sprawdz("w trakcie liczenia nie da się zmienić ćwiczenia, po nim — już tak", zablokowane && await s.isEnabled("#cwiczenie"));
       let ses = await sesjaEkranu(s);
       const blad1 = bladToru(ses);
       sprawdz("analiza ze sztangą: punkt w każdej klatce, śledzony z błędem ≤ 2 px (wzór obrazu)",

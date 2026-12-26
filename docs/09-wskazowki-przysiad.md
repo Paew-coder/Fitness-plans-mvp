@@ -19,7 +19,7 @@ Cztery błędy, które trener wskazał jako najczęstsze, i środek ciężkości
 | Co | Skąd widać | Kiedy pojawia się wskazówka |
 |---|---|---|
 | Cofanie kolan | z boku | od najniższego punktu do ⅓ drogi bioder w górę kolano cofa się o co najmniej **12% długości stopy** (ok. 3 cm) **i** jest o **8%** bardziej z tyłu niż w zejściu na tej samej wysokości bioder (wystarczy 4%, gdy w tym samym powtórzeniu pochyla się tułów) |
-| Pochylenie tułowia przy wstawaniu | z boku | do ⅔ drogi w górę tułów pochyla się o co najmniej **6° bardziej niż w dole** **i** o **4°** bardziej niż w zejściu na tej samej wysokości bioder („lekko”) **albo** o co najmniej **10°** — zawsze, także gdy zejście wyglądało tak samo („wyraźnie”) |
+| Pochylenie tułowia przy wstawaniu | z boku | do ⅔ drogi w górę tułów pochyla się o co najmniej **6° bardziej niż w dole** **i** o **4°** bardziej niż w zejściu na tej samej wysokości bioder („lekko”) **albo** o co najmniej **10°** także wtedy, gdy zejście wyglądało tak samo, o ile tułów jest pochylony o co najmniej **40°** („wyraźnie”) |
 | Odrywanie pięt | z boku | punkt pięty względem palców wyżej niż w staniu o co najmniej **30% długości stopy** **albo** o **25%**, gdy unosi się też kostka (o **12%**) |
 | Koślawienie kolan | z przodu | przy wstawaniu, w dolnej połowie drogi, rozstaw kolan jest o co najmniej **0,10** rozstawu stóp mniejszy niż w zejściu na tej samej wysokości **i** wynosi poniżej **0,8** rozstawu stóp albo jedno kolano jest o **0,15** do środka od swojej kostki; rozstaw poniżej **0,65** — zawsze |
 | Środek ciężkości nad stopą | z boku, po wybraniu płci | co najmniej **10% stopy** poza pasmem śródstopia (zwykle 40–60%) **i** co najmniej 5% dalej niż na początku powtórzenia |
@@ -31,7 +31,8 @@ Dlaczego tak, a nie prościej:
   mniej więcej tam, gdzie było.
 - **Samo duże pochylenie to nie błąd** — zależy od długości uda i tułowia oraz ruchomości stawu skokowego.
   Liczy się tylko to, czy rośnie przy wstawaniu.
-- **Pochylenie o 10° i więcej to wskazówka niezależnie od zejścia**, bo błąd to pochylenie większe niż w dole. Gdy ktoś tak
+- **Pochylenie o 10° i więcej, do co najmniej 40° od pionu, to wskazówka niezależnie od zejścia**, bo błąd to pochylenie większe niż w dole.
+  Warunek 40° chroni przysiad prawie pionowy: na prawdziwym filmie (osoba trzymająca się ławki) tułów szedł z 7° w dole do ok. 21° w połowie drogi, w obie strony tak samo. Gdy ktoś tak
   samo schodzi i wstaje, panel dopisuje, że to raczej nawyk ruchu niż utrata pozycji przy wstawaniu.
 - **Porównanie tułowia z zejściem** przy 6–10° jest potrzebne, bo przy środku ciężkości stale nad stopą tułów i tak pochyla się
   o ok. 4°, gdy udo mija poziom (policzone na sylwetce) — w dół i w górę tak samo.
@@ -141,7 +142,7 @@ Dlatego przy skosie panel milczy.
 1. **Cofanie kolan:** czy 12% długości stopy (ok. 3 cm) w pierwszej ⅓ wstawania to dobra granica? Od ilu reagujesz?
 2. **Tułów:** czy 6° więcej niż w dole to już błąd? Przy ciężarze bliskim maksymalnego badania pokazują średnio podobny
    wzrost — czy wtedy próg ma być wyższy?
-3. **Tułów w obie strony:** od 10° wskazówka pojawia się także wtedy, gdy ktoś tak samo schodzi i wstaje. Przy 6–10° panel wtedy
+3. **Tułów w obie strony:** od 10° (i pochylenia co najmniej 40°) wskazówka pojawia się także wtedy, gdy ktoś tak samo schodzi i wstaje. Przy 6–10° panel wtedy
    milczy. Dobrze?
 4. **Sztanga nisko na plecach:** czy cofanie kolan oceniasz wtedy łagodniej? Panel nie wie, gdzie leży sztanga.
 5. **Pięty:** panel widzi dopiero wyraźne oderwanie (ok. 4–5 cm). Czy to wystarczy, czy mniejsze oznaczać samemu na filmie?

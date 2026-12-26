@@ -262,7 +262,7 @@ table.tabela tr.wybrany td { background: var(--akcent-tlo); }
   #tabela-powtorzen.z-miar { display: block; }
   #tabela-powtorzen.z-miar tr { display: grid; grid-template-columns: repeat(var(--kolumn), minmax(0, 1fr)); align-items: end; }
   #tabela-powtorzen.z-miar th:first-child { display: none; }
-  #tabela-powtorzen.z-miar th { padding: .3rem .15rem; font-size: .66rem; hyphens: auto; overflow-wrap: anywhere; }
+  #tabela-powtorzen.z-miar th { padding: .3rem .1rem; font-size: .62rem; hyphens: auto; overflow-wrap: anywhere; }
   #tabela-powtorzen.z-miar td { white-space: normal; }
   #tabela-powtorzen.z-miar td.liczba { padding: .1rem .15rem .35rem; }
   #tabela-powtorzen.z-miar td[colspan], #tabela-powtorzen.z-miar td.rodzaj-wiersza { grid-column: 1 / -1; }

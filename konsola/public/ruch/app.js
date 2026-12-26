@@ -96,7 +96,8 @@ const stan = {
   wideoUrl: null,
   powtorzenia: [],
   uwagiPowtorzen: [],             // np. „nie liczę skłonu po sztangę” (cwiczenia/)
-  miejsceZProfilu: false,         // „w dłoniach” ustawione przez ćwiczenie, nie przez trenera
+  miejsceTrenera: false,          // miejsce obciążenia wybrał trener — zmiana ćwiczenia go nie rusza
+  trajektorieTrenera: false,      // tak samo z trajektoriami
   analiza: null,                  // { przerwij: bool } w trakcie
   wykres: null,
   odtwarzanie: null,              // zegar odtwarzania bez filmu
@@ -118,7 +119,7 @@ const wideo = $("#wideo");
 const plotno = $("#nakladka");
 const ctx = plotno.getContext("2d");
 
-const profil = () => PROFIL[stan.sesja?.cwiczenie ?? $("#cwiczenie").value] ?? PROFIL.przysiad;
+const profil = () => PROFIL[stan.sesja?.cwiczenie ?? $("#cwiczenie").value] ?? PROFIL.ogolny;
 /*
  * Bieg bez pasa śródstopia (12.12.2026). Trener: „w przypadku środka ciężkości
  * podczas biegania nie pokazujmy przedziału śródstopia — niech zostanie przy
@@ -162,24 +163,31 @@ const pokazUjecie = () => {
 };
 /** Miejsce obciążenia bez wyboru trenera: na barkach, a gdy ćwiczenie trzyma ciężar w rękach — w dłoniach. */
 const domyslneMiejsce = () => PROFIL[$("#cwiczenie").value].miejsceObciazenia ?? "barki";
-/** Wpisuje domyślne miejsce i pamięta, że to nie był wybór trenera — przy powrocie do przysiadu wraca na barki. */
 function wpiszDomyslneMiejsce() {
   $("#miejsce-obciazenia").value = domyslneMiejsce();
-  stan.miejsceZProfilu = domyslneMiejsce() !== "barki";
+  stan.miejsceTrenera = false;
+}
+/** Trajektorie, z którymi zaczyna ćwiczenie — do pierwszego wyboru trenera. */
+function domyslneTrajektorie() {
+  stan.trajektorie = new Map();
+  stan.trajektorieTrenera = false;
+  for (const rdzen of profil().trajektorie) dodajTrajektorie(punktStrony(rdzen, strona()));
+}
+/*
+ * W trakcie liczenia ćwiczenia zmienić nie można: wynik dostaje to, które było
+ * wybrane na początku, a zmiana trafiałaby do wyników poprzedniego filmu.
+ */
+function ustawAnalize(analiza) {
+  stan.analiza = analiza;
+  $("#cwiczenie").disabled = !!analiza;
+  $("#cwiczenie").title = analiza ? "Ćwiczenie zmienisz po zakończeniu analizy — wyniki przeliczą się od razu" : "";
 }
 $("#cwiczenie").addEventListener("change", () => {
   pokazUjecie();
-  if ($("#miejsce-obciazenia").value === "barki" || stan.miejsceZProfilu) wpiszDomyslneMiejsce();
+  if (!stan.miejsceTrenera && $("#miejsce-obciazenia").value !== "sztanga") wpiszDomyslneMiejsce();
   if (stan.sesja) {
-    const poprzedni = profil();
-    const domyslne = () => profil().trajektorie.map((rdzen) => punktStrony(rdzen, strona()));
-    // Trajektorie zmieniają się z ćwiczeniem tylko wtedy, gdy trener nie wybrał własnych.
-    const nietkniete = domyslne().join() === [...stan.trajektorie.keys()].join();
     stan.sesja.cwiczenie = $("#cwiczenie").value;
-    if (nietkniete && (poprzedni.tabela || profil().tabela)) {
-      stan.trajektorie = new Map();
-      for (const id of domyslne()) dodajTrajektorie(id);
-    }
+    if (!stan.trajektorieTrenera) domyslneTrajektorie();
     przygotujWyniki({ zachowajKlatke: true });
   }
 });
@@ -551,13 +559,13 @@ async function analizuj(nazwa, { sztanga = null, bezSztangi = false } = {}) {
   panel.classList.remove("ukryty");
   $("#pasek-postepu").removeAttribute("value");
   $("#opis-postepu").textContent = "Wczytuję model MediaPipe… Za pierwszym razem trwa to kilka sekund.";
-  stan.analiza = { przerwij: false };
+  ustawAnalize({ przerwij: false });
   let detektor;
   try {
     detektor = await utworzDetektor(model);
   } catch (blad) {
     panel.classList.add("ukryty");
-    stan.analiza = null;
+    ustawAnalize(null);
     wrocDoPoprzednich();
     komunikat(`Nie udało się wczytać MediaPipe (${blad.message}). Sprawdź połączenie z internetem — model pobiera się raz.`);
     return;
@@ -615,7 +623,7 @@ async function analizuj(nazwa, { sztanga = null, bezSztangi = false } = {}) {
   } finally {
     detektor.zamknij();
     panel.classList.add("ukryty");
-    stan.analiza = null;
+    ustawAnalize(null);
   }
   if (sesja.klatki.length === 0) return wrocDoPoprzednich();
   if (klatekZSylwetka(sesja) === 0) {
@@ -669,8 +677,7 @@ function przygotujWyniki({ zachowajKlatke = false } = {}) {
     stan.biezaca = 0;
     stan.wybrany = null;
     stan.trybSugestii = false;
-    stan.trajektorie = new Map();
-    for (const rdzen of profil().trajektorie) dodajTrajektorie(punktStrony(rdzen, strona()));
+    domyslneTrajektorie();
   }
   $("#widok-analizy").classList.remove("ukryty");
   odswiezZrodlo();
@@ -734,6 +741,7 @@ function przeliczWyniki() {
   przeliczSrodek();
   rysujPowtorzenia(katy);
   rysujWyborTrajektorii();
+  rysujZapis();   // po powtórzeniach — od nich zależy, które pliki są do pobrania
 }
 
 /* ── klatka: obraz, tabele, sugestie ────────────────────────────── */
@@ -1145,7 +1153,8 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); ustawPowiekszenie(!powiekszony()); return; }
   if (e.key === "ArrowLeft") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca - 1); }
   else if (e.key === "ArrowRight") { e.preventDefault(); zatrzymaj(); pokazKlatke(stan.biezaca + 1); }
-  else if (e.key === " ") { e.preventDefault(); $("#odtworz").click(); }
+  // Spacja na „dlaczego…” rozwija je — na pozostałych przyciskach dalej steruje filmem.
+  else if (e.key === " " && document.activeElement?.tagName !== "SUMMARY") { e.preventDefault(); $("#odtworz").click(); }
 });
 
 /* ── przełączniki ───────────────────────────────────────────────── */
@@ -1300,8 +1309,8 @@ function rysujPowtorzenia(katy) {
     return;
   }
   const tabela = $("#tabela-powtorzen");
-  usunSlownikMiar($("#tabela-powtorzen"), $("#opis-powtorzen"));
   if (p.tabela) return rysujPowtorzeniaMiar(p, katy);
+  usunSlownikMiar($("#tabela-powtorzen"), $("#opis-powtorzen"));
   const podsumowanie = p.podsumowanie(stan.sesja, katy, strona(), stan.powtorzenia);
   stan.podsumowanie = podsumowanie;
   const st = (m) => (m ? `${liczba(m.wartosc)}°` : "—");
@@ -1403,7 +1412,8 @@ function rysujPowtorzeniaMiar(p, katy) {
     doKlatki: (i) => { zatrzymaj(); pokazKlatke(i); }, uwagi: stan.uwagiPowtorzen,
     wstep: `${p.tabela.noga ? "Kąty" : `Strona ${strona() === "L" ? "lewa" : "prawa"}, kąty`} ${stan.uklad === "3d" ? "3D" : "2D"}.`
       + (stan.ujecie === "przod" ? " Ujęcie z przodu: zgięcia są przybliżone, a odległości przód–tył się nie liczą — nagraj z boku."
-        : stan.ujecie === "skos" ? " Ujęcie skośne — liczby są przybliżone." : ""),
+        : stan.ujecie === "skos" ? " Ujęcie skośne — liczby są przybliżone." : "")
+      + (stan.ujecie !== "bok" && stan.uklad !== "3d" ? " Jeśli powtórzeń jest za mało, przełącz „Kąty” na 3D." : ""),
   });
   rysujMiarySrodka(stan.podsumowanie);
 }
@@ -1446,7 +1456,7 @@ function wpiszUstawieniaSrodka(u) {
   // Bez zapisanego miejsca: sztanga, gdy analiza ma jej punkt (trener, 24.10.2026: „domyślne, gdy punkt sztangi istnieje”).
   $("#miejsce-obciazenia").value = MIEJSCA.includes(u?.miejsce) ? u.miejsce
     : stan.sesja && maSztange(stan.sesja) ? "sztanga" : domyslneMiejsce();
-  stan.miejsceZProfilu = $("#miejsce-obciazenia").value === domyslneMiejsce() && domyslneMiejsce() !== "barki";
+  stan.miejsceTrenera = !["sztanga", domyslneMiejsce()].includes($("#miejsce-obciazenia").value);
   $("#masa-ciala").value = u?.masaCiala ? String(u.masaCiala) : "";
   $("#wygladzanie-srodka").checked = u?.wygladzanie !== false;
   const [od, doP] = pasmoZUstawien(u?.pasmo);
@@ -1776,7 +1786,7 @@ for (const [pole, zdarzenie] of [["#model-srodka", "change"], ["#obciazenie-kg",
   ["#masa-ciala", "input"], ["#wygladzanie-srodka", "change"], ["#pasmo-od", "input"], ["#pasmo-do", "input"],
   ["#perspektywa-wlaczona", "change"], ["#odleglosc-kamery", "input"], ["#dlugosc-gryfu", "input"]]) {
   $(pole).addEventListener(zdarzenie, () => {
-    if (pole === "#miejsce-obciazenia") stan.miejsceZProfilu = false;
+    if (pole === "#miejsce-obciazenia") stan.miejsceTrenera = true;
     if (!stan.sesja) return;
     przeliczSrodek();
     rysujPowtorzenia(katyUkladu());
@@ -2144,6 +2154,7 @@ function rysujWyborTrajektorii() {
     pole.checked = stan.trajektorie.has(id);
     pole.disabled = !pole.checked && stan.trajektorie.size >= KOLORY_TRAJEKTORII.length;
     pole.addEventListener("change", () => {
+      stan.trajektorieTrenera = true;
       if (pole.checked) dodajTrajektorie(id);
       else stan.trajektorie.delete(id);
       rysujWyborTrajektorii();
@@ -2205,7 +2216,7 @@ const czystaNazwa = (t) => String(t).replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(
  */
 const nazwaPliku = (rodzaj, rozszerzenie) => {
   const data = stan.sesja.utworzono.slice(0, 10);
-  const b = stan.sesja.badanie;
+  const b = badanie();
   if (b?.kodOsoby || b?.warunek) {
     return `${czystaNazwa(b.kodOsoby ?? "") || "bez-kodu"}_${b.warunek || "bez-warunku"}_${data}_${rodzaj}.${rozszerzenie}`;
   }
@@ -2213,29 +2224,33 @@ const nazwaPliku = (rodzaj, rozszerzenie) => {
   return `analiza-${baza}-${data}${rodzaj === "analiza" || rodzaj === "klatki" ? "" : `-${rodzaj}`}.${rozszerzenie}`;
 };
 
-/** Wersja narzędzia i parametry analizy — w każdym zapisie, z chwili zapisu. */
-function przedZapisem() {
+/** Kod osoby i warunek badania — nie przy ćwiczeniach, które tych pól nie pokazują (wracają z przysiadem). */
+function badanie() {
+  return profil().tabela ? null : stan.sesja.badanie ?? null;
+}
+
+/** Sesja do pliku: z wersją narzędzia i parametrami analizy z chwili zapisu. */
+function sesjaDoPliku() {
   stan.sesja.narzedzie = opisNarzedzia(stan.sesja, stan.wersja);
+  return stan.sesja.badanie && !badanie() ? { ...stan.sesja, badanie: undefined } : stan.sesja;
 }
 
 $("#pobierz-json").addEventListener("click", () => {
-  przedZapisem();
-  pobierz(doJSON(stan.sesja), nazwaPliku("analiza", "json"), "application/json");
+  pobierz(doJSON(sesjaDoPliku()), nazwaPliku("analiza", "json"), "application/json");
 });
 // BOM na początku — bez niego Excel czyta polskie znaki jako krzaki.
 $("#pobierz-csv").addEventListener("click", () => {
-  przedZapisem();
-  pobierz(`\ufeff${doCSV(stan.sesja)}`, nazwaPliku("klatki", "csv"), "text/csv;charset=utf-8");
+  pobierz(`\ufeff${doCSV(sesjaDoPliku())}`, nazwaPliku("klatki", "csv"), "text/csv;charset=utf-8");
 });
 $("#pobierz-csv-powtorzen").addEventListener("click", () => {
-  przedZapisem();
+  const sesja = sesjaDoPliku();
   if (profil().tabela) {
-    pobierz(`\ufeff${doCSVMiar(stan.sesja, profil(), stan.podsumowanie)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
+    pobierz(`\ufeff${doCSVMiar(sesja, profil(), stan.podsumowanie)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
     return;
   }
   // Całe podsumowanie — z pozycją w najgłębszym punkcie i jej opisem.
   const powtorzenia = stan.podsumowanie.map((r) => ({ ...r, opisDolu: opisDolu(r) }));
-  pobierz(`\ufeff${doCSVPowtorzen(stan.sesja, powtorzenia)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
+  pobierz(`\ufeff${doCSVPowtorzen(sesja, powtorzenia)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
 });
 
 /* Badanie: kod osoby i warunek — do pliku, do CSV i do nazwy pliku. */
@@ -2271,14 +2286,14 @@ function rysujZapis() {
     if (p.zgubione.length) doSprawdzenia.push(`sprawdź ${p.zgubione.length} ${p.zgubione.length === 1 ? "klatkę" : "klatek"} „?” sztangi`);
     if (!perspektywaZUstawien(u.perspektywa)) doSprawdzenia.push("włącz poprawkę perspektywy (odległość kamery)");
   }
-  const kod = s.badanie?.kodOsoby ?? "";
+  const kod = badanie()?.kodOsoby ?? "";
   // Kod osoby i warunek — tylko badanie przysiadu; w biegu pól nie ma (12.12.2026).
   if (!bezPasma() && !profil().tabela && (!kod || !s.badanie?.warunek)) doSprawdzenia.push("wpisz kod osoby i warunek");
   // Kod, nie imię — imię i nazwisko nie mają trafić do plików badania.
   const jakImie = /^[\p{Lu}][\p{Ll}]{2,}$/u.test(kod) || /\s/.test(kod);
   $("#nazwa-pliku").replaceChildren(
     `Pliki: ${nazwaPliku("analiza", "json")}, ${nazwaPliku("klatki", "csv")}`
-      + `${stan.podsumowanie.length && (stan.srodek || profil().tabela) ? `, ${nazwaPliku("powtorzenia", "csv")}` : ""}.`,
+      + `${stan.podsumowanie.length ? `, ${nazwaPliku("powtorzenia", "csv")}` : ""}.`,
     ...(jakImie ? [el("span", "niepewny", " Kod wygląda jak imię — wpisz kod osoby (np. P01), nie imię.")] : []),
     ...(doSprawdzenia.length ? [el("span", "do-sprawdzenia", ` Przed zapisem: ${doSprawdzenia.join(", ")}.`)] : []),
   );
@@ -2561,6 +2576,7 @@ function przywrocUstawienia(meta, plik) {
   biegEkran.przywroc(meta.cwiczenie === "bieg" ? meta.wyniki : null);
   stan.sztangaZZapisu = null;
   const u = meta.wyniki?.ustawienia;
+  if (meta.cwiczenie !== "bieg") wpiszDomyslneMiejsce();
   if (!u) return;
   if (MODELE.some((m) => m.id === u.model)) $("#model").value = u.model;
   $("#gestosc").value = ["30", "15"].includes(String(u.maksFps)) ? String(u.maksFps) : "0";

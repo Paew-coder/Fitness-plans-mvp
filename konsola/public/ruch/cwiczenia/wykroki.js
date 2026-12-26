@@ -46,24 +46,47 @@ const dlugoscNogi = (n, i, s) => {
   return b && k && a ? Math.hypot(b.x - k.x, b.y - k.y) + Math.hypot(k.x - a.x, k.y - a.y) : null;
 };
 
-/** „L” / „P” — noga z przodu w dolnej części powtórzenia; `null`, gdy tego nie widać (np. film z przodu). */
+/** Noga, która w tej klatce jest z przodu na obrazie; `null`, gdy stopy są blisko siebie. */
+function zPrzoduWKlatce(n, i, przod) {
+  const [l, p] = [n.surowy(i, "ankle", "L"), n.surowy(i, "ankle", "P")];
+  const noga = Math.max(dlugoscNogi(n, i, "L") ?? 0, dlugoscNogi(n, i, "P") ?? 0);
+  if (!l || !p || !noga || Math.abs(l.x - p.x) < MIN_ROZSTAW * noga) return null;
+  return (l.x - p.x) * przod > 0 ? "L" : "P";
+}
+
+/**
+ * „L” / „P” — noga z przodu w większości klatek powtórzenia; `null`, gdy tego
+ * nie widać (np. film z przodu). Całe powtórzenie, nie sam dół: tam nogi się
+ * zasłaniają i MediaPipe zamienia lewą z prawą (prawdziwy film, 26.12.2026).
+ */
 function przedniaNoga(n, p, przod) {
   if (!widacPrzodTyl(n)) return null;
-  const roznice = [];
-  for (let i = p.srodekOd; i <= p.srodekDo; i++) {
-    const [l, r] = [n.surowy(i, "ankle", "L"), n.surowy(i, "ankle", "P")];
-    const noga = Math.max(dlugoscNogi(n, i, "L") ?? 0, dlugoscNogi(n, i, "P") ?? 0);
-    if (l && r && noga) roznice.push(((l.x - r.x) * przod) / noga);
+  const glosy = { L: 0, P: 0 };
+  let zDolu = false;
+  for (let i = p.poczatek; i <= p.koniec; i++) {
+    const noga = zPrzoduWKlatce(n, i, przod);
+    if (!noga) continue;
+    glosy[noga]++;
+    if (i >= p.srodekOd && i <= p.srodekDo) zDolu = true;
   }
-  const m = medianaLiczb(roznice);
-  return m === null || Math.abs(m) < MIN_ROZSTAW ? null : m > 0 ? "L" : "P";
+  return !zDolu || glosy.L === glosy.P ? null : glosy.L > glosy.P ? "L" : "P";
+}
+
+/**
+ * To samo nagranie, w którym noga przednia i tylna są zawsze tymi z obrazu:
+ * w klatkach z zamienionymi nogami punkty bierze się z drugiej strony.
+ */
+function bezZamian(n, noga, przod) {
+  const strona = (i, s) => (s && noga && (zPrzoduWKlatce(n, i, przod) ?? noga) !== noga ? drugaStrona(s) : s);
+  return { ...n, strona, punkt: (i, rdzen, s) => n.punkt(i, rdzen, strona(i, s)), surowy: (i, rdzen, s) => n.surowy(i, rdzen, strona(i, s)) };
 }
 
 function podsumowanie(sesja, katy, strona, powtorzenia) {
-  const n = nagranie(sesja);
+  const film = nagranie(sesja);
   return powtorzenia.map((p, nr) => {
-    const przod = kierunek(n, p.poczatek, p.koniec);
-    const noga = przedniaNoga(n, p, przod);
+    const przod = kierunek(film, p.poczatek, p.koniec);
+    const noga = przedniaNoga(film, p, przod);
+    const n = bezZamian(film, noga, przod);
     const s = noga ?? strona;
     const zBoku = widacPrzodTyl(n);
     const dol = najnizsza(n, p);
@@ -71,7 +94,7 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     const stopa = zBoku && noga ? stopaWZakresie(n, p.srodekOd, p.srodekDo, s) : null;
     const nadPalcami = nadStopa(punktWOkolicy(n, dol, "knee", s), stopa);
     const [a, b] = [punktWOkolicy(n, dol, "ankle", s), punktWOkolicy(n, dol, "ankle", drugaStrona(s))];
-    const kat = (grupa, str) => wOkolicy(n, dol, (k) => katWKlatce(katy, k, grupa, str));
+    const kat = (grupa, str) => wOkolicy(n, dol, (k) => katWKlatce(katy, k, grupa, n.strona(k, str)));
     const tulow = kat("tulow");
     const wartosci = {
       dol_kolano: kat("kolano", s),

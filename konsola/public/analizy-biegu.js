@@ -103,7 +103,8 @@ function wynikiMiar(w, profil) {
   const zNogami = (f) => (nogi.length > 1
     ? nogi.map((n) => `${NAZWA_NOGI[n]}: ${f(powt.filter((r) => r.noga === n)) ?? "—"}`).join(" / ") : f(powt));
   if (nogi.length === 1) wiersz("Przednia noga", NAZWA_NOGI[nogi[0]]);
-  if (nogi.length > 1) wiersz("Powtórzenia na nogę", nogi.map((n) => `${NAZWA_NOGI[n]} ${powt.filter((r) => r.noga === n).length}`).join(" / "));
+  if (nogi.length > 1) wiersz("Powtórzenia na nogę", nogi.map((n) => `${NAZWA_NOGI[n]} ${powt.filter((r) => r.noga === n).length}`).join(" / ")
+    + (w.liczbaPowtorzen > powt.length ? ` (z pierwszych ${powt.length})` : ""));
   for (const m of miary) wiersz(nazwaMiary(m), zNogami((lista) => sredniaMiary(m, lista.map((r) => wartosc(r, m)))));
   const czasy = profil.tabela.czasy.map((c, i) => [c.nazwa, sredniaIZakres(powt.map((r) => r.czasy[i]), " s", 1)]).filter(([, v]) => v);
   if (czasy.length) wiersz(`Czas: ${czasy.map(([n]) => n).join(" / ")}`, czasy.map(([, v]) => v).join(" / "));

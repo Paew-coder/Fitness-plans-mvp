@@ -80,6 +80,9 @@ export const PROGI = {
   tulowWiecejNizWZejsciu: { wartosc: 4, jednostka: "°", zrodlo: "nasz", skad: "ponad drżenie punktów; odróżnia błąd wstawania od budowy ciała" },
   // Od tylu — wskazówka także wtedy, gdy zejście wyglądało tak samo: trener mówi o pochyleniu większym niż w dole.
   tulowWyraznie: { wartosc: 10, jednostka: "°", zrodlo: "nasz", skad: "ponad średnie 7,8° z ciężkich serii (Larsen i in. 2021)" },
+  // …ale tylko, gdy tułów naprawdę się kładzie. Kto w dole siedzi prawie pionowo, pochyla się w połowie drogi w obie strony
+  // i wciąż jest blisko pionu (prawdziwy film, osoba trzyma się ławki: w dole 7°, najwięcej 21°).
+  tulowPolozony: { wartosc: 40, jednostka: "° od pionu", zrodlo: "nasz", skad: "poniżej tego tułów jest wciąż bliżej pionu niż skłonu" },
 
   /* ── środek ciężkości ── */
   // O tyle poza pasmem śródstopia (pasmo z panelu „Środek ciężkości”, domyślnie 40–60%).
@@ -261,7 +264,8 @@ export function wskazowkiPrzysiadu({ sesja, strona, powtorzenia, srodek = null, 
   if (!sesja?.klatki?.length) return bezDanych("Brak analizy.");
   wynik.ujecie = ujecie ?? ujecieNagrania(sesja.klatki, sesja.wideo);
   const fps = fpsZKlatek(sesja.klatki);
-  if (!powtorzenia?.length) return bezDanych("Nie widać pełnego powtórzenia. Nagraj ruch od stania, przez dół, z powrotem do stania.");
+  if (!powtorzenia?.length) return bezDanych("Nie widać pełnego powtórzenia. Nagraj ruch od stania, przez dół, z powrotem do stania."
+    + (wynik.ujecie === "bok" ? "" : " Gdy film nie jest z boku, a „Kąty” są ustawione na 2D, przełącz je na 3D — zgięcie kolan widać wtedy pewniej."));
   if (fps < P.minFps) {
     return bezDanych(`Za mało klatek: ${l(fps)} na sekundę, a potrzeba co najmniej ${P.minFps}. W polu „Klatki” wybierz każdą klatkę filmu i policz jeszcze raz.`);
   }
@@ -354,7 +358,7 @@ function zBoku(k) {
     w.kolano = utrzymane((i) => roznica(kol(f.start), kol(i)), f.start, doKolan, n);
     w.progKolana = Math.max(P.kolanoWTyl, drzKolana);
     w.nizWZejsciu = w.tulow && roznica(tulow(w.tulow.klatka), tulow(f.wZejsciu(w.tulow.klatka)));
-    w.tulowZle = !!w.tulow && w.tulow.wartosc >= w.progTulowia && (w.tulow.wartosc >= P.tulowWyraznie
+    w.tulowZle = !!w.tulow && w.tulow.wartosc >= w.progTulowia && ((w.tulow.wartosc >= P.tulowWyraznie && w.tulowDol + w.tulow.wartosc >= P.tulowPolozony)
       || w.nizWZejsciu >= Math.max(P.tulowWiecejNizWZejsciu, drzTulowia));
     // Zejście tą samą drogą: raczej nawyk ruchu niż utrata pozycji przy wstawaniu.
     w.jakWZejsciu = w.tulowZle && w.nizWZejsciu !== null && w.nizWZejsciu < P.tulowWiecejNizWZejsciu;
@@ -376,7 +380,7 @@ function zBoku(k) {
     tekst: [w.kolanaZle ? opisKolana(w) : null, w.tulowZle ? opisTulowia(w) : null].filter(Boolean).join(", ") });
   const progKolan = `kolano ${P.kolanoWTyl}% długości stopy w tył i ${P.kolanoNizWZejsciu}% dalej niż w zejściu na tej samej wysokości bioder`
     + ` (${P.kolanoNizWZejsciuZTulowiem}%, gdy pochyla się też tułów)`;
-  const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder, a od ${P.tulowWyraznie}° zawsze`;
+  const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder, a od ${P.tulowWyraznie}° także bez różnicy, gdy tułów jest pochylony o co najmniej ${P.tulowPolozony}°`;
 
   /*
    * 1 i 4: cofanie kolan i rosnące pochylenie tułowia. Gdy choć raz widać je
@@ -480,6 +484,12 @@ function seriaSrodka(k) {
     : { v: zeStopa(w.cialo), nazwa: "środek ciężkości ciała" };
 }
 
+/** Środek poza stopą na dłużej — tak się nie da ustać, więc podparcie albo błędne punkty. */
+function pozaStopa(k, s, f) {
+  const dlugo = Math.max(3, Math.round(k.P.pozaStopaS * k.fps));
+  return Math.max(...[(i) => roznica(s.v(i), 100), (i) => roznica(0, s.v(i))].map((d) => utrzymane(d, f.poczatek, f.koniec, dlugo)?.wartosc ?? -1)) > 0;
+}
+
 /**
  * Zmierzony związek błędu ze środkiem ciężkości w tych samych powtórzeniach:
  * przesunięcie od dołu do ⅓ drogi w górę (kolana, tułów) albo od stania do
@@ -487,7 +497,7 @@ function seriaSrodka(k) {
  */
 function przesuniecieSrodka(k, reps, odStania = false) {
   const s = seriaSrodka(k);
-  const m = s && mediana(reps.map(({ p, f }) => (odStania ? roznica(s.v(f.dol), s.v(f.poczatek))
+  const m = s && mediana(reps.filter(({ f }) => !pozaStopa(k, s, f)).map(({ p, f }) => (odStania ? roznica(s.v(f.dol), s.v(f.poczatek))
     : roznica(s.v(f.doCzesci(k.P.oknoKolan)), s.v(f.start)))));
   if (m === null) return null;
   const kiedy = odStania ? "od stania do dołu" : "na początku wstawania";
@@ -507,13 +517,12 @@ function srodekCiezkosci(k, reps, opisane) {
     zapisz("srodek", "nie", "na filmie jest sztanga — wpisz jej ciężar i masę ciała w panelu „Środek ciężkości”");
     return [];
   }
-  let pozaStopa = false;
+  let podparty = false;
   const zm = reps.map(({ p, f }) => {
     const znane = zakres(f.poczatek, f.koniec).filter((i) => s.v(i) !== null);
     if (znane.length < 0.7 * (f.koniec - f.poczatek + 1)) return null;
-    const dlugo = Math.max(3, Math.round(P.pozaStopaS * k.fps));
-    if (Math.max(...[(i) => roznica(s.v(i), 100), (i) => roznica(0, s.v(i))].map((d) => utrzymane(d, f.poczatek, f.koniec, dlugo)?.wartosc ?? -1)) > 0) {
-      pozaStopa = true;
+    if (pozaStopa(k, s, f)) {
+      podparty = true;
       return null;
     }
     const wart = znane.map(s.v);
@@ -522,7 +531,7 @@ function srodekCiezkosci(k, reps, opisane) {
       piety: utrzymane((i) => roznica(pasmo[0], s.v(i)), f.poczatek, f.koniec, 2 * n) };
   }).filter(Boolean);
   if (!zm.length) {
-    zapisz("srodek", "nie", pozaStopa ? "wychodzi poza stopę na dłużej — tak się nie da ustać bez podparcia (krzesło, skrzynia) albo punkty są błędne"
+    zapisz("srodek", "nie", podparty ? "wychodzi poza stopę na dłużej — tak się nie da ustać bez podparcia (krzesło, skrzynia) albo punkty są błędne"
       : "niepewny w większości klatek (zasłonięte ręce, nogi albo sztanga)");
     return [];
   }
