@@ -51,21 +51,26 @@ export const PROGI = {
   // Gdy w tym samym powtórzeniu rośnie pochylenie tułowia, wystarczy mniej: to dwa pomiary jednego błędu, a z geometrii
   // cofnięcie kolan o kilka % stopy wymusza kilkanaście stopni pochylenia, żeby środek ciężkości został nad stopą.
   kolanoNizWZejsciuZTulowiem: { wartosc: 4, jednostka: "% stopy", zrodlo: "nasz", skad: "ok. 1 cm; policzone na sylwetce" },
-  // …albo — też tylko razem z tułowiem — mają już za sobą taką część całego swojego powrotu (ktoś, kto także w dół schodzi
-  // głównie biodrami). Samo to nie wystarcza: van den Tillaar i in. 2020 — u trójboistów kolana cofają się tyle rutynowo.
-  kolanoCzescDrogi: { wartosc: 0.4, jednostka: "powrotu kolana", zrodlo: "nasz",
-    skad: "przy równym prostowaniu kolana i biodra na ⅓ drogi w górę kolano ma za sobą ok. ⅕ powrotu (policzone na sylwetce)" },
 
   /* ── 2. pięty ── */
   // Punkt pięty z modelu „podjeżdża”, gdy goleń się pochyla: na czterech prawdziwych filmach z boku, ze stopą płasko
-  // na podłodze, pokazywał bliżej kamery 18–21% stopy. Dlatego próg musi być wyżej — widać dopiero oderwanie o ok. 3 cm.
+  // na podłodze, pokazywał bliżej kamery 9–21% stopy. Dlatego sama pięta musi pokazać dużo więcej…
   pietaWGore: { wartosc: 30, jednostka: "% stopy", zrodlo: "praktyka",
-    skad: "zasada „cała stopa na podłodze” — Myer i in. 2014; liczba nasza, z czterech filmów ze stopą płasko (do 21%)" },
+    skad: "zasada „cała stopa na podłodze” — Myer i in. 2014; liczba nasza, z czterech filmów ze stopą płasko" },
+  // …albo trochę mniej, gdy razem z nią idzie w górę kostka (przy stopie płasko prawie stoi).
+  pietaZKostka: { wartosc: 25, jednostka: "% stopy", zrodlo: "praktyka", skad: "jak wyżej" },
+  kostkaWGore: { wartosc: 12, jednostka: "% stopy", zrodlo: "praktyka", skad: "przy stopie płasko kostka pokazywała zwykle 0–7%" },
 
   /* ── 3. koślawienie kolan (z przodu) ── */
-  // Rozstaw kolan do rozstawu stawów skokowych w dolnej połowie ruchu.
+  // Rozstaw kolan do rozstawu stawów skokowych w dolnej połowie wstawania…
   kolanaDoStop: { wartosc: 0.8, jednostka: "rozstawu stóp", zrodlo: "praktyka",
-    skad: "zasada „kolana nad palcami” — Myer i in. 2014; gotowego progu dla przysiadu nie znaleźliśmy" },
+    skad: "zasada „kolana nad palcami” — Myer i in. 2014; liczba nasza (Foley i in. 2017: w zejściu ze sztangą średnio 0,71 u trenujących, więc samo 0,8 to za mało)" },
+  // …albo jedno kolano o tyle do środka od swojej kostki (drugie zostaje na miejscu)…
+  kolanoJednoStronnie: { wartosc: 0.15, jednostka: "rozstawu stóp", zrodlo: "nasz", skad: "ok. 5–6 cm przy stopach na szerokość barków" },
+  // …i w obu wypadkach o tyle węziej niż w zejściu na tej samej wysokości bioder.
+  kolanaNizWZejsciu: { wartosc: 0.1, jednostka: "rozstawu stóp", zrodlo: "nasz", skad: "odróżnia schodzenie kolan do środka od stałego ustawienia" },
+  // Tak wąsko — wskazówka także bez różnicy z zejściem.
+  kolanaBardzoWasko: { wartosc: 0.65, jednostka: "rozstawu stóp", zrodlo: "nasz", skad: "poniżej średniej 0,71 trenujących (Foley i in. 2017)" },
 
   /* ── 4. pochylenie tułowia rośnie przy wstawaniu ── */
   tulowWiecej: { wartosc: 6, jednostka: "°", zrodlo: "badania",
@@ -73,6 +78,8 @@ export const PROGI = {
   // …i o tyle więcej niż w zejściu na tej samej wysokości bioder. Bez tego głęboki przysiad dawałby fałszywy
   // alarm: biodra są najdalej z tyłu, gdy udo mija poziom, więc tułów trochę się tam pochyla w obie strony.
   tulowWiecejNizWZejsciu: { wartosc: 4, jednostka: "°", zrodlo: "nasz", skad: "ponad drżenie punktów; odróżnia błąd wstawania od budowy ciała" },
+  // Od tylu — wskazówka także wtedy, gdy zejście wyglądało tak samo: trener mówi o pochyleniu większym niż w dole.
+  tulowWyraznie: { wartosc: 10, jednostka: "°", zrodlo: "nasz", skad: "ponad średnie 7,8° z ciężkich serii (Larsen i in. 2021)" },
 
   /* ── środek ciężkości ── */
   // O tyle poza pasmem śródstopia (pasmo z panelu „Środek ciężkości”, domyślnie 40–60%).
@@ -89,8 +96,8 @@ export const PROGI = {
   utrzymanieS: { wartosc: 0.1, jednostka: "s", zrodlo: "nasz", skad: "tyle musi trwać przekroczenie progu (co najmniej 2 klatki; pięty i środek ciężkości dwa razy dłużej)" },
   // Drżenie punktów: zmiana musi być większa niż tyle odchyleń drżenia w tym powtórzeniu.
   krotnoscSzumu: { wartosc: 3, jednostka: "× drżenie", zrodlo: "nasz", skad: "reguła trzech odchyleń" },
-  // „Wyraźnie” — tyle razy powyżej progu; poniżej „blisko progu”.
-  wyraznie: { wartosc: 1.7, jednostka: "× próg", zrodlo: "nasz", skad: "dla tułowia ok. 10° — ponad to, co średnio widać przy ciężkiej serii" },
+  // „Wyraźnie” — tyle razy powyżej progu; poniżej „lekko”.
+  wyraznie: { wartosc: 1.65, jednostka: "× próg", zrodlo: "nasz", skad: "dla tułowia ok. 10° — ponad to, co średnio widać przy ciężkiej serii" },
   najwyzejWskazowek: { wartosc: 3, jednostka: "", zrodlo: "nasz", skad: "więcej naraz trudno wykonać" },
 };
 
@@ -288,7 +295,7 @@ function zloz(k, d, wiersze) {
   return {
     ...d, klatka: naj.klatka, powtorzenia: numery,
     widac: opisPowtorzen(numery, wszystkie.length) + (dopieroPod ? ", dopiero pod koniec serii" : ""),
-    pewnosc: mediana(wiersze.map((w) => w.ileRazy)) >= k.P.wyraznie ? "wyraźnie powyżej progu" : "blisko progu (sprawdź na filmie)",
+    pewnosc: mediana(wiersze.map((w) => w.ileRazy)) >= k.P.wyraznie ? "wyraźnie" : "lekko — sprawdź na filmie",
     wiersze: wiersze.map(({ numer, tekst, klatka }) => ({ numer, tekst, klatka })),
   };
 }
@@ -345,29 +352,31 @@ function zBoku(k) {
     const drzKolana = P.krotnoscSzumu * drzenie(polozenieKolana(false), kol, f.poczatek, f.koniec);
     w.progTulowia = Math.max(P.tulowWiecej, drzTulowia);
     w.kolano = utrzymane((i) => roznica(kol(f.start), kol(i)), f.start, doKolan, n);
-    w.powrot = Math.max(...zakres(f.start, f.koniec).map((i) => roznica(kol(f.start), kol(i)) ?? 0));
     w.progKolana = Math.max(P.kolanoWTyl, drzKolana);
     w.nizWZejsciu = w.tulow && roznica(tulow(w.tulow.klatka), tulow(f.wZejsciu(w.tulow.klatka)));
-    w.tulowZle = !!w.tulow && w.tulow.wartosc >= w.progTulowia && w.nizWZejsciu >= Math.max(P.tulowWiecejNizWZejsciu, drzTulowia);
+    w.tulowZle = !!w.tulow && w.tulow.wartosc >= w.progTulowia && (w.tulow.wartosc >= P.tulowWyraznie
+      || w.nizWZejsciu >= Math.max(P.tulowWiecejNizWZejsciu, drzTulowia));
+    // Zejście tą samą drogą: raczej nawyk ruchu niż utrata pozycji przy wstawaniu.
+    w.jakWZejsciu = w.tulowZle && w.nizWZejsciu !== null && w.nizWZejsciu < P.tulowWiecejNizWZejsciu;
     w.kolanoZejscie = w.kolano && roznica(kol(f.wZejsciu(w.kolano.klatka)), kol(w.kolano.klatka));
     w.kolanaZle = !!w.kolano && w.kolano.wartosc >= w.progKolana
-      && (w.kolanoZejscie >= (w.tulowZle ? P.kolanoNizWZejsciuZTulowiem : Math.max(P.kolanoNizWZejsciu, drzKolana))
-        || (w.tulowZle && w.kolano.wartosc >= P.kolanoCzescDrogi * w.powrot));
+      && (w.jakWZejsciu || w.kolanoZejscie >= (w.tulowZle ? P.kolanoNizWZejsciuZTulowiem : Math.max(P.kolanoNizWZejsciu, drzKolana)));
     return w;
   });
   const wskazowki = [];
   const zaMalo = wstawanie.every((w) => w.zaMalo);
   const ZA_MALO = "początek wstawania trwa za krótko na tyle klatek — nagraj w 60 klatkach na sekundę albo licz każdą klatkę filmu";
   const opisKolana = (w) => `kolano cofnęło się o ${l(w.kolano.wartosc)}% długości stopy`
-    + (w.kolanoZejscie >= P.kolanoNizWZejsciuZTulowiem ? ` (o ${l(w.kolanoZejscie)}% bardziej z tyłu niż w zejściu na tej wysokości)`
-      : ` (${l((w.kolano.wartosc / w.powrot) * 100)}% całego jego powrotu)`);
-  const opisTulowia = (w) => `tułów pochylił się jeszcze o ${l(w.tulow.wartosc)}° (w dole ${l(w.tulowDol)}°)`;
+    + (w.kolanoZejscie >= P.kolanoNizWZejsciuZTulowiem ? ` (o ${l(w.kolanoZejscie)}% bardziej z tyłu niż w zejściu na tej wysokości)` : "");
+  const opisTulowia = (w) => `tułów pochylił się jeszcze o ${l(w.tulow.wartosc)}° (w dole ${l(w.tulowDol)}°)${w.jakWZejsciu ? ", w zejściu tak samo" : ""}`;
+  const nawyk = (lista) => (lista.length && lista.every((w) => w.jakWZejsciu)
+    ? " W zejściu ruch wygląda tak samo, więc to raczej nawyk niż utrata pozycji przy wstawaniu." : "");
   const razy = (w) => Math.max(w.kolanaZle ? w.kolano.wartosc / w.progKolana : 0, w.tulowZle ? w.tulow.wartosc / w.progTulowia : 0);
   const wiersz = (w) => ({ numer: w.p.numer, klatka: w.kolanaZle ? w.kolano.klatka : w.tulow.klatka, ileRazy: razy(w),
     tekst: [w.kolanaZle ? opisKolana(w) : null, w.tulowZle ? opisTulowia(w) : null].filter(Boolean).join(", ") });
   const progKolan = `kolano ${P.kolanoWTyl}% długości stopy w tył i ${P.kolanoNizWZejsciu}% dalej niż w zejściu na tej samej wysokości bioder`
-    + `; gdy pochyla się też tułów, wystarczy ${P.kolanoNizWZejsciuZTulowiem}% albo ${l(P.kolanoCzescDrogi * 100)}% całego powrotu kolana`;
-  const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder`;
+    + ` (${P.kolanoNizWZejsciuZTulowiem}%, gdy pochyla się też tułów)`;
+  const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder, a od ${P.tulowWyraznie}° zawsze`;
 
   /*
    * 1 i 4: cofanie kolan i rosnące pochylenie tułowia. Gdy choć raz widać je
@@ -387,7 +396,7 @@ function zBoku(k) {
         ? "Zaczynając wstawać, nie cofaj kolan — odepchnij podłogę całą stopą i unoś klatkę razem z biodrami."
         : "Zaczynając wstawać, nie cofaj kolan — zostaw je nad stopami i odepchnij podłogę całą stopą.",
       dlaczego: razem.length
-        ? "Gdy kolana od razu się cofają, biodra uciekają w tył, a tułów musi się bardziej pochylić, żeby utrzymać równowagę — więcej pracy przechodzi z kolan na biodra i plecy."
+        ? "Gdy kolana od razu się cofają, biodra uciekają w tył, a tułów musi się bardziej pochylić, żeby utrzymać równowagę — więcej pracy przechodzi z kolan na biodra i plecy." + nawyk(zTulowiem)
         : "Gdy kolana od razu się cofają, biodra uciekają w tył i więcej pracy przechodzi z kolan na biodra."
           + (zKolanem.every((w) => w.tulow) ? " Tułów nie pochylił się przy tym ponad próg." : ""),
       srodek: przesuniecieSrodka(k, razem.length ? suma : zKolanem),
@@ -398,7 +407,7 @@ function zBoku(k) {
     wskazowki.push(zloz(k, {
       id: "tulow", zrodlo: "badania",
       tekst: "Wstając, unoś klatkę i biodra w tym samym tempie — nie pochylaj się bardziej niż w dole.",
-      dlaczego: "Biodra idą w górę szybciej niż barki, więc tułów zamiast się prostować, pochyla się jeszcze bardziej. Samo pochylenie w dole nie jest błędem — zależy od budowy ciała.",
+      dlaczego: "Biodra idą w górę szybciej niż barki, więc tułów zamiast się prostować, pochyla się jeszcze bardziej. Samo pochylenie w dole nie jest błędem — zależy od budowy ciała." + nawyk(zTulowiem),
       srodek: przesuniecieSrodka(k, razem.length ? suma : zTulowiem),
       pomiar: `Od najniższego punktu do ⅔ drogi w górę. Próg: ${progTulowia}${razem.length ? `; ${progKolan}` : ""}.`,
     }, (razem.length ? suma : zTulowiem).map(wiersz)));
@@ -417,30 +426,39 @@ function zBoku(k) {
   if (zTulowiem.length) zapisz("tulow", "wskazowka", wKtorych(zTulowiem) + (razem.length ? ", razem z cofaniem kolan" : ""));
   else if (zmTulowia.length) {
     const naj = najwiecej(zmTulowia, "tulow");
-    zapisz("tulow", "ok", (naj < 1 ? "tułów od razu się prostuje" : `najwyżej ${l(naj)}° więcej niż w dole`
+    zapisz("tulow", "ok", (naj < P.tulowWiecejNizWZejsciu ? "nie pochyla się bardziej niż w dole" : `najwyżej ${l(naj)}° więcej niż w dole`
       + (naj >= P.tulowWiecej ? ", ale prawie tak samo jak w zejściu na tej samej wysokości" : "")) + `.${zIlu(zmTulowia.length, powtorzenia.length)}`);
   } else zapisz("tulow", "nie", zaMalo ? ZA_MALO : "bark albo biodro słabo widoczne przy wstawaniu");
 
   /* 2. Pięty. */
-  const roznicaStopy = (i) => roznica(palce.gy(i), pieta.gy(i));
-  const roznicaSurowa = (i) => roznica(palce.y(i), pieta.y(i));
+  // Pięta i kostka względem palców, w % stopy ponad to, co w staniu przed powtórzeniem.
   const wGore = !saStopy ? [] : reps.map(({ p, f }) => {
-    const baza = mediana(zakres(Math.max(0, f.poczatek - Math.round(0.3 * fps)), Math.min(f.dol, f.poczatek + Math.round(0.1 * fps))).map(roznicaStopy));
-    const u = baza === null ? null : utrzymane((i) => { const r = roznica(roznicaStopy(i), baza); return r === null ? null : (r / stopa) * 100; }, f.poczatek, f.koniec, 2 * n);
-    return u && { p, u, prog: Math.max(P.pietaWGore, (P.krotnoscSzumu * drzenie(roznicaSurowa, roznicaStopy, f.poczatek, f.koniec) / stopa) * 100) };
+    const stanie = zakres(Math.max(0, f.poczatek - Math.round(0.3 * fps)), Math.min(f.dol, f.poczatek + Math.round(0.1 * fps)));
+    const wzrost = (t) => {
+      const [g, sur] = [(i) => roznica(palce.gy(i), t.gy(i)), (i) => roznica(palce.y(i), t.y(i))];
+      const baza = mediana(stanie.map(g));
+      return { v: (i) => { const r = roznica(g(i), baza); return r === null || baza === null ? null : (r / stopa) * 100; },
+        drz: (P.krotnoscSzumu * drzenie(sur, g, f.poczatek, f.koniec) / stopa) * 100 };
+    };
+    const [pi, ko] = [wzrost(pieta), wzrost(kostka)];
+    // 1 = próg: sama pięta wysoko albo pięta razem z kostką.
+    const razyProg = (i) => (pi.v(i) === null ? null : Math.max(pi.v(i) / Math.max(P.pietaWGore, pi.drz),
+      ko.v(i) === null ? 0 : Math.min(pi.v(i) / Math.max(P.pietaZKostka, pi.drz), ko.v(i) / Math.max(P.kostkaWGore, ko.drz))));
+    const u = utrzymane(razyProg, f.poczatek, f.koniec, 2 * n);
+    return u && { p, u, ile: pi.v(u.klatka) };
   }).filter(Boolean);
-  const piety = wGore.filter((w) => w.u.wartosc >= w.prog);
+  const piety = wGore.filter((w) => w.u.wartosc >= 1);
   if (piety.length) {
     wskazowki.push(zloz(k, {
       id: "piety", zrodlo: "praktyka",
       tekst: "Trzymaj całą stopę na podłodze — pięta zostaje dociśnięta przez cały ruch.",
       dlaczego: "Gdy pięta się odrywa, stoisz tylko na przodzie stopy: podparcie robi się krótsze i trudniej utrzymać środek ciężkości nad śródstopiem.",
       srodek: przesuniecieSrodka(k, reps.filter((r) => piety.some((w) => w.p === r.p)), true),
-      pomiar: `Wysokość pięty względem palców w porównaniu ze staniem. Próg: ${P.pietaWGore}% długości stopy — przy stopie płasko punkt pięty i tak pokazuje w dole do ok. 20%.`,
-    }, piety.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc / w.prog,
-      tekst: `pięta wyżej o ${l(w.u.wartosc)}% długości stopy` }))));
+      pomiar: `Wysokość pięty względem palców w porównaniu ze staniem. Próg: ${P.pietaWGore}% długości stopy albo ${P.pietaZKostka}%, gdy unosi się też kostka (o ${P.kostkaWGore}%). Przy stopie płasko punkt pięty i tak pokazuje w dole do ok. 20%.`,
+    }, piety.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc,
+      tekst: `pięta wyżej o ${l(w.ile)}% długości stopy` }))));
   } else if (wGore.length) {
-    zapisz("piety", "ok", `nie widać wyraźnego oderwania (mniejszego niż ok. 3 cm ten pomiar nie pokaże).${zIlu(wGore.length, powtorzenia.length)}`);
+    zapisz("piety", "ok", `nie widać wyraźnego oderwania (mniejszego niż ok. 4–5 cm ten pomiar nie pokaże).${zIlu(wGore.length, powtorzenia.length)}`);
   } else zapisz("piety", "nie", BEZ_STOP);
 
   /* Środek ciężkości — skutek; osobna wskazówka tylko tam, gdzie nie ma żadnej z powyższych. */
@@ -475,7 +493,7 @@ function przesuniecieSrodka(k, reps, odStania = false) {
   const kiedy = odStania ? "od stania do dołu" : "na początku wstawania";
   return Math.abs(m) >= k.P.srodekPrzesuniecie
     ? `W tych powtórzeniach ${s.nazwa} przesunął się ${kiedy} o ${l(Math.abs(m))}% długości stopy w stronę ${m > 0 ? "palców" : "pięt"}.`
-    : `W tych powtórzeniach ${s.nazwa} został ${kiedy} prawie w miejscu (zmiana ${l(Math.abs(m))}% długości stopy).`;
+    : `W tych powtórzeniach ${s.nazwa} został ${kiedy} prawie w miejscu (zmiana ${l(Math.abs(m))}% długości stopy)${odStania ? "." : " — to częste, bo pochylenie tułowia wyrównuje cofnięcie bioder. Nie znaczy, że błędu nie ma."}`;
 }
 
 function srodekCiezkosci(k, reps, opisane) {
@@ -552,28 +570,48 @@ function zPrzodu(k) {
     const [a, b, c, d] = [kl, kp, sl, sp].map((q) => (g ? q.gx(i) : q.x(i)));
     return a === null || b === null || c === null || d === null || Math.abs(c - d) < 5 ? null : (a - b) / (c - d);
   };
-  const waskie = (i) => { const s = rozstaw(true)(i); return s === null ? null : 1 - s; };
+  // O ile kolano jest do środka od swojej kostki, w częściach rozstawu stóp (+ = do środka).
+  const doSrodka = (kol, kos) => (i) => {
+    const [a, b, c, d] = [kol.gx(i), kos.gx(i), sl.gx(i), sp.gx(i)];
+    return a === null || b === null || c === null || d === null || Math.abs(c - d) < 5 ? null : ((b - a) / (c - d)) * (kos === sl ? 1 : -1);
+  };
+  const boki = [{ nazwa: "lewe", v: doSrodka(kl, sl) }, { nazwa: "prawe", v: doSrodka(kp, sp) }];
   const zm = powtorzenia.map((p) => ({ p, f: fazy(biodro.gy, p, k) })).filter((r) => r.f).map(({ p, f }) => {
     // Tylko dolna połowa drogi: w staniu kolana i tak są bliżej siebie niż szeroko ustawione stopy.
     const wDole = zakres(f.poczatek, f.koniec).filter((i) => f.wzniesienie(i) <= 0.5);
     if (wDole.length < P.minKlatekOkna) return null;
-    const u = utrzymane(waskie, wDole[0], wDole[wDole.length - 1], n);
-    return u && { p, f, u, prog: Math.max(1 - P.kolanaDoStop, P.krotnoscSzumu * drzenie(rozstaw(false), rozstaw(true), f.poczatek, f.koniec)) };
+    const s = rozstaw(true);
+    const drz = P.krotnoscSzumu * drzenie(rozstaw(false), s, f.poczatek, f.koniec);
+    const wezej = (i) => (i <= f.dol ? 0 : roznica(s(f.wZejsciu(i)), s(i)) ?? 0);
+    // 1 = próg: bardzo wąsko albo (wąsko lub jedno kolano wyraźnie do środka) i węziej niż w zejściu.
+    const razyProg = (i) => (s(i) === null ? null : Math.max((1 - s(i)) / Math.max(1 - P.kolanaBardzoWasko, drz),
+      Math.min(wezej(i) / Math.max(P.kolanaNizWZejsciu, drz),
+        Math.max((1 - s(i)) / Math.max(1 - P.kolanaDoStop, drz), ...boki.map((b) => (b.v(i) ?? 0) / Math.max(P.kolanoJednoStronnie, drz))))));
+    const u = utrzymane(razyProg, wDole[0], wDole[wDole.length - 1], n);
+    const najwezej = utrzymane((i) => roznica(1, s(i)), wDole[0], wDole[wDole.length - 1], n);
+    if (!u || !najwezej) return null;
+    // Jedno kolano: jego ruch do środka względem zejścia jest co najmniej trzy razy większy niż drugiego.
+    const ruch = boki.map((b) => ({ nazwa: b.nazwa, o: roznica(b.v(u.klatka), b.v(f.wZejsciu(u.klatka))) ?? 0 })).sort((a, b) => b.o - a.o);
+    const jedno = u.klatka > f.dol && ruch[0].o >= P.kolanaNizWZejsciu && ruch[0].o >= 3 * Math.abs(ruch[1].o) ? ruch[0].nazwa : null;
+    return { p, f, u, najwezej: 1 - najwezej.wartosc, rozstaw: s(u.klatka), wezej: wezej(u.klatka), jedno };
   }).filter(Boolean);
   if (!zm.length) {
     zapisz("kolana-do-srodka", "nie", "kolana albo stopy słabo widoczne — nagraj całą sylwetkę od przodu, razem ze stopami");
     return [];
   }
-  const zle = zm.filter((w) => w.u.wartosc >= w.prog);
+  const zle = zm.filter((w) => w.u.wartosc >= 1);
   if (!zle.length) {
-    zapisz("kolana-do-srodka", "ok", `kolana nie schodzą do środka (najwęziej ${l(1 - Math.max(...zm.map((w) => w.u.wartosc)), 2)} rozstawu stóp).${zIlu(zm.length, powtorzenia.length)}`);
+    const naj = Math.min(...zm.map((w) => w.najwezej));
+    zapisz("kolana-do-srodka", "ok", `${naj < P.kolanaDoStop ? "kolana są wąsko, ale podobnie w zejściu i przy wstawaniu — obejrzyj na filmie" : "kolana nie schodzą wyraźnie do środka"} (najwęziej ${l(naj, 2)} rozstawu stóp).${zIlu(zm.length, powtorzenia.length)}`);
     return [];
   }
   return [zloz(k, {
     id: "kolana-do-srodka", zrodlo: "praktyka", srodek: null,
     tekst: "Prowadź kolana nad palcami stóp — wstając, rozpychaj podłogę na boki.",
     dlaczego: "Kolana schodzą bliżej siebie niż stopy, więc udo i podudzie nie pracują w jednej linii ze stopą.",
-    pomiar: `Rozstaw kolan do rozstawu stawów skokowych w dolnej połowie ruchu (1 = kolana nad stopami). Próg: ${l(P.kolanaDoStop, 2)}.`,
-  }, zle.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc / w.prog,
-    tekst: `${Math.abs(w.u.klatka - w.f.dol) <= n ? "w dole" : w.u.klatka < w.f.dol ? "w zejściu" : "przy wstawaniu"} rozstaw kolan ${l(1 - w.u.wartosc, 2)} rozstawu stóp` })))];
+    pomiar: `Rozstaw kolan do rozstawu stawów skokowych w dolnej połowie ruchu (1 = kolana nad stopami). Próg: poniżej ${l(P.kolanaDoStop, 2)} albo jedno kolano o ${l(P.kolanoJednoStronnie, 2)} do środka od kostki, i do tego o ${l(P.kolanaNizWZejsciu, 2)} węziej niż w zejściu na tej samej wysokości bioder; poniżej ${l(P.kolanaBardzoWasko, 2)} — zawsze.`,
+  }, zle.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc,
+    tekst: `${Math.abs(w.u.klatka - w.f.dol) <= n ? "w dole" : w.u.klatka < w.f.dol ? "w zejściu" : "przy wstawaniu"} rozstaw kolan ${l(w.rozstaw, 2)} rozstawu stóp`
+      + (w.wezej >= P.kolanaNizWZejsciu ? ` (o ${l(w.wezej, 2)} węziej niż w zejściu na tej wysokości)` : "")
+      + (w.jedno ? `, do środka schodzi kolano ${w.jedno}` : "") })))];
 }
