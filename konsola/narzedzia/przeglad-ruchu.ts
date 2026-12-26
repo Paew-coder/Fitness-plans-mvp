@@ -145,14 +145,14 @@ function sztucznaAnaliza(): string {
  * jak zgadywana przez MediaPipe). Goleń, udo i tułów pochylają się
  * i wracają — jedno powtórzenie.
  */
-function sztucznyPrzysiadZBoku(): string {
+function sztucznyPrzysiadZBoku(klatek = 40, ustaw: ((i: number) => number[]) | null = null): string {
   const W = 1280, H = 720;
   const sesja = nowaSesja({ cwiczenie: "przysiad", wideo: { nazwa: "przysiad-bok.webm", szerokosc: W, wysokosc: H },
     analiza: { biblioteka: "sztuczna", model: "brak" } });
   const rad = (st: number) => (st * Math.PI) / 180;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < klatek; i++) {
     const g = Math.sin((i / 39) * Math.PI);   // 0 → 1 → 0
-    const [a, b, c] = [5 + 30 * g, 5 + 85 * g, 5 + 40 * g];
+    const [a, b, c] = (ustaw?.(i) ?? [5 + 30 * g, 5 + 85 * g, 5 + 40 * g]) as [number, number, number];
     const kostka = { x: 600, y: 640 };
     const kolano = { x: kostka.x + 190 * Math.sin(rad(a)), y: kostka.y - 190 * Math.cos(rad(a)) };
     const biodro = { x: kolano.x - 190 * Math.sin(rad(b)), y: kolano.y - 190 * Math.cos(rad(b)) };
@@ -496,6 +496,117 @@ async function zapisDwochOsob(przegladarka: any, adres: string,
   }
 }
 
+/**
+ * Wskazówki do przysiadu, wersja testowa (26.12.2026): trzy przysiady z boku,
+ * w drugim i trzecim kolana cofają się zaraz po ruszeniu z dołu, a tułów
+ * pochyla się jeszcze bardziej. Liczenie sprawdza `testy/wskazowki-przysiadu.test.ts`;
+ * tu — panel: treść, przeskok do klatki, przełącznik, ukrywanie, szerokości.
+ */
+async function wskazowkiNaEkranie(przegladarka: any, adres: string, katalog: string): Promise<void> {
+  console.log("\n  Wskazówki do przysiadu (wersja testowa)");
+  const plik = (nazwa: string, tresc: string) => { const p = join(katalog, nazwa); writeFileSync(p, tresc); return p; };
+  const zBledem = plik("wskazowki-blad.json", sztucznyPrzysiadZBoku(216, (i) => {
+    const n = Math.floor(i / 72), g = (1 - Math.cos((2 * Math.PI * (i % 72)) / 71)) / 2;
+    const zle = n > 0 && i % 72 > 36;
+    const kolana = zle ? Math.max(0.5 * g, (g - 0.5) / 0.5) : g;
+    return [5 + 30 * kolana, 5 + 80 * g, 5 + 40 * g + (zle ? 45 * g * (1 - g) * (g > 0.4 ? 1 : 0.6) * 2 : 0)];
+  }));
+  const dobry = plik("wskazowki-dobry.json", sztucznyPrzysiadZBoku());
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  await podmienZrodla(kontekst, adres);
+  const s = await kontekst.newPage();
+  const bledy = pilnujBledow(s);
+  const panel = s.locator("#panel-wskazowek");
+  const wczytaj = async (p: string) => {
+    await s.setInputFiles("#plik-analizy", p);
+    await s.waitForFunction((n: number) => (window as any).__analizaRuchu.sesja()?.klatki.length === n, zJSON(readFileSync(p, "utf-8")).klatki.length);
+    await s.waitForTimeout(200);
+  };
+  try {
+    await s.goto(`${adres}/ruch/`);
+    await s.evaluate(() => localStorage.clear());
+    await s.reload();
+    await wczytaj(zBledem);
+    const karty = await panel.locator(".karta-wskazowki").allTextContents();
+    sprawdz("jedna główna wskazówka: nie cofaj kolan, w powtórzeniach 2 i 3 — cofanie kolan i tułów razem, nie dwie karty",
+      karty.length === 1 && /Najważniejsza wskazówka.*nie cofaj kolan.*w 2 z 3 powtórzeń \(2, 3\)/.test(karty[0]!), karty.join(" | ").slice(0, 200));
+    sprawdz("panel stoi zaraz za „Środek ciężkości i sztanga w powtórzeniach” i mówi, że to wersja testowa tylko dla trenera",
+      await s.evaluate(() => document.querySelector("#panel-miar-srodka")!.nextElementSibling!.id) === "panel-wskazowek"
+        && /wersja testowa/.test((await panel.textContent())!) && /tylko Ty/.test((await panel.textContent())!));
+    const lista = await panel.locator(".sprawdzenia-przysiadu li").allTextContents();
+    sprawdz("lista: cztery najczęstsze błędy i środek ciężkości; koślawienie — „nagraj film z przodu”, środek — „wybierz płeć”",
+      lista.length === 5 && lista.some((t: string) => /Koślawienie kolan.*nagraj film z przodu/.test(t))
+        && lista.some((t: string) => /Środek ciężkości.*wybierz płeć/.test(t)), lista.join(" | "));
+    await zrzut(s, "wskazowki-1280", "#panel-wskazowek");
+
+    await panel.locator(".pokaz-w-filmie").first().click();
+    const pierwsze = (await stanEkranu(s)).biezaca;
+    sprawdz("„pokaż w filmie” przenosi do klatki z początku wstawania", pierwsze > 72 && pierwsze % 72 > 36 && pierwsze % 72 < 60, `klatka ${pierwsze + 1}`);
+    await panel.locator("summary").first().click();
+    const przycisk = panel.locator("li .pokaz-w-filmie").last();
+    await przycisk.click();
+    sprawdz("klatka przy powtórzeniu 3 — przenosi dokładnie do niej",
+      await przycisk.textContent() === `klatka ${(await stanEkranu(s)).biezaca + 1}` && (await stanEkranu(s)).biezaca > 144);
+    await zrzut(s, "wskazowki-szczegoly", "#panel-wskazowek");
+
+    await s.selectOption("#model-srodka", "deleva-m");
+    sprawdz("po wyborze płci panel od razu podaje środek ciężkości",
+      !/wybierz płeć/.test((await panel.textContent())!) && /środek ciężkości ciała/.test((await panel.textContent())!));
+    await s.selectOption("#strona", "P");
+    sprawdz("strona zasłonięta — mówi, żeby wybrać bliższą, bez wskazówek",
+      await panel.locator(".karta-wskazowki").count() === 0 && /wybierz stronę bliżej kamery/.test((await panel.textContent())!));
+    await s.selectOption("#strona", "auto");
+    await s.selectOption("#uklad", "3d");
+    await s.selectOption("#uklad", "2d");
+    sprawdz("…i wraca po powrocie na stronę bliżej kamery", await panel.locator(".karta-wskazowki").count() >= 1);
+
+    // W zapisach badania ani śladu wskazówek.
+    for (const [guzik, co] of [["#pobierz-json", "JSON"], ["#pobierz-csv", "CSV"], ["#pobierz-csv-powtorzen", "CSV powtórzeń"]]) {
+      const [pobrany] = await Promise.all([s.waitForEvent("download"), s.click(guzik)]);
+      const tresc = readFileSync(await pobrany.path(), "utf-8");
+      sprawdz(`${co} bez wskazówek`, tresc.length > 100 && !/wskazow|wskazów|cofaj/i.test(tresc));
+    }
+
+    // Warunek „bez wskazówki” w badaniu: schowane i zapamiętane.
+    await s.click("#pokaz-wskazowki");
+    const schowane = async () => await panel.locator(".karta-wskazowki, .sprawdzenia-przysiadu").count() === 0 && !(await s.locator("#opis-wskazowek").isVisible());
+    sprawdz("przełącznik chowa całą treść, zostaje sam nagłówek", await schowane() && await panel.isVisible());
+    await s.reload();
+    await wczytaj(zBledem);
+    sprawdz("…pamięta to po ponownym otwarciu strony", await schowane() && !(await s.isChecked("#pokaz-wskazowki")));
+    await s.click("#pokaz-wskazowki");
+    sprawdz("…i z powrotem pokazuje", await panel.locator(".karta-wskazowki").count() === 1);
+
+    for (const id of ["ogolny", "bieg"]) {
+      await s.selectOption("#cwiczenie", id);
+      sprawdz(`ćwiczenie „${id}” — bez panelu wskazówek`, !(await panel.isVisible()));
+    }
+    await s.selectOption("#cwiczenie", "przysiad");
+    sprawdz("po powrocie na przysiad panel wraca", await panel.isVisible());
+
+    await panel.locator("summary").first().click();
+    for (const szer of [390, 820, 1280]) {
+      await s.setViewportSize({ width: szer, height: 900 });
+      await s.waitForTimeout(200);
+      sprawdz(`${szer} px — bez przewijania w bok`, await s.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1
+        && document.querySelector("#panel-wskazowek")!.scrollWidth <= document.querySelector("#panel-wskazowek")!.clientWidth + 1));
+      await zrzut(s, `wskazowki-otwarte-${szer}`, "#panel-wskazowek");
+    }
+    await s.emulateMedia({ colorScheme: "dark" });
+    await zrzut(s, "wskazowki-ciemny", "#panel-wskazowek");
+    await s.emulateMedia({ colorScheme: "light" });
+
+    await wczytaj(dobry);
+    sprawdz("równy przysiad — bez wskazówek o kolanach, piętach i tułowiu",
+      await panel.locator(".karta-wskazowki").count() === 0, (await panel.locator(".karta-wskazowki, .bez-wskazowek").allTextContents()).join(" | ").slice(0, 200));
+    await zrzut(s, "wskazowki-stabilnie", "#panel-wskazowek");
+    doliczBledy(bledy.length);
+    if (bledy.length) console.log(`  błędy: ${bledy.join(" | ")}`);
+  } finally {
+    await kontekst.close();
+  }
+}
+
 przygotujMediaPipe();
 const { chromium } = await wczytajPlaywrighta();
 const robocze = mkdtempSync(join(tmpdir(), "craftmyplan-ruch-"));
@@ -509,6 +620,8 @@ await zSerwerem(4231, async ({ adres }) => {
     await podmienZrodla(kontekst, adres);
     const s = await kontekst.newPage();
     const bledy = pilnujBledow(s);
+
+    await wskazowkiNaEkranie(przegladarka, adres, robocze);
 
     // ── wejście z konsoli ─────────────────────────────────────────
     console.log("\n  Wejście");

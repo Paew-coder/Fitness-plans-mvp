@@ -27,6 +27,7 @@ import {
 import { wykresKatow } from "./wykres.js";
 import { ustawDlaKlienta } from "./dla-klienta.js";
 import { ustawBieg } from "./bieg-ekran.js";
+import { ustawWskazowki } from "./wskazowki-ekran.js";
 import { ustawZapisUKlienta } from "./zapis-u-klienta.js";
 import { podsumowanieRuchu } from "./podsumowanie-ruchu.js";
 import { warstwaRysowania } from "/rysownik.js";
@@ -34,6 +35,8 @@ import { oknoLupy } from "./okno-lupy.js";
 
 /** Analiza biegu (05.12.2026) — ustawiana na końcu pliku, `bieg-ekran.js`. */
 let biegEkran = null;
+// Wskazówki do przysiadu, wersja testowa (26.12.2026) — `wskazowki-ekran.js`.
+let wskazowkiEkran = null;
 /** „Zapisz u klienta” (25.12.2026: także przysiad i inne ćwiczenia) — `zapis-u-klienta.js`. */
 let zapisUKlienta = null;
 /** Kreski na żywym filmie (12.12.2026) — `warstwaRysowania` z rysownik.js. */
@@ -1994,6 +1997,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") ukryjDymek
  * czas w śródstopiu. Wartości w % stopy, piksele w dymku przy liczbie.
  */
 function rysujMiarySrodka(podsumowanie) {
+  // Tędy przechodzi każde przeliczenie powtórzeń i środka ciężkości — wskazówki liczą się z tych samych liczb.
+  wskazowkiEkran?.odswiez(podsumowanie);
   const panel = $("#panel-miar-srodka");
   const s = stan.srodek;
   const pokaz = !!s && !!profil().powtorzenia && podsumowanie.length > 0;
@@ -2441,6 +2446,16 @@ biegEkran = ustawBieg({
   pokazKlatke: (i) => { zatrzymaj(); pokazKlatke(i); },
   rysuj,
   profil,
+});
+
+/* Wskazówki do przysiadu, wersja testowa (26.12.2026) — `wskazowki-ekran.js`. */
+wskazowkiEkran = ustawWskazowki({
+  sesja: () => stan.sesja,
+  profil, strona,
+  ujecie: () => stan.ujecie,
+  srodek: () => stan.srodek,
+  pasmo: () => ustawieniaSrodka().pasmo,
+  pokazKlatke: (i) => { zatrzymaj(); pokazKlatke(i); },
 });
 
 /* ── zapis u klienta (bieg od 05.12.2026, przysiad i inne od 25.12.2026) ── */
