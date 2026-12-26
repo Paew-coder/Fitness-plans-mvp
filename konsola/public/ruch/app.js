@@ -804,6 +804,8 @@ function rysuj() {
   });
   // Bieg: linia pionu z bioder i pięta w pierwszym kontakcie (05.12.2026).
   biegEkran?.rysujNaklad(ctx);
+  // Przysiad: wskazówka w chwili błędu, gdy trener ją włączył (27.12.2026).
+  wskazowkiEkran?.rysujNaklad(ctx, k, dpr);
   // Kreski trenera na wierzchu — trafiają też do zrzutu klatki i nagrywanego filmu.
   rysunki?.rysuj(ctx, plotno.width, plotno.height);
   // Okno powiększenia — na samym końcu, z gotowego obrazu (film + szkielet + kreski).
@@ -1140,6 +1142,12 @@ function ustawPowiekszenie(wlacz) {
   dopasujPlotno();
 }
 $("#powieksz").addEventListener("click", () => ustawPowiekszenie(!powiekszony()));
+// Miejsce pod filmem = prawdziwa wysokość przycisków: na telefonie zawijają się do kilku rzędów, a pionowy film by je wypchnął.
+const miejscePodFilmem = new ResizeObserver(() => {
+  const pod = [$(".sterowanie"), $("#pasek-rysowania")].reduce((suma, x) => suma + (x.offsetHeight ? x.offsetHeight + 8 : 0), 16);
+  odtwarzacz.style.setProperty("--pod-scena", `${pod}px`);
+});
+for (const x of [$(".sterowanie"), $("#pasek-rysowania")]) miejscePodFilmem.observe(x);
 for (const zdarzenie of ["fullscreenchange", "webkitfullscreenchange"]) {
   document.addEventListener(zdarzenie, () => {
     // Wyjście z pełnego ekranu klawiszem Esc albo gestem — zamyka też powiększenie.
@@ -2524,6 +2532,7 @@ wskazowkiEkran = ustawWskazowki({
   srodek: () => stan.srodek,
   pasmo: () => ustawieniaSrodka().pasmo,
   pokazKlatke: (i) => { zatrzymaj(); pokazKlatke(i); },
+  rysuj,
 });
 
 /* ── zapis u klienta (bieg od 05.12.2026, przysiad i inne od 25.12.2026) ── */

@@ -15,6 +15,7 @@ import { PROFIL, powtorzeniaProfilu } from "../public/ruch/profile.js";
 import { doJSON, klatkaZWyniku, nowaSesja } from "../public/ruch/sesja.js";
 import { srodekKlatki, srodekSesji, wzgledemStop } from "../public/ruch/srodek.js";
 import { opisPowtorzen, PROGI, SPRAWDZENIA, utrzymane, wskazowkiPrzysiadu } from "../public/ruch/wskazowki.js";
+import { chwileNaFilmie, PO_MS, PRZED_MS, wChwili } from "../public/ruch/wskazowki-na-filmie.js";
 
 const W = 1280, H = 720, WYMIARY = { szerokosc: W, wysokosc: H };
 const rad = (st: number) => (st * Math.PI) / 180;
@@ -359,6 +360,35 @@ describe("dane nie wystarczają — mówi, czego brakuje", () => {
     assert.match(w.teksty.tulow, /wybierz stronę bliżej kamery/);
   });
   test("bez sesji", () => assert.equal(wskazowkiPrzysiadu({ sesja: null, strona: "L", powtorzenia: [] } as any).stan, "brak-danych"));
+});
+
+describe("wskazówki na obrazie", () => {
+  test("hasło chwilę przed błędem i chwilę po nim, tylko w powtórzeniach z błędem; zaznaczone kolano i tułów", () => {
+    const s = przysiady({ powtorzen: 4, cofaKolana: (n) => n === 2 || n === 4 });
+    const w = policz(s);
+    const chwile = chwileNaFilmie(w.wskazowki, s.klatki);
+    assert.equal(chwile.length, 2);
+    for (const r of w.wskazowki[0]!.wiersze) {
+      const t = s.klatki[r.klatka].t;
+      for (const [d, widac] of [[-PRZED_MS - 1, false], [-PRZED_MS, true], [0, true], [PO_MS, true], [PO_MS + 1, false]] as const) {
+        assert.deepEqual(wChwili(chwile, t + d).teksty, widac ? ["Nie cofaj kolan, klatka w górę"] : [], `${d} ms`);
+      }
+    }
+    assert.deepEqual(wChwili(chwile, s.klatki[w.wskazowki[0]!.wiersze[0]!.klatka].t).zaznacz, ["left_knee", ["left_hip", "left_shoulder"]]);
+    const spokojne = s.klatki.slice(w.reps[0]!.poczatek, w.reps[0]!.koniec).filter((k: any) => wChwili(chwile, k.t).teksty.length);
+    assert.equal(spokojne.length, 0, "powtórzenie 1 bez błędu — nic na obrazie");
+  });
+  test("dwa błędy naraz: oba hasła, ważniejsze wyżej; to samo hasło tylko raz", () => {
+    const a = { od: 0, do: 100, tekst: "A", zaznacz: ["left_heel"] }, b = { od: 50, do: 150, tekst: "B", zaznacz: ["left_knee"] };
+    assert.deepEqual(wChwili([a, b, { ...a, od: 60, zaznacz: [] }], 70), { teksty: ["A", "B"], zaznacz: ["left_heel", "left_knee"] });
+  });
+  test("każda wskazówka ma krótkie hasło", () => {
+    const filmy = [przysiady({ cofaKolana: () => true }), przysiady({ pieta: (_n, g) => 45 * Math.max(0, (g - 0.5) * 2) }),
+      zPrzodu((_n, g, wGore) => (wGore ? 1 - 0.4 * Math.sin(Math.PI * g) : 1)), przysiady({ srodek: (_n, g) => 48 + 35 * g })];
+    const wszystkie = filmy.flatMap((s) => policz(s).wskazowki);
+    assert.deepEqual([...new Set(wszystkie.map((x: any) => x.id))].sort(), ["kolana-do-srodka", "kolana-w-tyl", "piety", "srodek"]);
+    for (const r of wszystkie.flatMap((x: any) => x.wiersze)) assert.ok(r.naFilmie.tekst.length <= 45 && Array.isArray(r.naFilmie.zaznacz), JSON.stringify(r));
+  });
 });
 
 describe("ogólne zasady", () => {

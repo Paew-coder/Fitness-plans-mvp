@@ -1982,6 +1982,11 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Widzi je tylko trener: nie zapisują się u klienta ani w plikach badania; „pokazuj” je wyłącza (warunek „bez wskazówki”). Same reguły, bez AI.
     - Progi są **wstępne** — dla żadnego z tych błędów nie znaleziono opublikowanej granicy w przysiadzie ze sztangą. Sprawdzone na sztucznych nagraniach ze znanym błędem; na prawdziwych filmach tylko brak fałszywych alarmów. Zasady, źródła i pytania do trenera: [`09-wskazowki-przysiad.md`](09-wskazowki-przysiad.md).
 
+213. **Wskazówki do przysiadu na filmie** (27.12.2026). Trener: „czy możemy dodać możliwość podczas analizy, żeby móc włączyć wyświetlanie wskazówek na nagraniu w odpowiednim momencie?”
+    - Przycisk „💡 Wskazówki” pod filmem, także na powiększeniu. W powtórzeniu z błędem, od 0,4 s przed nim do 1,4 s po nim, na obrazie jest krótkie hasło (np. „Nie cofaj kolan, klatka w górę”) i zaznaczone miejsce: kolano, pięta albo linia tułowia.
+    - Domyślnie wyłączone po każdym otwarciu strony, bo to, co widać na obrazie, trafia do zrzutu i nagrywanego filmu. Gdy są włączone, panel „Film i zrzut z analizą” o tym mówi. „Pokazuj” w panelu wskazówek wyłącza też przycisk (warunek „bez wskazówki”).
+    - Przy okazji: na powiększeniu miejsce pod filmem liczy się z prawdziwej wysokości przycisków — na telefonie pionowy film nie wypycha ich już z ekranu.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -695,6 +695,51 @@ async function wskazowkiNaEkranie(przegladarka: any, adres: string, katalog: str
       await przycisk.textContent() === `klatka ${(await stanEkranu(s)).biezaca + 1}` && (await stanEkranu(s)).biezaca > 144);
     await zrzut(s, "wskazowki-szczegoly", "#panel-wskazowek");
 
+    // Wskazówki na obrazie (27.12.2026): wyłączone, po włączeniu tylko w chwili błędu, także na powiększeniu.
+    const guzikNaFilmie = s.locator("#wskazowki-na-filmie");
+    const bursztyn = () => s.evaluate(() => {
+      const c = document.querySelector("#nakladka") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let ile = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > 245 && Math.abs(d[i + 1]! - 176) < 8 && Math.abs(d[i + 2]! - 32) < 12 && d[i + 3]! > 240) ile++;
+      return ile;
+    });
+    await panel.locator(".pokaz-w-filmie").first().click();
+    sprawdz("„💡 Wskazówki” pod filmem na początku wyłączone — na obrazie nic",
+      await guzikNaFilmie.isVisible() && await guzikNaFilmie.getAttribute("aria-pressed") === "false" && await bursztyn() === 0
+        && !(await s.locator("#wskazowki-w-nagraniu").isVisible()));
+    await guzikNaFilmie.click();
+    sprawdz("po włączeniu — hasło i zaznaczone miejsce w chwili błędu, a przy nagrywaniu filmu uwaga, że też tam będą",
+      await bursztyn() > 300 && await s.locator("#wskazowki-w-nagraniu").isVisible(), `${await bursztyn()} px`);
+    await zrzut(s, "wskazowki-na-filmie", "#odtwarzacz");
+    await s.locator("#suwak").fill("20");
+    sprawdz("w powtórzeniu bez błędu nic nie ma", await bursztyn() === 0);
+    await s.selectOption("#tempo", "1");
+    await s.locator("#suwak").fill("100");
+    await s.click("#odtworz");
+    await s.waitForFunction(() => (window as any).__analizaRuchu.stan().biezaca > 122);
+    sprawdz("pojawia się sama podczas odtwarzania", await bursztyn() > 300);
+    await s.click("#odtworz");
+    for (const [nazwa, width, height] of [["telefon", 390, 844], ["iPad", 820, 1180], ["laptop", 1280, 800]] as const) {
+      await s.setViewportSize({ width, height });
+      await s.locator("#suwak").fill("122");
+      await s.click("#powieksz");
+      await s.waitForTimeout(250);
+      const uklad = await s.evaluate(() => {
+        const [scena, ster] = ["#scena", ".sterowanie"].map((q) => document.querySelector(q)!.getBoundingClientRect());
+        return { zachodzi: scena!.bottom - ster!.top, pozaDol: ster!.bottom - window.innerHeight, pozaGora: -scena!.top, bok: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      sprawdz(`powiększenie, ${nazwa}: wskazówka na obrazie, film i wszystkie przyciski w oknie`,
+        await bursztyn() > 300 && Object.values(uklad).every((v) => v <= 1), JSON.stringify(uklad));
+      await zrzut(s, `wskazowki-powiekszone-${nazwa}`);
+      await s.click("#powieksz");
+      await s.waitForTimeout(100);
+    }
+    await s.setViewportSize({ width: 1280, height: 900 });
+    await guzikNaFilmie.click();
+    sprawdz("drugi klik wyłącza", await bursztyn() === 0);
+    await guzikNaFilmie.click();
+
     await s.selectOption("#model-srodka", "deleva-m");
     sprawdz("po wyborze płci panel od razu podaje środek ciężkości",
       !/wybierz płeć/.test((await panel.textContent())!) && /środek ciężkości ciała/.test((await panel.textContent())!));
@@ -716,16 +761,18 @@ async function wskazowkiNaEkranie(przegladarka: any, adres: string, katalog: str
     // Warunek „bez wskazówki” w badaniu: schowane i zapamiętane.
     await s.click("#pokaz-wskazowki");
     const schowane = async () => await panel.locator(".karta-wskazowki, .sprawdzenia-przysiadu").count() === 0 && !(await s.locator("#opis-wskazowek").isVisible());
-    sprawdz("przełącznik chowa całą treść, zostaje sam nagłówek", await schowane() && await panel.isVisible());
+    sprawdz("przełącznik chowa całą treść, zostaje sam nagłówek; znika też przycisk pod filmem i wskazówka z obrazu",
+      await schowane() && await panel.isVisible() && !(await guzikNaFilmie.isVisible()) && await bursztyn() === 0);
     await s.reload();
     await wczytaj(zBledem);
     sprawdz("…pamięta to po ponownym otwarciu strony", await schowane() && !(await s.isChecked("#pokaz-wskazowki")));
     await s.click("#pokaz-wskazowki");
-    sprawdz("…i z powrotem pokazuje", await panel.locator(".karta-wskazowki").count() === 1);
+    sprawdz("…i z powrotem pokazuje; na obrazie po otwarciu strony wyłączone",
+      await panel.locator(".karta-wskazowki").count() === 1 && await guzikNaFilmie.getAttribute("aria-pressed") === "false");
 
     for (const id of ["ogolny", "bieg"]) {
       await s.selectOption("#cwiczenie", id);
-      sprawdz(`ćwiczenie „${id}” — bez panelu wskazówek`, !(await panel.isVisible()));
+      sprawdz(`ćwiczenie „${id}” — bez panelu wskazówek i przycisku pod filmem`, !(await panel.isVisible()) && !(await guzikNaFilmie.isVisible()));
     }
     await s.selectOption("#cwiczenie", "przysiad");
     sprawdz("po powrocie na przysiad panel wraca", await panel.isVisible());
@@ -742,9 +789,32 @@ async function wskazowkiNaEkranie(przegladarka: any, adres: string, katalog: str
     await zrzut(s, "wskazowki-ciemny", "#panel-wskazowek");
     await s.emulateMedia({ colorScheme: "light" });
 
+    // Pionowy film z telefonu na powiększeniu: przyciski (także rysowania) nie wypadają z okna.
+    await wczytaj(plik("wskazowki-pion.json", readFileSync(zBledem, "utf-8").replace(/"szerokosc":\s*1280/, '"szerokosc":720').replace(/"wysokosc":\s*720/, '"wysokosc":1280')));
+    for (const [nazwa, width, height] of [["telefon", 390, 844], ["mały telefon", 360, 640], ["iPad", 820, 1180], ["laptop", 1280, 800]] as const) {
+      await s.setViewportSize({ width, height });
+      await s.click("#powieksz");
+      for (const rysuje of [false, true]) {
+        if (rysuje) await s.click("#rysuj-na-klatce");
+        await s.waitForTimeout(250);
+        const u = await s.evaluate(() => {
+          const [scena, ster, pasek] = ["#scena", ".sterowanie", "#pasek-rysowania"].map((q) => document.querySelector(q)!.getBoundingClientRect());
+          return { gora: Math.round(scena!.top), zachodzi: Math.round(scena!.bottom - ster!.top), dol: Math.round(Math.max(ster!.bottom, pasek!.bottom) - window.innerHeight),
+            film: Math.round(scena!.height), proporcja: +(scena!.width / scena!.height).toFixed(2) };
+        });
+        sprawdz(`pionowy film, powiększenie, ${nazwa}${rysuje ? " z rysowaniem" : ""}: film i przyciski w oknie`,
+          u.gora >= -1 && u.zachodzi <= 0 && u.dol <= 1 && u.film > 180 && Math.abs(u.proporcja - 0.56) < 0.03, JSON.stringify(u));
+        await zrzut(s, `wskazowki-pion-${nazwa.replace(" ", "-")}${rysuje ? "-rysuje" : ""}`);
+      }
+      await s.click("#rysuj-na-klatce");
+      await s.click("#powieksz");
+    }
+    await s.setViewportSize({ width: 1280, height: 900 });
+
     await wczytaj(dobry);
     sprawdz("równy przysiad — bez wskazówek o kolanach, piętach i tułowiu",
       await panel.locator(".karta-wskazowki").count() === 0, (await panel.locator(".karta-wskazowki, .bez-wskazowek").allTextContents()).join(" | ").slice(0, 200));
+    sprawdz("…a przycisk pod filmem mówi, że wskazówek nie ma", await guzikNaFilmie.isDisabled() && /Brak wskazówek/.test((await guzikNaFilmie.textContent())!));
     await zrzut(s, "wskazowki-stabilnie", "#panel-wskazowek");
     doliczBledy(bledy.length);
     if (bledy.length) console.log(`  błędy: ${bledy.join(" | ")}`);

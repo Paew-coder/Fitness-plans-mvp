@@ -248,7 +248,7 @@ function fazy(y, p, { P, fps, powtorzenia, sesja }) {
  * Zwraca `{ stan, powod, wskazowki, sprawdzenia, ujecie }`:
  * - `stan`: "wskazowki" | "stabilnie" | "brak-danych" (wtedy `powod`),
  * - `wskazowki` — najwyżej trzy, od najważniejszej:
- *   `{ id, tekst, dlaczego, srodek, pomiar, widac, wiersze: [{ numer, tekst, klatka }],
+ *   `{ id, tekst, dlaczego, srodek, pomiar, widac, wiersze: [{ numer, tekst, klatka, naFilmie }],
  *      powtorzenia, klatka, pewnosc, zrodlo }`,
  * - `sprawdzenia` — każda pozycja z `SPRAWDZENIA` ze stanem „wskazowka” /
  *   „ok” / „nie” (nie do sprawdzenia na tym filmie) i zdaniem, co zmierzono
@@ -286,7 +286,8 @@ export function wskazowkiPrzysiadu({ sesja, strona, powtorzenia, srodek = null, 
 
 /**
  * Wskazówka z powtórzeń, w których próg przekroczony. `wiersze`:
- * `[{ numer, klatka, tekst, ileRazy }]`, `ileRazy` — zmierzone / próg.
+ * `[{ numer, klatka, tekst, ileRazy, naFilmie }]`, `ileRazy` — zmierzone / próg,
+ * `naFilmie` — krótkie hasło i miejsce na ciele na obraz: `{ tekst, zaznacz }`.
  */
 function zloz(k, d, wiersze) {
   const naj = wiersze.reduce((a, b) => (b.ileRazy > a.ileRazy ? b : a));
@@ -300,7 +301,7 @@ function zloz(k, d, wiersze) {
     ...d, klatka: naj.klatka, powtorzenia: numery,
     widac: opisPowtorzen(numery, wszystkie.length) + (dopieroPod ? ", dopiero pod koniec serii" : ""),
     pewnosc: mediana(wiersze.map((w) => w.ileRazy)) >= k.P.wyraznie ? "wyraźnie" : "lekko — sprawdź na filmie",
-    wiersze: wiersze.map(({ numer, tekst, klatka }) => ({ numer, tekst, klatka })),
+    wiersze: wiersze.map(({ numer, tekst, klatka, naFilmie }) => ({ numer, tekst, klatka, naFilmie })),
   };
 }
 
@@ -377,7 +378,9 @@ function zBoku(k) {
     ? " W zejściu ruch wygląda tak samo, więc to raczej nawyk niż utrata pozycji przy wstawaniu." : "");
   const razy = (w) => Math.max(w.kolanaZle ? w.kolano.wartosc / w.progKolana : 0, w.tulowZle ? w.tulow.wartosc / w.progTulowia : 0);
   const wiersz = (w) => ({ numer: w.p.numer, klatka: w.kolanaZle ? w.kolano.klatka : w.tulow.klatka, ileRazy: razy(w),
-    tekst: [w.kolanaZle ? opisKolana(w) : null, w.tulowZle ? opisTulowia(w) : null].filter(Boolean).join(", ") });
+    tekst: [w.kolanaZle ? opisKolana(w) : null, w.tulowZle ? opisTulowia(w) : null].filter(Boolean).join(", "),
+    naFilmie: { tekst: !w.kolanaZle ? "Unoś klatkę razem z biodrami" : w.tulowZle ? "Nie cofaj kolan, klatka w górę" : "Nie cofaj kolan",
+      zaznacz: [...(w.kolanaZle ? [`${s}_knee`] : []), ...(w.tulowZle ? [[`${s}_hip`, `${s}_shoulder`]] : [])] } });
   const progKolan = `kolano ${P.kolanoWTyl}% długości stopy w tył i ${P.kolanoNizWZejsciu}% dalej niż w zejściu na tej samej wysokości bioder`
     + ` (${P.kolanoNizWZejsciuZTulowiem}%, gdy pochyla się też tułów)`;
   const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder, a od ${P.tulowWyraznie}° także bez różnicy, gdy tułów jest pochylony o co najmniej ${P.tulowPolozony}°`;
@@ -460,7 +463,8 @@ function zBoku(k) {
       srodek: przesuniecieSrodka(k, reps.filter((r) => piety.some((w) => w.p === r.p)), true),
       pomiar: `Wysokość pięty względem palców w porównaniu ze staniem. Próg: ${P.pietaWGore}% długości stopy albo ${P.pietaZKostka}%, gdy unosi się też kostka (o ${P.kostkaWGore}%). Przy stopie płasko punkt pięty i tak pokazuje w dole do ok. 20%.`,
     }, piety.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc,
-      tekst: `pięta wyżej o ${l(w.ile)}% długości stopy` }))));
+      tekst: `pięta wyżej o ${l(w.ile)}% długości stopy`,
+      naFilmie: { tekst: "Pięty na podłodze", zaznacz: [`${s}_heel`] } }))));
   } else if (wGore.length) {
     zapisz("piety", "ok", `nie widać wyraźnego oderwania (mniejszego niż ok. 4–5 cm ten pomiar nie pokaże).${zIlu(wGore.length, powtorzenia.length)}`);
   } else zapisz("piety", "nie", BEZ_STOP);
@@ -563,7 +567,8 @@ function srodekCiezkosci(k, reps, opisane) {
     const { klatka, wartosc } = w[strona];
     const faza = Math.abs(klatka - w.f.dol) <= n ? "w dole" : klatka < w.f.dol ? "w zejściu" : "przy wstawaniu";
     return { numer: w.p.numer, klatka, ileRazy: wartosc / P.srodekPozaPasmem,
-      tekst: `${faza} na ${l(gdzie(w))}% stopy (na początku ruchu ${l(w.start)}%)` };
+      tekst: `${faza} na ${l(gdzie(w))}% stopy (na początku ruchu ${l(w.start)}%)`,
+      naFilmie: { tekst: "Ciężar nad środek stopy", zaznacz: [] } };
   }))];
 }
 
@@ -622,5 +627,6 @@ function zPrzodu(k) {
   }, zle.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc,
     tekst: `${Math.abs(w.u.klatka - w.f.dol) <= n ? "w dole" : w.u.klatka < w.f.dol ? "w zejściu" : "przy wstawaniu"} rozstaw kolan ${l(w.rozstaw, 2)} rozstawu stóp`
       + (w.wezej >= P.kolanaNizWZejsciu ? ` (o ${l(w.wezej, 2)} węziej niż w zejściu na tej wysokości)` : "")
-      + (w.jedno ? `, do środka schodzi kolano ${w.jedno}` : "") })))];
+      + (w.jedno ? `, do środka schodzi kolano ${w.jedno}` : ""),
+    naFilmie: { tekst: "Kolana nad palce stóp", zaznacz: w.jedno ? [w.jedno === "lewe" ? "left_knee" : "right_knee"] : ["left_knee", "right_knee"] } })))];
 }

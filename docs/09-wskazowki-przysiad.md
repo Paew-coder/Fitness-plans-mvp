@@ -8,6 +8,8 @@ testy: `konsola/testy/wskazowki-przysiadu.test.ts`.
 
 - Same reguły na punktach z filmu — bez AI. Nie mówi nic o ciężarach, seriach, RPE ani o ryzyku urazu.
 - Widzi go tylko trener. Wskazówki nie trafiają do pliku JSON ani CSV i nie zapisują się u klienta.
+- „💡 Wskazówki” pod filmem pokazują je na obrazie w chwili błędu (`wskazowki-na-filmie.js`). Po otwarciu strony wyłączone;
+  włączone trafiają też do zrzutu i nagranego filmu — wtedy zobaczy je klient, jeśli trener mu ten film wyśle.
 - „Pokazuj” chowa treść i pamięta to na danym urządzeniu — na warunek „bez wskazówki” w badaniu.
 - Najwyżej trzy wskazówki, pierwsza to najważniejsza. Każda ma pomiar w każdym powtórzeniu i przejście do klatki.
 - Pod wskazówkami lista: co sprawdzono, a czego na tym filmie nie widać i dlaczego.

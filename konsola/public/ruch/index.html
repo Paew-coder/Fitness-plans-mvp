@@ -151,6 +151,8 @@
             title="Rysuj po filmie: czerwone (źle) i zielone (dobrze) linie, strzałki, okręgi — ▶︎, klatki i tempo działają dalej">✏️ Rysuj</button>
           <button id="lupa-okno" type="button" aria-pressed="false"
             title="Okno powiększenia: przeciągnij prostokąt na filmie — obok pokaże się to miejsce w powiększeniu, na żywo">🔍 Lupa</button>
+          <button id="wskazowki-na-filmie" type="button" class="ukryty" aria-pressed="false"
+            title="Wskazówki na obrazie: krótkie hasło i zaznaczone miejsce w chwili błędu — przy ▶︎ i klatka po klatce">💡 Wskazówki</button>
           <button id="powieksz" type="button" title="Powiększ na cały ekran (F) — klatka po klatce, ▶︎ i tempo działają dalej"
             aria-label="Powiększ" aria-pressed="false">⛶ Powiększ</button>
         </div>
@@ -255,6 +257,7 @@
             Film nagrywa się na żywo, w tempie wybranym obok ▶︎ (0,5× — zwolnione). Z głosem: mów, gdy film leci;
             w trybie „sam steruję” możesz zatrzymywać, przewijać i omawiać klatki — wszystko trafi do filmu.
           </p>
+          <p class="wskazowka ukryty" id="wskazowki-w-nagraniu"><strong>„💡 Wskazówki” pod filmem są włączone</strong> — będą też na zrzucie i w nagranym filmie.</p>
           <div class="rzad-zrodla">
             <button id="zrzut-klatki" type="button">📷 Zrzut klatki z zaznaczeniami</button>
             <button id="nagraj-caly-film" type="button">🎬 Nagraj cały film z kątami</button>
@@ -303,7 +306,7 @@
             <label class="przelacznik-wskazowek"><input type="checkbox" id="pokaz-wskazowki" checked> pokazuj</label>
           </div>
           <div id="tresc-wskazowek"></div>
-          <p class="wskazowka" id="opis-wskazowek">Widzisz je tylko Ty — nie zapisują się i nie idą do klienta. Progi są wstępne: sprawdź wskazówkę na filmie, zanim ją przekażesz.</p>
+          <p class="wskazowka" id="opis-wskazowek">Widzisz je tylko Ty — nie zapisują się i nie idą do klienta. „💡 Wskazówki” pod filmem pokazują je na obrazie w chwili błędu; wtedy trafią też do zrzutu i filmu, który nagrasz. Progi są wstępne: sprawdź wskazówkę na filmie, zanim ją przekażesz.</p>
         </section>
 
         <section class="panel">
