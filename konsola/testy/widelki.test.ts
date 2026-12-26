@@ -282,6 +282,15 @@ describe("widełki — trasy serwera", () => {
     assert.equal((await obraz(planId)).zmianyDlaKlienta, null);
   });
 
+  test("wyłączone widełki, potem „Resetuj plan” — nie zostaje pasek bez zmian", async () => {
+    const { planId, token } = await nowyPlan({ widelki: null });
+    await wlacz(planId, { od: 8, do: 12, startKg: 60 });
+    await seria(token, 1, 60, [10, 9, 8]);
+    await wlacz(planId, null);
+    await ok(`/api/plany/${planId}/reset`, "POST", {});
+    assert.equal((await obraz(planId)).zmianyDlaKlienta, null);
+  });
+
   test("włączone i wyłączone przy innej czekającej zmianie nie zostawia zmiany bez treści", async () => {
     const { planId, token } = await nowyPlan({ widelki: null, zmien: (p) => { p.sloty[1].cwiczenieId = "EX-0010"; } });
     await seria(token, 1, 60, [8, 8, 8]);

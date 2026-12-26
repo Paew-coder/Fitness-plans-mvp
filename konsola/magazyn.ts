@@ -589,6 +589,8 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
       const odT1 = (p: Plan): Plan => ({ ...p, sloty: p.sloty.map((s) => widelkiOdPoczatku(s, p)) });
       planTrenera = odT1(planTrenera);
       if (planKlienta) planKlienta = odT1(planKlienta);
+      // Wyłączone widełki znikają przy resecie z obu wersji — mogły być jedyną różnicą.
+      if (planKlienta && bezPrzestawien(mapa) && tenSamPlan(planKlienta, planTrenera)) { planKlienta = null; mapa = {}; zmianyOd = null; }
     }
     // Obie wersje widzą te same treningi; wykonania mają pozycje trenera.
     planTrenera = zWynikamiWidelek(planTrenera, wykonania);
