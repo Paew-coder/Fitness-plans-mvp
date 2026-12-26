@@ -3,7 +3,8 @@
  * i ciężarem startowym oraz to, co z widełek widać w wierszu planu.
  * Ciężary liczy silnik (`silnik/src/widelki.ts`), zapis idzie przez serwer.
  */
-import { $, api, el, liczba } from "./wspolne.js";
+import { $, api, el } from "./wspolne.js";
+import { kgKrotko } from "./opis-cwiczenia.js";
 import { obraz, tydzien, ustawObraz } from "./stan.js";
 import { rysujPlan } from "./nawigacja.js";
 import { opiszZmianeSerwera } from "./cofanie.js";
@@ -90,15 +91,15 @@ export async function otworzWidelki(slot) {
     if (moj !== numer) return;
     const w = p.waski;
     uwaga.textContent = w
-      ? `Skok ${liczba(w.skok)} kg przy ${liczba(w.kg)} kg to dużo: po podwyżce wyjdzie ok. ${w.powtorzenia} powt. `
+      ? `Skok ${kgKrotko(w.skok)} kg przy ${kgKrotko(w.kg)} kg to dużo: po podwyżce wyjdzie ok. ${w.powtorzenia} powt. `
         + (w.szerszy ? `Ustaw szerszy zakres, np. ${w.szerszy.od}–${w.szerszy.do}.` : "Rozważ zwykłą progresję.")
       : "";
     if (!zWynikiem) {
-      start.placeholder = p.kg !== null ? liczba(p.kg) : "";
+      start.placeholder = p.kg !== null ? kgKrotko(p.kg) : "";
       oStarcie.textContent = start.value !== "" ? ""
         : p.kg === null ? "Puste pole ciężaru: nie ma 1RM, więc klient dobierze ciężar w pierwszej serii."
-        : p.od1RM ? `Puste pole ciężaru = z 1RM: ${liczba(p.kg)} kg.`
-        : `Puste pole ciężaru = tyle, na ilu klient teraz pracuje: ${liczba(p.kg)} kg.`;
+        : p.od1RM ? `Puste pole ciężaru = z 1RM: ${kgKrotko(p.kg)} kg.`
+        : `Puste pole ciężaru = tyle, na ilu klient teraz pracuje: ${kgKrotko(p.kg)} kg.`;
     }
   }
 
@@ -157,8 +158,8 @@ export function powodWidelek(wyliczony) {
   const w = wyliczony?.widelki;
   if (!w || wyliczony.ciezarNadpisany) return null;
   const serie = (w.ostatnio?.serie ?? []).filter((s) => s.ciezar && s.powtorzenia);
-  const opis = serie.map((s) => (s.ciezar === w.ostatnio.ciezar ? s.powtorzenia : `${liczba(s.ciezar)}×${s.powtorzenia}`)).join(" · ");
-  const zrobil = w.ostatnio ? `Ostatnio (${tNr(w.zTygodnia)}): ${liczba(w.ostatnio.ciezar)} kg, ${opis} powt. ` : "";
+  const opis = serie.map((s) => (s.ciezar === w.ostatnio.ciezar ? s.powtorzenia : `${kgKrotko(s.ciezar)}×${s.powtorzenia}`)).join(" · ");
+  const zrobil = w.ostatnio ? `Ostatnio (${tNr(w.zTygodnia)}): ${kgKrotko(w.ostatnio.ciezar)} kg, ${opis} powt. ` : "";
   const cel = `Cel: ${w.cel.join(" · ")}.`;
   if (w.odWyniku) {
     return { tekst: "od wyniku", tytul: `${zrobil}Ciężar zależy od wyniku wcześniejszego tygodnia — na razie ostatni znany.` };
