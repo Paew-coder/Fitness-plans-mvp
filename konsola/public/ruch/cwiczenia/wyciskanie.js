@@ -8,7 +8,7 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  drugaStrona, katWKlatce, kierunek, nadStopa, nagranie, najwiekszaW, rozpietosc, sekundy, stopaWZakresie, tulowZeZnakiem, widacPrzodTyl,
+  drugaStrona, katWKlatce, kierunek, nadStopa, nagranie, najwiekszaW, sekundy, stopaWZakresie, torDloni, tulowZeZnakiem, widacPrzodTyl,
 } from "./pomiary.js";
 
 /** Najmniejszy ruch dłoni w górę, który jest wyciskaniem (w długościach ręki). */
@@ -60,12 +60,13 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     wartosci.dlonieBark = zBoku && dlon && tulow ? (((dlon.x - bark.x) * przod) / tulow) * 100 : null;
     wartosci.odchylenieMaks = najwiekszaW(p.poczatek, doGory, wTyl)?.wartosc ?? null;
     wartosci.kolanoMaks = najwiekszaW(p.poczatek, doGory, (i) => katWKlatce(katy, i, "kolano", strona))?.wartosc ?? null;
-    wartosci.torDloni = rozpietosc(p.poczatek, p.srodekOd, dlonie);
+    wartosci.torDloni = torDloni(n, p.poczatek, p.srodekOd, strona);
     return {
       numer: nr + 1, ...p, klatki, wartosci,
       czas: sekundy(n, p.poczatek, doGory),
       czasy: { wGore: sekundy(n, p.poczatek, p.srodekOd), naGorze: sekundy(n, p.srodekOd, p.srodekDo),
         wDol: p.pelne ? sekundy(n, p.srodekDo, p.koniec) : null },
+      bezStopy: !stopa,
       uwaga: p.pelne ? null : "film kończy się na górze — opuszczania nie widać",
     };
   });
@@ -103,7 +104,7 @@ export const WYCISKANIE = {
       { id: "dlonieBark", nazwa: "dłonie względem barku na górze", jednostka: "%", kierunki: ["przed barkiem", "za barkiem"], csv: "dlonie_do_barku_gora",
         opis: "Poziomo, w % długości tułowia; 0% = dłonie dokładnie nad barkiem." },
       { id: "torDloni", nazwa: "tor dłoni przód–tył w wyciskaniu", krotko: "tor dłoni przód–tył", jednostka: "%", csv: "tor_dloni_przod_tyl",
-        opis: "O ile dłonie przesunęły się w przód i w tył w drodze w górę, w % długości stopy." },
+        opis: "O ile dłonie przesunęły się w przód i w tył w drodze w górę, w % długości tułowia." },
       { id: "kolanoMaks", nazwa: "największe zgięcie kolana", jednostka: "°", csv: "kolano_maks",
         opis: "Pokazuje, czy wyciskanie było z pomocą nóg." },
     ],

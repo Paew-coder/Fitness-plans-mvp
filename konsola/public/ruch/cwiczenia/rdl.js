@@ -6,7 +6,8 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, najwiekszaW, sekundy, seriaZZapasem, stopaWZakresie, widacPrzodTyl,
+  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, najwiekszaW, pewneNogi, sekundy, seriaZZapasem, stopaWZakresie,
+  UWAGA_ZASLONIETE, widacPrzodTyl,
 } from "./pomiary.js";
 
 const PROG_BIODRA_ST = 30;
@@ -52,26 +53,28 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
   return powtorzenia.map((p, nr) => {
     const przod = kierunek(n, p.poczatek, p.koniec);
     const zBoku = widacPrzodTyl(n);
-    const stopa = zBoku ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
+    const pewne = pewneNogi(n, p.poczatek, p.koniec, strona);
+    const stopa = zBoku && !pewne.zasloniete ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
     const dlStopy = stopa ? Math.abs(stopa.palce.x - stopa.pieta.x) : null;
     const klatki = { stanie: p.poczatek, dol: p.szczyt };
     const wartosci = {};
     for (const [chwila, i] of Object.entries(klatki)) {
       wartosci[`${chwila}_biodro`] = katWKlatce(katy, i, "biodro", strona);
-      wartosci[`${chwila}_kolano`] = katWKlatce(katy, i, "kolano", strona);
+      wartosci[`${chwila}_kolano`] = pewne(i) ? katWKlatce(katy, i, "kolano", strona) : null;
       wartosci[`${chwila}_tulow`] = katWKlatce(katy, i, "tulow");
-      wartosci[`${chwila}_golen`] = zBoku ? golenOdPionu(n, i, strona, przod) : null;
+      wartosci[`${chwila}_golen`] = zBoku && pewne(i) ? golenOdPionu(n, i, strona, przod) : null;
       wartosci[`${chwila}_dlonie`] = nadStopa(n.punkt(i, "wrist", strona), stopa);
     }
     const zmiana = (k) => (wartosci[`dol_${k}`] === null || wartosci[`stanie_${k}`] === null ? null : wartosci[`dol_${k}`] - wartosci[`stanie_${k}`]);
     wartosci.zakresBiodra = zmiana("biodro");
     wartosci.zmianaKolana = zmiana("kolano");
-    wartosci.dlonieOdNogi = zBoku ? najwiekszaW(p.poczatek, p.koniec, (i) => odNogi(n, i, strona, przod, dlStopy))?.wartosc ?? null : null;
+    wartosci.dlonieOdNogi = zBoku ? najwiekszaW(p.poczatek, p.koniec, (i) => (pewne(i) ? odNogi(n, i, strona, przod, dlStopy) : null))?.wartosc ?? null : null;
     return {
       numer: nr + 1, ...p, klatki, wartosci,
       czas: sekundy(n, p.poczatek, p.koniec),
       czasy: { wDol: sekundy(n, p.poczatek, p.srodekOd), naDole: sekundy(n, p.srodekOd, p.srodekDo), wGore: sekundy(n, p.srodekDo, p.koniec) },
-      uwaga: null,
+      bezStopy: !stopa,
+      uwaga: pewne.zasloniete ? UWAGA_ZASLONIETE : null,
     };
   });
 }

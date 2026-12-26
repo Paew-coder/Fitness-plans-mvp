@@ -14,6 +14,7 @@ import { zygzak } from "../public/ruch/cwiczenia/powtorzenia.js";
 import { stronaBlizejKamery } from "../public/ruch/geometria.js";
 import { podsumowanieRuchu } from "../public/ruch/podsumowanie-ruchu.js";
 import { katySesji, seria } from "../public/ruch/przebieg.js";
+import { LANDMARKI } from "../public/ruch/szkielet.js";
 import { PROFIL, PROFILE, przebiegProfilu } from "../public/ruch/profile.js";
 import { doCSVMiar, doJSON, zJSON } from "../public/ruch/sesja.js";
 
@@ -123,6 +124,51 @@ describe("martwy ciąg", () => {
     assert.equal(powt.length, 2);
     okolo(powt[0].wartosci.start_biodro, 145);
     for (const k of ["start_dlonie", "start_golen", "torDloni", "biodraBarki", "kolana_biodro"]) assert.equal(powt[0].wartosci[k], null, k);
+  });
+});
+
+describe("punkty zmyślone z wysoką pewnością (prawdziwe filmy, 26.12.2026)", () => {
+  /** Przesuwa wybrane punkty w każdej klatce — jak model, który nie widzi nogi za talerzem, a wpisuje ją z pewnością 0,9. */
+  const zaTalerzem = (sesja: any, co: RegExp, dx: (i: number) => number) => {
+    for (const k of sesja.klatki) LANDMARKI.forEach((l: any, nr: number) => { if (co.test(l.id)) k.p[nr][0] += dx(k.i); });
+    return sesja;
+  };
+  const policz = (id: string, sesja: any) => {
+    const katy = katySesji(sesja);
+    return PROFIL[id].podsumowanie(sesja, katy, "L", przebiegProfilu(PROFIL[id], katy, "L", sesja).powtorzenia) as any[];
+  };
+
+  for (const id of ["martwy-ciag", "rdl"]) {
+    test(`${id}: goleń skacze za talerzami — miary z goleni i stopy puste z uwagą, biodro, tułów i czasy zostają`, () => {
+      const powt = policz(id, zaTalerzem(sztuczneNagranie(id, typowyFilm(id, 3)), /ankle|heel|foot/, (i) => 0.08 * Math.sin(i / 5)));
+      assert.equal(powt.length, 3);
+      for (const r of powt) {
+        assert.match(r.uwaga, /zasłonięte/);
+        for (const [k, v] of Object.entries(r.wartosci)) {
+          if (/kolano$|golen$|dlonie$|zmianaKolana|dlonieOdNogi/.test(k)) assert.equal(v, null, k);
+          else assert.ok(Number.isFinite(v), k);
+        }
+        assert.equal(r.bezStopy, true);
+      }
+      const zSrodkiem = zeSrodkiem(PROFIL[id], powt, () => 48);
+      assert.ok(Object.entries(zSrodkiem[0].wartosci).every(([k, v]) => !k.endsWith("_srodek") || v === null), "środek ciężkości nad zmyśloną stopą — pusty");
+    });
+  }
+
+  test("jedna zła klatka na górze — puste tylko w niej, bez uwagi", () => {
+    const sesja = sztuczneNagranie("martwy-ciag", typowyFilm("martwy-ciag", 2));
+    const { gora } = policz("martwy-ciag", sesja)[0].klatki;
+    const [r] = policz("martwy-ciag", zaTalerzem(sesja, /ankle/, (i) => (i === gora ? 0.1 : 0)));
+    assert.equal(r.uwaga, null);
+    assert.equal(r.wartosci.gora_kolano, null);
+    okolo(r.wartosci.start_kolano, 85);
+  });
+
+  test("film mocno skośny (stopa skrócona na obrazie) — bez miar w % stopy, reszta jest", () => {
+    const sesja = sztuczneNagranie("wyciskanie-nad-glowe", typowyFilm("wyciskanie-nad-glowe", 2));
+    const powt = policz("wyciskanie-nad-glowe", zaTalerzem(sesja, /foot_index/, () => -90 / 1280));
+    assert.equal(powt[0].wartosci.gora_dlonie, null);
+    assert.ok(Number.isFinite(powt[0].wartosci.torDloni) && Number.isFinite(powt[0].wartosci.dlonieBark));
   });
 });
 

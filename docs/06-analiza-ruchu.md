@@ -182,6 +182,11 @@ nie mają `tabela` i idą starą drogą (te same liczby, CSV i zapis).
 | Wykroki | bardziej wyprostowane z dwóch kolan | noga z przodu z położenia stóp względem kierunku, w którym osoba patrzy, osobno w każdym powtórzeniu |
 | Wyciskanie nad głowę | wysokość dłoni nad barkiem (w długościach ręki) | nie zgięcie łokcia: przy rękach opuszczonych i nad głową jest takie samo |
 
+Talerze zasłaniają goleń i stopę, a model i tak wpisuje je z pewnością ponad 50%, w każdej klatce gdzie indziej.
+Dlatego w martwym ciągu i RDL `pewneNogi` sprawdza, czy kostka stoi i czy podudzie ma stałą długość; gdy w ponad
+30% klatek nie — zgięcie kolana, goleń i dłonie nad stopą są puste, z uwagą. Na filmie mocno skośnym (stopa krótsza
+na obrazie niż 40% podudzia) puste są miary w % stopy. Wykres i tabela „Kąty” tego sprawdzenia nie mają.
+
 Żadne nie ocenia zaokrąglenia pleców — model nie ma punktów na kręgosłupie. Program podaje wartości, bez norm i ocen.
 Tabela zejście–wstawanie środka ciężkości (`miary-srodka.js`) jest tylko dla przysiadu; przy nowych ćwiczeniach
 środek ciężkości to kolumna w tabeli powtórzeń.

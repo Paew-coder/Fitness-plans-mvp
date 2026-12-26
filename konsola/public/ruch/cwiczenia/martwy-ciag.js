@@ -12,8 +12,8 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, rozpietosc, sekundy, seriaZZapasem, stopaWZakresie, tulowZeZnakiem,
-  widacPrzodTyl,
+  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, pewneNogi, sekundy, seriaZZapasem, stopaWZakresie,
+  torDloni, tulowZeZnakiem, UWAGA_ZASLONIETE, widacPrzodTyl,
 } from "./pomiary.js";
 
 /** Mniejsza zmiana zgięcia biodra to poprawianie ustawienia, nie powtórzenie. */
@@ -63,16 +63,17 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
   return powtorzenia.map((p, nr) => {
     const przod = kierunek(n, p.poczatek, p.koniec);
     const zBoku = widacPrzodTyl(n);
-    const stopa = zBoku ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
+    const pewne = pewneNogi(n, p.poczatek, p.koniec, strona);
+    const stopa = zBoku && !pewne.zasloniete ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
     const dlonie = (i) => nadStopa(n.punkt(i, "wrist", strona), stopa);
     const klatki = { start: p.poczatek, kolana: przyKolanach(n, p, strona), gora: p.szczyt };
     const wartosci = {};
     for (const [chwila, i] of Object.entries(klatki)) {
       const jest = i !== null;
-      wartosci[`${chwila}_kolano`] = jest ? katWKlatce(katy, i, "kolano", strona) : null;
+      wartosci[`${chwila}_kolano`] = jest && pewne(i) ? katWKlatce(katy, i, "kolano", strona) : null;
       wartosci[`${chwila}_biodro`] = jest ? katWKlatce(katy, i, "biodro", strona) : null;
       wartosci[`${chwila}_tulow`] = jest ? katWKlatce(katy, i, "tulow") : null;
-      wartosci[`${chwila}_golen`] = jest && zBoku ? golenOdPionu(n, i, strona, przod) : null;
+      wartosci[`${chwila}_golen`] = jest && zBoku && pewne(i) ? golenOdPionu(n, i, strona, przod) : null;
       wartosci[`${chwila}_dlonie`] = jest ? dlonie(i) : null;
     }
     // Na górze tułów bywa odchylony w tył — tam potrzebny znak, a nie sama wielkość.
@@ -80,13 +81,15 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     wartosci.tulowDoKolan = wartosci.kolana_tulow === null || wartosci.start_tulow === null ? null
       : wartosci.kolana_tulow - wartosci.start_tulow;
     wartosci.biodraBarki = klatki.kolana === null ? null : biodraDoBarkow(n, klatki.start, klatki.kolana, strona);
-    wartosci.torDloni = rozpietosc(p.poczatek, p.srodekOd, dlonie);
+    wartosci.torDloni = torDloni(n, p.poczatek, p.srodekOd, strona);
     return {
       numer: nr + 1, ...p, klatki, wartosci,
       czas: sekundy(n, p.poczatek, p.pelne ? p.koniec : p.srodekOd),
       czasy: { wGore: sekundy(n, p.poczatek, p.srodekOd), naGorze: sekundy(n, p.srodekOd, p.srodekDo),
         wDol: p.pelne ? sekundy(n, p.srodekDo, p.koniec) : null },
-      uwaga: p.pelne ? null : "film nie pokazuje opuszczania — jeśli to było tylko wyprostowanie się po odłożeniu sztangi, pomiń to powtórzenie",
+      bezStopy: !stopa,
+      uwaga: [p.pelne ? null : "film nie pokazuje opuszczania — jeśli to było tylko wyprostowanie się po odłożeniu sztangi, pomiń to powtórzenie",
+        pewne.zasloniete ? UWAGA_ZASLONIETE : null].filter(Boolean).join("; ") || null,
     };
   });
 }
@@ -141,7 +144,7 @@ export const MARTWY_CIAG = {
         miejsc: 1, csv: "biodra_do_barkow_start_kolana",
         opis: "Ile razy więcej podniosły się biodra niż barki: 1,0× = razem, więcej = biodra szybciej." },
       { id: "torDloni", nazwa: "tor dłoni przód–tył w podnoszeniu", krotko: "tor dłoni przód–tył", jednostka: "%", csv: "tor_dloni_przod_tyl",
-        opis: "O ile dłonie (gryf) przesunęły się w przód i w tył od ziemi do wyprostu, w % długości stopy." },
+        opis: "O ile dłonie (gryf) przesunęły się w przód i w tył od ziemi do wyprostu, w % długości tułowia." },
     ],
     czasy: [{ id: "wGore", nazwa: "w górę" }, { id: "naGorze", nazwa: "na górze" }, { id: "wDol", nazwa: "w dół" }],
     glowne: ["start_kolano", "start_biodro", "start_tulow", "start_dlonie", "gora_kolano", "gora_biodro", "tulowDoKolan", "torDloni", "start_srodek"],
@@ -149,6 +152,6 @@ export const MARTWY_CIAG = {
     opis: "„Na starcie” — ostatnia klatka przed oderwaniem, „sztanga na wysokości kolan” — dłonie na wysokości kolana w drodze w górę, "
       + "„na górze” — największy wyprost bioder. Wiersz przenosi do swojej klatki.",
     ograniczenia: "Zaokrąglenia pleców ta tabela nie pokazuje: model nie ma punktów na kręgosłupie, „pochylenie tułowia” to prosta linia od bioder do barków. "
-      + "Dłonie i stopy bywają zasłonięte talerzami — wtedy „—”.",
+      + "Duże talerze zasłaniają golenie i stopy — wtedy zamiast zgięcia kolana, goleni i dłoni nad stopą jest „—”, a biodro, tułów, tor dłoni i czasy zostają.",
   },
 };

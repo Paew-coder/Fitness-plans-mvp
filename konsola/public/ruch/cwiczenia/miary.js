@@ -83,11 +83,11 @@ export function sredniaMiary(m, wartosci) {
   return `śr. ${wartoscMiary(m, srednia)} (od ${min} do ${maks})`;
 }
 
-/** Powtórzenia z położeniem środka ciężkości w chwilach powtórzenia; `null` — bez wybranego modelu. */
+/** Powtórzenia z położeniem środka ciężkości w chwilach powtórzenia; `null` — bez wybranego modelu albo bez pewnej stopy (to w niej się mierzy). */
 export function zeSrodkiem(profil, powtorzenia, srodekWKlatce) {
   if (!profil.tabela?.srodek) return powtorzenia;
   return powtorzenia.map((r) => ({ ...r, wartosci: { ...r.wartosci, ...Object.fromEntries(
-    profil.tabela.chwile.map((ch) => [`${ch.id}_srodek`, srodekWKlatce?.(r.klatki[ch.id]) ?? null])) } }));
+    profil.tabela.chwile.map((ch) => [`${ch.id}_srodek`, (r.bezStopy ? null : srodekWKlatce?.(r.klatki[ch.id])) ?? null])) } }));
 }
 
 export const NAZWA_NOGI = { L: "lewa", P: "prawa" };

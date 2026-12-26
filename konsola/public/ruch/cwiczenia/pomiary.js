@@ -78,19 +78,72 @@ export function tulowZeZnakiem(n, i, przod) {
   return odPionu(biodra, barki, przod);
 }
 
+/** Stopa krótsza na obrazie niż taka część podudzia = kamera stoi za bardzo skośnie, żeby mierzyć w jej długościach. */
+const MIN_STOPA = 0.4;
+
 /**
  * Stopa w powtórzeniu — mediana z klatek, w których ją widać. Stopy stoją przez
  * cały ruch, a talerze na ziemi zasłaniają je akurat na starcie martwego ciągu.
+ * Z boku stopa ma ok. połowy podudzia; na filmie mocno skośnym skraca się do
+ * jednej trzeciej i „% długości stopy” rośnie do kilkuset — wtedy `null`.
  */
 export function stopaWZakresie(n, od, doK, strona) {
-  const piety = [], palce = [];
+  const piety = [], palce = [], podudzia = [];
   for (let i = od; i <= doK; i++) {
     const a = n.punkt(i, "heel", strona), b = n.punkt(i, "foot_index", strona);
     if (!a || !b) continue;
     piety.push(a.x); palce.push(b.x);
+    const k = n.punkt(i, "knee", strona), s = n.punkt(i, "ankle", strona);
+    if (k && s) podudzia.push(Math.hypot(k.x - s.x, k.y - s.y));
   }
   if (!piety.length) return null;
-  return { pieta: { x: medianaLiczb(piety) }, palce: { x: medianaLiczb(palce) } };
+  const pieta = { x: medianaLiczb(piety) }, czubek = { x: medianaLiczb(palce) };
+  if (podudzia.length && Math.abs(czubek.x - pieta.x) < MIN_STOPA * medianaLiczb(podudzia)) return null;
+  return { pieta, palce: czubek };
+}
+
+/** Odchylenie długości podudzia albo miejsca kostki (w długościach podudzia), od którego punkt jest zmyślony. */
+const ZMYSLONA_GOLEN = 0.2;
+
+/**
+ * Czy podudzie w powtórzeniu jest naprawdę widoczne (martwy ciąg, RDL — stopy
+ * stoją). Talerze zasłaniają goleń i stopę, a model i tak wpisuje je z wysoką
+ * pewnością, za każdym razem gdzie indziej (kolano „89°” w wyproście). Kostka,
+ * która się nie rusza, i stała długość podudzia to jedyny sprawdzian: na
+ * prawdziwych filmach z boku zmyślonych klatek było 0–1%, a przy zasłoniętej
+ * goleni 42–88%. Więcej niż 30% → nie wierzymy żadnej; mniej → tylko tym złym.
+ * Zwraca funkcję `pewne(i)` z polem `zasloniete`.
+ */
+export function pewneNogi(n, od, doK, strona) {
+  const klatki = [];
+  for (let i = od; i <= doK; i++) {
+    const k = n.punkt(i, "knee", strona), s = n.punkt(i, "ankle", strona);
+    klatki.push(k && s ? { s, dl: Math.hypot(k.x - s.x, k.y - s.y) } : null);
+  }
+  const widoczne = klatki.filter(Boolean);
+  const [dl, x, y] = [(q) => q.dl, (q) => q.s.x, (q) => q.s.y].map((f) => medianaLiczb(widoczne.map(f)));
+  const dobra = (q) => !!q && Math.abs(q.dl - dl) <= ZMYSLONA_GOLEN * dl && Math.hypot(q.s.x - x, q.s.y - y) <= ZMYSLONA_GOLEN * dl;
+  const zasloniete = klatki.filter((q) => !dobra(q)).length > 0.3 * klatki.length;
+  return Object.assign((i) => !zasloniete && dobra(klatki[i - od]), { zasloniete });
+}
+
+export const UWAGA_ZASLONIETE = "goleń i stopa są zasłonięte (zwykle talerzami) — bez zgięcia kolana, pochylenia goleni i dłoni nad stopą";
+
+/** Długość tułowia na obrazie (bark–biodro), mediana powtórzenia — skala, której talerze nie zasłaniają. */
+export function dlugoscTulowia(n, od, doK, strona) {
+  const w = [];
+  for (let i = od; i <= doK; i++) {
+    const r = n.punkt(i, "shoulder", strona), b = n.punkt(i, "hip", strona);
+    if (r && b) w.push(Math.hypot(r.x - b.x, r.y - b.y));
+  }
+  return medianaLiczb(w);
+}
+
+/** O ile dłoń przesunęła się w przód i w tył, w % długości tułowia. */
+export function torDloni(n, od, doK, strona) {
+  const tulow = widacPrzodTyl(n) ? dlugoscTulowia(n, od, doK, strona) : null;
+  const x = tulow ? rozpietosc(od, doK, (i) => n.punkt(i, "wrist", strona)?.x ?? null) : null;
+  return x === null ? null : (x / tulow) * 100;
 }
 
 /** Nad którym miejscem stopy jest punkt: pięta 0%, palce 100% (jak środek ciężkości). */
