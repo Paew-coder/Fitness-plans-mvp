@@ -155,13 +155,28 @@ describe("punkty zmyślone z wysoką pewnością (prawdziwe filmy, 26.12.2026)",
     });
   }
 
-  test("jedna zła klatka na górze — puste tylko w niej, bez uwagi", () => {
+  test("jedna zła klatka na górze — odczyt z sąsiednich, bez uwagi", () => {
     const sesja = sztuczneNagranie("martwy-ciag", typowyFilm("martwy-ciag", 2));
     const { gora } = policz("martwy-ciag", sesja)[0].klatki;
     const [r] = policz("martwy-ciag", zaTalerzem(sesja, /ankle/, (i) => (i === gora ? 0.1 : 0)));
     assert.equal(r.uwaga, null);
-    assert.equal(r.wartosci.gora_kolano, null);
+    okolo(r.wartosci.gora_kolano, 2);
     okolo(r.wartosci.start_kolano, 85);
+  });
+
+  test("jedna klatka z odskokiem w każdej chwili powtórzenia nie zmienia żadnej miary", () => {
+    for (const id of NOWE) {
+      const film = () => sztuczneNagranie(id, typowyFilm(id, 3), { widocznoscP: 0.9 });
+      const czyste = policz(id, film());
+      const chwile = new Set(czyste.flatMap((r) => Object.values(r.klatki)));
+      const zle = policz(id, zaTalerzem(film(), /knee|shoulder|wrist/, (i) => (chwile.has(i) ? 0.08 : 0)));
+      assert.equal(zle.length, 3);
+      // Odskok 0,08 obrazu to ok. 100 px — bez mediany kąty zmieniały się o 20–35°.
+      for (const [nr, r] of zle.entries()) for (const [k, v] of Object.entries(r.wartosci)) {
+        const przed = czyste[nr].wartosci[k];
+        assert.ok(Math.abs((v as number) - przed) <= (k === "biodraBarki" ? 0.3 : 6), `${id} ${nr + 1} ${k}: ${v} zamiast ${przed}`);
+      }
+    }
   });
 
   test("film mocno skośny (stopa skrócona na obrazie) — bez miar w % stopy, reszta jest", () => {

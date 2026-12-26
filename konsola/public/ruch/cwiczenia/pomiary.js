@@ -63,6 +63,32 @@ export function kierunek(n, od = 0, doK = n.ile - 1) {
   return glosy < 0 ? -1 : 1;
 }
 
+/** Tyle ms w obie strony obejmuje odczyt w chwili powtórzenia. */
+const OKOLICA_MS = 100;
+
+/**
+ * Wartość `f` w klatce `i` jako mediana z ±0,1 s. Jedna klatka, w której punkt
+ * na chwilę odskoczył, zmieniała odczyt o kilkanaście stopni (131° zamiast
+ * 116° na starcie martwego ciągu), a w pozycjach krańcowych ciało prawie stoi,
+ * więc sąsiednie klatki mówią to samo. Mniej niż połowa klatek z wynikiem → `null`.
+ */
+export function wOkolicy(n, i, f) {
+  if (i === null || i === undefined) return null;
+  let od = i, doK = i;
+  while (od > 0 && n.czasy[i] - n.czasy[od - 1] <= OKOLICA_MS) od--;
+  while (doK < n.ile - 1 && n.czasy[doK + 1] - n.czasy[i] <= OKOLICA_MS) doK++;
+  const w = [];
+  for (let k = od; k <= doK; k++) w.push(f(k));
+  const pewne = w.filter((v) => v !== null && v !== undefined);
+  return pewne.length * 2 >= w.length ? medianaLiczb(pewne) : null;
+}
+
+/** Punkt w chwili powtórzenia — mediana z ±0,1 s, osobno w poziomie i w pionie. */
+export function punktWOkolicy(n, i, rdzen, strona) {
+  const [x, y] = ["x", "y"].map((os) => wOkolicy(n, i, (k) => n.punkt(k, rdzen, strona)?.[os] ?? null));
+  return x === null || y === null ? null : { x, y };
+}
+
 /** Odcinek `a → b` względem pionu w stopniach: 0° — pionowo, + — pochylony w przód. */
 export function odPionu(a, b, przod) {
   if (!a || !b || (a.x === b.x && a.y === b.y)) return null;
@@ -115,16 +141,16 @@ const ZMYSLONA_GOLEN = 0.2;
  * Zwraca funkcję `pewne(i)` z polem `zasloniete`.
  */
 export function pewneNogi(n, od, doK, strona) {
-  const klatki = [];
-  for (let i = od; i <= doK; i++) {
+  const podudzie = (i) => {
     const k = n.punkt(i, "knee", strona), s = n.punkt(i, "ankle", strona);
-    klatki.push(k && s ? { s, dl: Math.hypot(k.x - s.x, k.y - s.y) } : null);
-  }
+    return k && s ? { s, dl: Math.hypot(k.x - s.x, k.y - s.y) } : null;
+  };
+  const klatki = Array.from({ length: doK - od + 1 }, (_, i) => podudzie(od + i));
   const widoczne = klatki.filter(Boolean);
   const [dl, x, y] = [(q) => q.dl, (q) => q.s.x, (q) => q.s.y].map((f) => medianaLiczb(widoczne.map(f)));
   const dobra = (q) => !!q && Math.abs(q.dl - dl) <= ZMYSLONA_GOLEN * dl && Math.hypot(q.s.x - x, q.s.y - y) <= ZMYSLONA_GOLEN * dl;
   const zasloniete = klatki.filter((q) => !dobra(q)).length > 0.3 * klatki.length;
-  return Object.assign((i) => !zasloniete && dobra(klatki[i - od]), { zasloniete });
+  return Object.assign((i) => !zasloniete && dobra(podudzie(i)), { zasloniete });
 }
 
 export const UWAGA_ZASLONIETE = "goleń i stopa są zasłonięte (zwykle talerzami) — bez zgięcia kolana, pochylenia goleni i dłoni nad stopą";
@@ -142,7 +168,7 @@ export function dlugoscTulowia(n, od, doK, strona) {
 /** O ile dłoń przesunęła się w przód i w tył, w % długości tułowia. */
 export function torDloni(n, od, doK, strona) {
   const tulow = widacPrzodTyl(n) ? dlugoscTulowia(n, od, doK, strona) : null;
-  const x = tulow ? rozpietosc(od, doK, (i) => n.punkt(i, "wrist", strona)?.x ?? null) : null;
+  const x = tulow ? rozpietosc(od, doK, (i) => punktWOkolicy(n, i, "wrist", strona)?.x ?? null) : null;
   return x === null ? null : (x / tulow) * 100;
 }
 
@@ -169,7 +195,7 @@ export function najwiekszaW(od, doK, f) {
   return naj;
 }
 
-/** Wartość kąta z tabeli kątów (`katy`) w klatce — ta sama, którą widać w tabeli „Kąty”; niepewna → `null`. */
+/** Wartość kąta z tabeli kątów (`katy`) w klatce; niepewna → `null`. Miary powtórzenia biorą ją przez `wOkolicy`. */
 export function katWKlatce(katy, i, grupa, strona) {
   const w = katy[i]?.[strona ? `${grupa}_${strona.toLowerCase()}` : grupa];
   return w && w.pewnosc >= PROG_WIDOCZNOSCI ? w.wartosc : null;

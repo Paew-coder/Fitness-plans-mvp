@@ -8,7 +8,8 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  drugaStrona, katWKlatce, kierunek, nadStopa, nagranie, najwiekszaW, sekundy, stopaWZakresie, torDloni, tulowZeZnakiem, widacPrzodTyl,
+  drugaStrona, katWKlatce, kierunek, nadStopa, nagranie, najwiekszaW, punktWOkolicy, sekundy, stopaWZakresie, torDloni, tulowZeZnakiem, widacPrzodTyl,
+  wOkolicy,
 } from "./pomiary.js";
 
 /** Najmniejszy ruch dłoni w górę, który jest wyciskaniem (w długościach ręki). */
@@ -44,22 +45,25 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     const przod = kierunek(n, p.poczatek, p.koniec);
     const zBoku = widacPrzodTyl(n);
     const stopa = zBoku ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
-    const dlonie = (i) => nadStopa(n.punkt(i, "wrist", strona), stopa);
-    const wTyl = (i) => { const v = zBoku ? tulowZeZnakiem(n, i, przod) : null; return v === null ? null : -v; };
+    const wTyl = (i) => {
+      const v = zBoku ? wOkolicy(n, i, (k) => tulowZeZnakiem(n, k, przod)) : null;
+      return v === null ? null : -v;
+    };
+    const kat = (i, grupa) => wOkolicy(n, i, (k) => katWKlatce(katy, k, grupa, strona));
     const klatki = { start: p.poczatek, gora: p.szczyt };
     const wartosci = {};
     for (const [chwila, i] of Object.entries(klatki)) {
-      wartosci[`${chwila}_lokiec`] = katWKlatce(katy, i, "lokiec", strona);
-      wartosci[`${chwila}_ramie`] = katWKlatce(katy, i, "ramie", strona);
+      wartosci[`${chwila}_lokiec`] = kat(i, "lokiec");
+      wartosci[`${chwila}_ramie`] = kat(i, "ramie");
       wartosci[`${chwila}_tulow`] = wTyl(i);
-      wartosci[`${chwila}_dlonie`] = dlonie(i);
+      wartosci[`${chwila}_dlonie`] = nadStopa(punktWOkolicy(n, i, "wrist", strona), stopa);
     }
     const doGory = p.pelne ? p.koniec : p.srodekOd;
-    const bark = n.punkt(p.szczyt, "shoulder", strona), dlon = n.punkt(p.szczyt, "wrist", strona), biodro = n.punkt(p.szczyt, "hip", strona);
+    const [bark, dlon, biodro] = ["shoulder", "wrist", "hip"].map((r) => punktWOkolicy(n, p.szczyt, r, strona));
     const tulow = bark && biodro ? Math.hypot(bark.x - biodro.x, bark.y - biodro.y) : 0;
     wartosci.dlonieBark = zBoku && dlon && tulow ? (((dlon.x - bark.x) * przod) / tulow) * 100 : null;
     wartosci.odchylenieMaks = najwiekszaW(p.poczatek, doGory, wTyl)?.wartosc ?? null;
-    wartosci.kolanoMaks = najwiekszaW(p.poczatek, doGory, (i) => katWKlatce(katy, i, "kolano", strona))?.wartosc ?? null;
+    wartosci.kolanoMaks = najwiekszaW(p.poczatek, doGory, (i) => kat(i, "kolano"))?.wartosc ?? null;
     wartosci.torDloni = torDloni(n, p.poczatek, p.srodekOd, strona);
     return {
       numer: nr + 1, ...p, klatki, wartosci,

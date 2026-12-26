@@ -12,8 +12,8 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, pewneNogi, sekundy, seriaZZapasem, stopaWZakresie,
-  torDloni, tulowZeZnakiem, UWAGA_ZASLONIETE, widacPrzodTyl,
+  golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, pewneNogi, punktWOkolicy, sekundy, seriaZZapasem, stopaWZakresie,
+  torDloni, tulowZeZnakiem, UWAGA_ZASLONIETE, widacPrzodTyl, wOkolicy,
 } from "./pomiary.js";
 
 /** Mniejsza zmiana zgięcia biodra to poprawianie ustawienia, nie powtórzenie. */
@@ -65,19 +65,17 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     const zBoku = widacPrzodTyl(n);
     const pewne = pewneNogi(n, p.poczatek, p.koniec, strona);
     const stopa = zBoku && !pewne.zasloniete ? stopaWZakresie(n, p.poczatek, p.koniec, strona) : null;
-    const dlonie = (i) => nadStopa(n.punkt(i, "wrist", strona), stopa);
     const klatki = { start: p.poczatek, kolana: przyKolanach(n, p, strona), gora: p.szczyt };
     const wartosci = {};
     for (const [chwila, i] of Object.entries(klatki)) {
-      const jest = i !== null;
-      wartosci[`${chwila}_kolano`] = jest && pewne(i) ? katWKlatce(katy, i, "kolano", strona) : null;
-      wartosci[`${chwila}_biodro`] = jest ? katWKlatce(katy, i, "biodro", strona) : null;
-      wartosci[`${chwila}_tulow`] = jest ? katWKlatce(katy, i, "tulow") : null;
-      wartosci[`${chwila}_golen`] = jest && zBoku && pewne(i) ? golenOdPionu(n, i, strona, przod) : null;
-      wartosci[`${chwila}_dlonie`] = jest ? dlonie(i) : null;
+      wartosci[`${chwila}_kolano`] = wOkolicy(n, i, (k) => (pewne(k) ? katWKlatce(katy, k, "kolano", strona) : null));
+      wartosci[`${chwila}_biodro`] = wOkolicy(n, i, (k) => katWKlatce(katy, k, "biodro", strona));
+      wartosci[`${chwila}_tulow`] = wOkolicy(n, i, (k) => katWKlatce(katy, k, "tulow"));
+      wartosci[`${chwila}_golen`] = wOkolicy(n, i, (k) => (zBoku && pewne(k) ? golenOdPionu(n, k, strona, przod) : null));
+      wartosci[`${chwila}_dlonie`] = nadStopa(punktWOkolicy(n, i, "wrist", strona), stopa);
     }
     // Na górze tułów bywa odchylony w tył — tam potrzebny znak, a nie sama wielkość.
-    if (zBoku && wartosci.gora_tulow !== null && (tulowZeZnakiem(n, klatki.gora, przod) ?? 0) < 0) wartosci.gora_tulow *= -1;
+    if (zBoku && wartosci.gora_tulow !== null && (wOkolicy(n, klatki.gora, (k) => tulowZeZnakiem(n, k, przod)) ?? 0) < 0) wartosci.gora_tulow *= -1;
     wartosci.tulowDoKolan = wartosci.kolana_tulow === null || wartosci.start_tulow === null ? null
       : wartosci.kolana_tulow - wartosci.start_tulow;
     wartosci.biodraBarki = klatki.kolana === null ? null : biodraDoBarkow(n, klatki.start, klatki.kolana, strona);
@@ -99,8 +97,7 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
  * 1 — razem; więcej — biodra uciekają w górę szybciej, tułów się kładzie.
  */
 function biodraDoBarkow(n, od, doK, strona) {
-  const [b0, b1] = [n.punkt(od, "hip", strona), n.punkt(doK, "hip", strona)];
-  const [r0, r1] = [n.punkt(od, "shoulder", strona), n.punkt(doK, "shoulder", strona)];
+  const [b0, b1, r0, r1] = ["hip", "shoulder"].flatMap((r) => [od, doK].map((i) => punktWOkolicy(n, i, r, strona)));
   if (!b0 || !b1 || !r0 || !r1) return null;
   const barki = r0.y - r1.y;
   // Barki prawie nie ruszyły — iloraz byłby przypadkowy.

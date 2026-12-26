@@ -12,7 +12,8 @@
  */
 import { cykle, przygotujSygnal } from "./powtorzenia.js";
 import {
-  drugaStrona, golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, sekundy, stopaWZakresie, tulowZeZnakiem, widacPrzodTyl,
+  drugaStrona, golenOdPionu, katWKlatce, kierunek, medianaLiczb, nadStopa, nagranie, punktWOkolicy, sekundy, stopaWZakresie, tulowZeZnakiem,
+  widacPrzodTyl, wOkolicy,
 } from "./pomiary.js";
 
 const PROG_KOLANA_ST = 30;
@@ -68,17 +69,18 @@ function podsumowanie(sesja, katy, strona, powtorzenia) {
     const dol = najnizsza(n, p);
     // Przednia stopa stoi tylko w dolnej części ruchu — wcześniej jest w powietrzu.
     const stopa = zBoku && noga ? stopaWZakresie(n, p.srodekOd, p.srodekDo, s) : null;
-    const nadPalcami = nadStopa(n.punkt(dol, "knee", s), stopa);
-    const [a, b] = [n.punkt(dol, "ankle", s), n.punkt(dol, "ankle", drugaStrona(s))];
-    const tulow = katWKlatce(katy, dol, "tulow");
+    const nadPalcami = nadStopa(punktWOkolicy(n, dol, "knee", s), stopa);
+    const [a, b] = [punktWOkolicy(n, dol, "ankle", s), punktWOkolicy(n, dol, "ankle", drugaStrona(s))];
+    const kat = (grupa, str) => wOkolicy(n, dol, (k) => katWKlatce(katy, k, grupa, str));
+    const tulow = kat("tulow");
     const wartosci = {
-      dol_kolano: katWKlatce(katy, dol, "kolano", s),
-      dol_biodro: katWKlatce(katy, dol, "biodro", s),
-      dol_tulow: tulow !== null && zBoku && (tulowZeZnakiem(n, dol, przod) ?? 0) < 0 ? -tulow : tulow,
-      dol_golen: zBoku ? golenOdPionu(n, dol, s, przod) : null,
-      dol_kolanoTylne: noga ? katWKlatce(katy, dol, "kolano", drugaStrona(s)) : null,
+      dol_kolano: kat("kolano", s),
+      dol_biodro: kat("biodro", s),
+      dol_tulow: tulow !== null && zBoku && (wOkolicy(n, dol, (k) => tulowZeZnakiem(n, k, przod)) ?? 0) < 0 ? -tulow : tulow,
+      dol_golen: zBoku ? wOkolicy(n, dol, (k) => golenOdPionu(n, k, s, przod)) : null,
+      dol_kolanoTylne: noga ? kat("kolano", drugaStrona(s)) : null,
       kolanoPalce: nadPalcami === null ? null : nadPalcami - 100,
-      dlugoscKroku: noga && a && b ? (Math.abs(a.x - b.x) / dlugoscNogi(n, dol, s)) * 100 : null,
+      dlugoscKroku: noga && a && b ? (Math.abs(a.x - b.x) / wOkolicy(n, dol, (k) => dlugoscNogi(n, k, s))) * 100 : null,
     };
     return {
       numer: nr + 1, ...p, noga, klatki: { dol }, wartosci,
