@@ -22,7 +22,7 @@ const zapamietaj = (schowaj) => {
   try { if (schowaj) localStorage.setItem(KLUCZ, "1"); else localStorage.removeItem(KLUCZ); } catch { /* bez pamięci */ }
 };
 
-const STAN = { ok: ["w porządku", "dobrze"], wskazowka: ["wskazówka", "uwaga"], nie: ["nie sprawdzone", "brak"] };
+const STAN = { ok: ["bez uwag", "dobrze"], wskazowka: ["wskazówka", "uwaga"], nie: ["nie sprawdzone", "brak"] };
 
 /**
  * @param {object} e — ekran analizy: `sesja()`, `profil()`, `strona()`,
