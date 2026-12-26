@@ -14,7 +14,7 @@ import { katalog } from "../silnik/src/katalog.ts";
 import { seriaRobocza } from "../silnik/src/seria-robocza.ts";
 import { kolejnosc, numerRoboczy, tygodnieRobocze } from "../silnik/src/tygodnie.ts";
 import type { Tydzien } from "../silnik/src/typy.ts";
-import { bladWidelek, powtorzeniaPoSkoku, wlaczWidelki, wWidelkach, wylaczWidelki, widelkiMozliwe } from "../silnik/src/widelki.ts";
+import { bladWidelek, odcinekWidelek, powtorzeniaPoSkoku, wlaczWidelki, wWidelkach, wylaczWidelki, widelkiMozliwe } from "../silnik/src/widelki.ts";
 import { serieWpisu } from "./serie-wykonane.ts";
 import type { Wykonanie } from "./magazyn.ts";
 
@@ -29,7 +29,8 @@ export function zWynikamiWidelek(plan: Plan, wykonania: readonly Wykonanie[]): P
       const tygodnie: Record<string, any> = {};
       for (const [t, p] of Object.entries(slot.tygodnie ?? {})) {
         const { wynikWidelek: _w, ...reszta } = (p ?? {}) as any;
-        tygodnie[t] = reszta;
+        // Tydzień, w którym był tylko wynik, znika razem z nim — pusty zostawiałby „zmianę” bez treści.
+        if (p?.wynikWidelek === undefined || Object.keys(reszta).length) tygodnie[t] = reszta;
       }
       if (slot.widelki) {
         for (const w of wykonania) {
@@ -69,6 +70,24 @@ export function ostatniCiezar(slot: SlotPlanu, wykonania: readonly Wykonanie[], 
   return null;
 }
 
+/** Ćwiczenie, które klient zrobi na tej pozycji następnym razem — po podmianie w środku cyklu to nowe. */
+function cwiczenieNaTeraz(plan: Plan, wykonania: readonly Wykonanie[], slot: SlotPlanu) {
+  const t = najblizszyTydzien(plan, wykonania, slot.positionId) ?? tygodnieRobocze(plan).at(-1)!;
+  const id = slot.tygodnie?.[t]?.cwiczenieIdOverride ?? slot.cwiczenieId;
+  return id ? katalog.poId(id) ?? null : null;
+}
+
+/** Czy obecny odcinek widełek ma już wpisane serie klienta — wtedy ciężar startowy nic by nie zmienił. */
+function klientWWidelkach(plan: Plan, slot: SlotPlanu): boolean {
+  return tygodnieRobocze(plan).some((t) => slot.tygodnie?.[t]?.wynikWidelek && odcinekWidelek(slot, t, plan) === slot.widelki);
+}
+
+/** Wyłączone w tym cyklu, a klient zrobił potem trening zwykłym planem — kolejne „Włącz” zaczyna od nowa. */
+function nowyOdcinek(slot: SlotPlanu, ostatni: Tydzien | null): boolean {
+  const koniec = slot.widelki?.doTygodnia;
+  return koniec !== undefined && ostatni !== null && kolejnosc(ostatni) > kolejnosc(koniec);
+}
+
 /**
  * „W” z konsoli: włącza widełki, zmienia ich zakres albo je wyłącza (`od`
  * puste). Tygodnie, które klient już zrobił, zostają takie, jakie były.
@@ -78,7 +97,7 @@ export function ustawWidelki(
   ustawienie: { od?: unknown; do?: unknown; startKg?: unknown } | null,
 ): Plan | { blad: string } {
   const slot = plan.sloty.find((s) => s.positionId === positionId);
-  const cwiczenie = slot?.cwiczenieId ? katalog.poId(slot.cwiczenieId) : null;
+  const cwiczenie = slot ? cwiczenieNaTeraz(plan, wykonania, slot) : null;
   if (!slot || !cwiczenie) return { blad: "Nie ma takiego ćwiczenia w planie." };
   const podmien = (nowy: SlotPlanu): Plan => ({ ...plan, sloty: plan.sloty.map((s) => s === slot ? nowy : s) });
   const ostatni = ostatniZrobionyTydzien(plan, wykonania, positionId);
@@ -94,17 +113,23 @@ export function ustawWidelki(
   const blad = bladWidelek(zakres, cwiczenie.naprzemienne);
   if (blad) return { blad };
 
-  if (slot.widelki) {
-    const zWynikiem = Object.values(slot.tygodnie ?? {}).some((p) => p?.wynikWidelek);
+  // W środku cyklu zaczynamy od ciężaru, na którym klient stoi, nie od 1RM.
+  const zeStartem = () => {
+    const start = zakres.startKg ?? ostatniCiezar(slot, wykonania, cwiczenie.id) ?? undefined;
+    return { ...zakres, ...(start !== undefined ? { startKg: start } : {}),
+      ...(cwiczenie.id !== slot.cwiczenieId ? { startCwiczenie: cwiczenie.id } : {}) };
+  };
+  const w = slot.widelki;
+  if (w && !nowyOdcinek(slot, ostatni)) {
     // Klient już trenuje w widełkach: ciężar startowy ma swoje za sobą.
-    return podmien(wlaczWidelki(slot, zWynikiem ? { ...zakres, startKg: slot.widelki.startKg } : zakres, plan));
+    return podmien(wlaczWidelki(slot, klientWWidelkach(plan, slot)
+      ? { od: zakres.od, do: zakres.do, startKg: w.startKg, startCwiczenie: w.startCwiczenie }
+      : w.odTygodnia !== undefined ? zeStartem() : zakres, plan));
   }
   if (ostatni === null) return podmien(wlaczWidelki(slot, zakres, plan));
   const od = najblizszyTydzien(plan, wykonania, positionId);
   if (od === null) return { blad: "Klient zrobił już wszystkie tygodnie tego ćwiczenia — włącz widełki w kolejnym cyklu." };
-  // W środku cyklu zaczynamy od ciężaru, na którym klient stoi, nie od 1RM.
-  const start = zakres.startKg ?? ostatniCiezar(slot, wykonania, cwiczenie.id) ?? undefined;
-  return podmien(wlaczWidelki(slot, { ...zakres, ...(start !== undefined ? { startKg: start } : {}) }, plan, od));
+  return podmien(wlaczWidelki(slot, zeStartem(), plan, od));
 }
 
 /**
@@ -139,7 +164,7 @@ export function podgladWidelek(
   const po = ustawWidelki(plan, wykonania, positionId, ustawienie);
   if ("blad" in po) return po;
   const slot = po.sloty.find((s) => s.positionId === positionId)!;
-  const cwiczenie = katalog.poId(slot.cwiczenieId!)!;
+  const cwiczenie = cwiczenieNaTeraz(po, wykonania, slot)!;
   const t = najblizszyTydzien(po, wykonania, positionId) ?? tygodnieRobocze(po).at(-1)!;
   const w = przeliczPlan(po).tygodnie.find((x) => x.tydzien === t)?.sloty.find((s) => s.positionId === positionId);
   const kg = typeof w?.ciezar === "number" ? w.ciezar : null;
@@ -152,6 +177,8 @@ export function podgladWidelek(
     if (nizej < od) szerszy = { od: nizej, do: gora };
   }
   return {
+    /** Klient trenuje już w tych widełkach — okienko nie pyta o ciężar startowy. */
+    zWynikiem: klientWWidelkach(po, slot),
     kg, od1RM: slot.widelki!.startKg === undefined, odTygodnia: slot.widelki!.odTygodnia ?? null,
     waski: skok && skok.powtorzenia < od
       ? { skok: Math.round((skok.kg - kg!) * 100) / 100, kg, powtorzenia: skok.powtorzenia, szerszy } : null,

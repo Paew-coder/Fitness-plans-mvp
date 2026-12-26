@@ -15,7 +15,7 @@
 >
 > | Temat | Numery punktów |
 > |---|---|
-> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140 |
+> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140, 214 |
 > | Ciężary, 1RM, oceny klienta | 8, 12, 15–18, 26, 28, 39, 41, 44, 45, 48, 59, 61, 74, 84–86, 98, 132, 133, 186–188, 190 |
 > | TOP SET i rozgrzewka | 5, 6, 25, 34, 40, 47, 133, 136 |
 > | Dwubój olimpijski | 65, 66, 71, 81, 187 |
@@ -1986,6 +1986,24 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Przycisk „💡 Wskazówki” pod filmem, także na powiększeniu. W powtórzeniu z błędem, od 0,4 s przed nim do 1,4 s po nim, na obrazie jest krótkie hasło (np. „Nie cofaj kolan, klatka w górę”) i zaznaczone miejsce: kolano, pięta albo linia tułowia.
     - Domyślnie wyłączone po każdym otwarciu strony, bo to, co widać na obrazie, trafia do zrzutu i nagrywanego filmu. Gdy są włączone, panel „Film i zrzut z analizą” o tym mówi. „Pokazuj” w panelu wskazówek wyłącza też przycisk (warunek „bez wskazówki”).
     - Przy okazji: na powiększeniu miejsce pod filmem liczy się z prawdziwej wysokości przycisków — na telefonie pionowy film nie wypycha ich już z ekranu.
+
+214. **Widełki — podwójna progresja przy pojedynczym ćwiczeniu, przycisk „W”** (26.12.2026). Trener: „zamiast stałej liczby powtórzeń ćwiczenie ma zakres, np. 3 × 8–12 @8. Klient trzyma ten sam ciężar i dokłada powtórzenia”. O podwyżce decyduje wynik klienta, a nie numer tygodnia. **Na osobnej gałęzi — czeka na zgodę trenera przed wgraniem klientom.** Domyślnie wyłączone; plany bez „W” liczą się tak jak dotąd.
+    - **Ciężar na następny tydzień:** wszystkie serie na górze zakresu — jeden skok w górę; pierwsza seria poniżej dołu — w dół (zaraz po podwyżce może zabraknąć 1–2 powtórzeń); reszta — ten sam ciężar i cel o 1 powtórzenie wyżej. „Za trudne” wstrzymuje podwyżkę, a drugi raz z rzędu obniża ciężar. „Za łatwe” daje cel o 2 wyżej. Bez wpisanych serii nic się nie zmienia.
+    - **Krok:** do 10 kg po 1 kg. Powyżej w górę o skok ćwiczenia albo 2,5%, w dół o skok albo 5% (co większe), zawsze na wielokrotności skoku.
+    - Zawsze liczone od pierwszego tygodnia z serii klienta, więc spóźniony zapis z telefonu daje ten sam wynik (`silnik/src/widelki.ts`). Tygodnie jeszcze niezrobione pokazują ostatni znany ciężar z dopiskiem „od wyniku”. Domyślnie 3 serie i RPE 8, deload: dół zakresu i 90% ciężaru.
+    - **Konsola:** okienko „W” (zakres, ciężar startowy, ostrzeżenie o za wąskim zakresie), znacznik `8–12` przy numerze, powód pod ciężarem, np. „↑ T4: 3 × 12”. G, S, R, ↗ i ± znikają na czas widełek. **Telefon:** zakres zamiast jednej liczby, cel na dziś i „Jak działają widełki?”.
+    - **Uściślenia uzgodnione z trenerem:**
+      - W ostatniej serii pole podpowiada najwyżej górę zakresu minus 1 (naprzemienne: minus 2), żeby samo zatwierdzanie nie dawało podwyżki.
+      - Seria cięższa od pozostałych, zrobiona w zakresie, liczy się jak seria na górze.
+      - „Za trudne” drugi raz z rzędu: tydzień bez serii nie przerywa, zmiana ciężaru zeruje, a „za trudne” przy pełnej górze się nie liczy.
+      - Włączenie w środku cyklu działa od pierwszego niezrobionego tygodnia i od ciężaru, na którym klient ostatnio pracował. Po wyłączeniu zrobione tygodnie zostają, a dalej wraca plan sprzed włączenia.
+      - Podmiana ćwiczenia „od T…” zaczyna nowe od początku. Nowy cykl rusza od ciężaru, który wyszedł po ostatnim tygodniu.
+      - Bez 1RM pierwsza seria i tak je ustala, także przy wpisanym ciężarze startowym — potrzebuje go TOP SET.
+      - „wpisz progresję” (szablon 5.18) pomija ćwiczenia w widełkach. „+2,5 kg” z historii ćwiczenia wpisuje ciężar w najbliższy niezrobiony tydzień.
+      - Serwer przy każdym zapisie planu przepisuje serie klienta z historii treningów do planu (`konsola/widelki-wyniki.ts`), bo silnik nie widzi wykonań.
+      - W arkuszu są zwykłe liczby (środek zakresu i ciężar), bez samego zakresu: w tygodniach nie ma kolumny na uwagi.
+    - **Czego nie robi:** nie zmienia 1RM w środku cyklu i nie zgaduje przyszłych podwyżek. Nie działa przy dwuboju, masie ciała, czasie, dystansie, asyście, gumie i ręcznym ustawieniu.
+    - Rozdział dla trenera: [`instrukcja-trenera.pdf`](instrukcja-trenera.pdf), z `npm run instrukcja -- trener`. Osobny plik, bo strona `/instrukcja` jest dla klientów.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 

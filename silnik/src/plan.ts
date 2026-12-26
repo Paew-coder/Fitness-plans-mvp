@@ -37,7 +37,7 @@ import {
   type TrybJednostronnych,
 } from "./stres.ts";
 import {
-  ciezarDeloaduWidelek, historiaWidelek, RPE_WIDELEK, SERIE_WIDELEK, stanWidelek, wWidelkach, zakresWidelek,
+  ciezarDeloaduWidelek, historiaWidelek, odcinekWidelek, RPE_WIDELEK, SERIE_WIDELEK, stanWidelek, wWidelkach, zakresWidelek,
   type PrzedWidelkami, type StanWidelek, type Widelki, type WynikWidelek,
 } from "./widelki.ts";
 import { POWT_MAX, procent1RM, rozwiaz1RM, rpeDlaProcentu, type SeriaMaksymalna } from "./rpe.ts";
@@ -391,19 +391,22 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     slot: SlotPlanu, tydzien: TydzienCyklu, cwiczenie: Cwiczenie, p: ParametryTygodnia, p6: ParametryTygodnia,
     wzor?: SlotWyliczony,
   ): SlotWyliczony => {
-    const w = slot.widelki!;
+    const w = odcinekWidelek(slot, tydzien, plan)!;
     const zakres = zakresWidelek(w, cwiczenie.naprzemienne);
     const serie = p.serie ?? wzor?.serie ?? SERIE_WIDELEK;
     const rpe = p.rpe ?? (wzor ? rpeDeloadu(wzor.rpe) : RPE_WIDELEK);
     const powtorzenia = wzor ? zakres.od : zakres.srodek;
     const zmienione = cwiczenie.id !== slot.cwiczenieId;
     const oneRM = rozwiaz1RM(cwiczenie.id, plan.serieMaksymalne, tydzien);
-    // Ciężar na start: wpisany przez trenera (należy do ćwiczenia ze slotu, nie
-    // do podmienionego w środku cyklu) albo z 1RM na środek zakresu.
-    const startKg = zmienione ? undefined : w.startKg;
+    // Ciężar na start: wpisany przez trenera (należy do jednego ćwiczenia, nie
+    // do podmienionego później) albo z 1RM na środek zakresu — przy RPE tygodnia,
+    // od którego to ćwiczenie w widełkach zaczyna.
+    const startKg = cwiczenie.id === (w.startCwiczenie ?? slot.cwiczenieId) ? w.startKg : undefined;
+    const pierwszy = robocze.find((t) => odcinekWidelek(slot, t, plan) === w && cwiczenieTygodnia(slot, t)?.id === cwiczenie.id);
+    const rpeStartu = (pierwszy !== undefined ? parametry(slot, pierwszy).rpe : undefined) ?? RPE_WIDELEK;
     const zStartu: WynikCiezaru = startKg ?? obliczCiezar({
       tydzien: 1, jestBojemGlownym: true, trybAkcesoriow: "licz z RPE", powtorzenia: zakres.srodek,
-      rpe: wzor ? wzor.rpe : rpe, skokKg: cwiczenie.skokKg, progresja: cwiczenie.progresja, oneRM, mnoznik: 1,
+      rpe: rpeStartu, skokKg: cwiczenie.skokKg, progresja: cwiczenie.progresja, oneRM, mnoznik: 1,
       cwiczenieZmienioneWzgledemT1: zmienione, oneRMReczny: p.oneRMReczny ?? p6.oneRMReczny,
     });
     const { ciezar, stan } = stanWidelek({
@@ -435,7 +438,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     /** Tydzień z widełkami policzony tak, jakby ich nie było — z parametrami sprzed włączenia. */
     bezWidelek = false,
   ): SlotWyliczony => {
-    const p = bezWidelek ? { ...slot.przedWidelkami?.[tydzien], ...parametry(slot, tydzien) } : parametry(slot, tydzien);
+    let p = parametry(slot, tydzien);
     // Deload bierze ćwiczenie z T6 (ostatniego tygodnia): podmiana z T4–T6 trwa do końca cyklu.
     const p6: ParametryTygodnia = wzor ? parametry(slot, ostatni) : {};
     const cwiczenieIdOverride = p.cwiczenieIdOverride ?? p6.cwiczenieIdOverride;
@@ -462,6 +465,9 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     }
 
     if (!bezWidelek && wWidelkach(slot, tydzien, cwiczenie, plan)) return slotWidelek(slot, tydzien, cwiczenie, p, p6, wzor);
+    // Poza widełkami (albo gdy podmienione ćwiczenie nie ma kilogramów) liczą
+    // się serie, powtórzenia i RPE, które trener wpisał przed włączeniem.
+    if (slot.przedWidelkami?.[tydzien]) p = { ...slot.przedWidelkami[tydzien], ...p };
 
     const bojGlowny = bojGlownySlotu(slot, cwiczenie);
     const odczucia = Object.fromEntries(

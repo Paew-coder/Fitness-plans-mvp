@@ -21,6 +21,7 @@ import { krokWidoczny, MALY_CIEZAR_KG, SKOK_MINIMALNY } from "./ciezar.ts";
 import { mround, zaokraglij } from "./pomocnicze.ts";
 import { seriaRobocza, type SeriaZapisana } from "./seria-robocza.ts";
 import { kolejnosc, numerRoboczy, tygodnieRobocze, TYDZIEN_DELOADU } from "./tygodnie.ts";
+import { katalog } from "./katalog.ts";
 import { dwubojSlotu } from "./szablon-boju.ts";
 import { POWT_MAX, POWT_MIN, procent1RM } from "./rpe.ts";
 
@@ -31,6 +32,8 @@ export type Widelki = {
   do: number;
   /** Ciężar na pierwszy tydzień z widełkami. Puste = z 1RM, na środek zakresu. */
   startKg?: number;
+  /** Którego ćwiczenia dotyczy `startKg`, gdy nie tego ze slotu (włączone po podmianie w środku cyklu). */
+  startCwiczenie?: string;
   /**
    * Pierwszy tydzień z widełkami (klucz) — gdy trener włączył je w trakcie
    * cyklu. Tygodnie, które klient już zrobił, zostają takie, jakie były.
@@ -38,6 +41,12 @@ export type Widelki = {
   odTygodnia?: Tydzien;
   /** Ostatni tydzień z widełkami (klucz) — trener wyłączył je w trakcie cyklu. */
   doTygodnia?: Tydzien;
+  /**
+   * Zamknięte odcinki tego samego cyklu: trener wyłączył widełki, klient
+   * trenował zwykłym planem i trener włączył je znowu. Każdy odcinek liczy się
+   * osobno — treningi spomiędzy nie są wynikiem w widełkach.
+   */
+  wczesniejsze?: Widelki[];
 };
 
 /** Serie, powtórzenia i RPE sprzed włączenia — wracają przy „Wyłącz”. */
@@ -48,6 +57,8 @@ export type WynikWidelek = { cwiczenieId: string; serie: SeriaZapisana[] };
 /** Domyślnie w każdym tygodniu, bez podwyżek z szablonu. Wpis trenera wygrywa. */
 export const SERIE_WIDELEK = 3;
 export const RPE_WIDELEK = 8;
+/** Cel na serię to lista — literówka w liczbie serii nie może jej rozdmuchać. */
+const SERIE_MAX = 50;
 /** Najmniejsza rozpiętość zakresu. */
 export const ROZPIETOSC_MIN = 2;
 /** Ile powtórzeń może zabraknąć do dołu zakresu tuż po podwyżce, żeby ciężar został. */
@@ -72,6 +83,12 @@ export function bladWidelek(w: unknown, naprzemienne = false): string | null {
   if (x.startKg !== undefined && !(typeof x.startKg === "number" && x.startKg > 0 && x.startKg <= 1000)) {
     return "Ciężar startowy musi być większy od 0 i nie większy niż 1000 kg.";
   }
+  if (x.startCwiczenie !== undefined && typeof x.startCwiczenie !== "string") return "Ciężar startowy widełek jest uszkodzony.";
+  if (x.wczesniejsze !== undefined) {
+    if (!Array.isArray(x.wczesniejsze)) return "Wcześniejsze widełki są uszkodzone.";
+    const zly = x.wczesniejsze.map((o) => o?.wczesniejsze !== undefined ? "Wcześniejsze widełki są uszkodzone." : bladWidelek(o)).find(Boolean);
+    if (zly) return zly;
+  }
   for (const t of [x.odTygodnia, x.doTygodnia]) {
     if (t !== undefined && numerRoboczy(t) === null) return "Widełki wskazują tydzień, którego nie ma.";
   }
@@ -86,16 +103,22 @@ export function zakresWidelek(w: Widelki, naprzemienne = false): { od: number; d
   return { od, do: gora, srodek: naprzemienne ? srodek - (srodek % 2) : srodek };
 }
 
+/** Ustawienie widełek, które obejmuje ten tydzień. Deload — to samo co ostatni tydzień roboczy. */
+export function odcinekWidelek(slot: SlotPlanu, tydzien: number, plan?: { tygodni?: unknown }): Widelki | undefined {
+  const w = slot.widelki;
+  if (!w) return undefined;
+  const t = tydzien === TYDZIEN_DELOADU ? tygodnieRobocze(plan).at(-1)! : tydzien;
+  if (numerRoboczy(t) === null) return undefined;
+  return [w, ...(w.wczesniejsze ?? [])].find((o) =>
+    (o.odTygodnia === undefined || kolejnosc(t) >= kolejnosc(o.odTygodnia))
+    && (o.doTygodnia === undefined || kolejnosc(t) <= kolejnosc(o.doTygodnia)));
+}
+
 /** Czy w tym tygodniu ćwiczenie idzie widełkami. Deload — gdy szedł nimi ostatni tydzień. */
 export function wWidelkach(
   slot: SlotPlanu, tydzien: number, cwiczenie: Cwiczenie | null | undefined, plan?: { tygodni?: unknown },
 ): boolean {
-  const w = slot.widelki;
-  if (!w || !widelkiMozliwe(slot, cwiczenie)) return false;
-  const t = tydzien === TYDZIEN_DELOADU ? tygodnieRobocze(plan).at(-1)! : tydzien;
-  if (numerRoboczy(t) === null) return false;
-  return (w.odTygodnia === undefined || kolejnosc(t) >= kolejnosc(w.odTygodnia))
-    && (w.doTygodnia === undefined || kolejnosc(t) <= kolejnosc(w.doTygodnia));
+  return widelkiMozliwe(slot, cwiczenie) && odcinekWidelek(slot, tydzien, plan) !== undefined;
 }
 
 const krokKg = (skok: number) => Math.max(skok, SKOK_MINIMALNY);
@@ -251,7 +274,7 @@ export function stanWidelek(args: {
   let p: Przebieg = { ciezar: args.ciezarStartu, rodzaj: "start", podstawa: null, dodaj: 0, trudneZRzedu: 0 };
   for (const t of args.wczesniej) p = poTygodniu(p, t, zakres, args.cwiczenie.skokKg);
   if (args.override !== undefined && args.override !== p.ciezar) p = { ...p, ...zWpisuTrenera(p, args.override) };
-  const cel = Array.from({ length: Math.max(1, args.serie) }, (_, i) => {
+  const cel = Array.from({ length: Math.min(SERIE_MAX, Math.max(1, args.serie)) }, (_, i) => {
     if (!p.podstawa) return p.rodzaj === "start" ? zakres.srodek : zakres.od;
     const bylo = p.podstawa[Math.min(i, p.podstawa.length - 1)]!;
     return Math.min(zakres.do, bylo + p.dodaj * krok);
@@ -269,12 +292,14 @@ export function stanWidelek(args: {
   };
 }
 
-/** Tygodnie z widełkami przed tym, z wynikami tego ćwiczenia (cudze kilogramy po podmianie się nie liczą). */
+/** Tygodnie z widełkami (tego samego odcinka) przed tym, z wynikami tego ćwiczenia (cudze kilogramy po podmianie się nie liczą). */
 export function historiaWidelek(
   slot: SlotPlanu, tydzien: number, cwiczenie: Cwiczenie, plan: { tygodni?: unknown },
 ): TydzienWidelek[] {
+  const odcinek = tydzien === Infinity ? slot.widelki : odcinekWidelek(slot, tydzien, plan);
   return tygodnieRobocze(plan)
-    .filter((t) => kolejnosc(t) < kolejnosc(tydzien) && wWidelkach(slot, t, cwiczenie, plan))
+    .filter((t) => kolejnosc(t) < kolejnosc(tydzien) && wWidelkach(slot, t, cwiczenie, plan)
+      && odcinekWidelek(slot, t, plan) === odcinek)
     .map((t) => ({ t, p: slot.tygodnie?.[t] ?? ({} as ParametryTygodnia) }))
     .filter(({ p }) => (p.cwiczenieIdOverride ?? slot.cwiczenieId) === cwiczenie.id)
     .map(({ t, p }) => ({
@@ -283,9 +308,13 @@ export function historiaWidelek(
     }));
 }
 
-/** Deload przy widełkach: 90 % ostatniego ciężaru, do skoku ćwiczenia. */
+/**
+ * Deload przy widełkach: 90 % ostatniego ciężaru, do skoku ćwiczenia. Gdy po
+ * zaokrągleniu nie wyszłoby lżej (7 kg przy skoku 4 → 8 kg) — o krok w dół.
+ */
 export function ciezarDeloaduWidelek(ostatni: number, skok: number): number {
-  return Math.max(SKOK_MINIMALNY, mround(ostatni * DELOAD_WIDELEK, krokKg(skok)));
+  const kg = Math.max(SKOK_MINIMALNY, mround(ostatni * DELOAD_WIDELEK, krokKg(skok)));
+  return kg < ostatni ? kg : wDolWidelek(ostatni, skok);
 }
 
 /**
@@ -307,38 +336,53 @@ export function powtorzeniaPoSkoku(gora: number, kg: number, skok: number, rpe =
 /** Tygodnie, które widełki w ogóle dotyczą: robocze i deload (maksy nie). */
 const zWidelkami = (t: number) => numerRoboczy(t) !== null || t === TYDZIEN_DELOADU;
 
+/** Tydzień w zakresie widełek, ale z podmienionym ćwiczeniem bez kilogramów — idzie zwykłym planem. */
+function bezKilogramow(slot: SlotPlanu, klucz: string): boolean {
+  const id = (slot.tygodnie as Record<string, ParametryTygodnia> | undefined)?.[klucz]?.cwiczenieIdOverride;
+  return !!id && !widelkiMozliwe(slot, katalog.poId(id));
+}
+
 /**
  * Włącza widełki (albo zmienia zakres już włączonych). `odTygodnia` — pierwszy
  * tydzień, którego klient jeszcze nie zrobił; bez niego — cały cykl. Serie,
  * powtórzenia i RPE trenera z tych tygodni idą do `przedWidelkami`.
+ *
+ * Wyłączone w tym cyklu wracają na dwa sposoby: bez `odTygodnia` — ten sam
+ * przebieg biegnie dalej; z nim — nowy odcinek, bo klient w międzyczasie
+ * trenował zwykłym planem.
  */
 export function wlaczWidelki(
-  slot: SlotPlanu, ustawienie: { od: number; do: number; startKg?: number }, plan: { tygodni?: unknown }, odTygodnia?: Tydzien,
+  slot: SlotPlanu, ustawienie: { od: number; do: number; startKg?: number; startCwiczenie?: string },
+  plan: { tygodni?: unknown }, odTygodnia?: Tydzien,
 ): SlotPlanu {
-  const { od, do: gora, startKg } = ustawienie;
-  if (slot.widelki) {
-    // Włączone (albo wyłączone w tym cyklu i wracają): ten sam przebieg, nowy zakres.
-    const { startKg: staryStart, doTygodnia, ...stare } = slot.widelki;
+  const { od, do: gora, startKg, startCwiczenie } = ustawienie;
+  const start = startKg === undefined ? {} : { startKg, ...(startCwiczenie !== undefined ? { startCwiczenie } : {}) };
+  if (slot.widelki && (slot.widelki.doTygodnia === undefined || odTygodnia === undefined)) {
+    const { startKg: staryStart, startCwiczenie: stare, doTygodnia, ...bez } = slot.widelki;
     // Wracają po wyłączeniu — zrobione już tygodnie mają się liczyć od tego samego ciężaru.
-    const start = startKg ?? (doTygodnia !== undefined ? staryStart : undefined);
-    const nowy: SlotPlanu = { ...slot, widelki: { ...stare, od, do: gora, ...(start !== undefined ? { startKg: start } : {}) } };
-    return doTygodnia === undefined ? nowy : odlozParametry(nowy, plan, (t) => kolejnosc(t) > kolejnosc(doTygodnia));
+    const zostaje = startKg === undefined && doTygodnia !== undefined && staryStart !== undefined
+      ? { startKg: staryStart, ...(stare !== undefined ? { startCwiczenie: stare } : {}) } : start;
+    const nowy: SlotPlanu = { ...slot, widelki: { ...bez, od, do: gora, ...zostaje } };
+    return doTygodnia === undefined ? nowy : odlozParametry(nowy, (t) => kolejnosc(t) > kolejnosc(doTygodnia));
   }
+  const { wczesniejsze = [], ...zamkniety } = slot.widelki ?? ({} as Partial<Widelki>);
+  const odcinki = slot.widelki ? [...wczesniejsze, zamkniety as Widelki] : [];
   // „±”, „R” i „↗” zostają w slocie, ale widełki ich nie czytają; liczby wpisane
   // przez „↗” odchodzą razem z resztą — po wyłączeniu wszystko wraca, jak było.
   return odlozParametry({
     ...slot,
-    widelki: { od, do: gora, ...(startKg !== undefined ? { startKg } : {}), ...(odTygodnia !== undefined ? { odTygodnia } : {}) },
-  }, plan, (t) => odTygodnia === undefined || kolejnosc(t) >= kolejnosc(odTygodnia));
+    widelki: { od, do: gora, ...start, ...(odTygodnia !== undefined ? { odTygodnia } : {}),
+      ...(odcinki.length ? { wczesniejsze: odcinki } : {}) },
+  }, (t) => odTygodnia === undefined || kolejnosc(t) >= kolejnosc(odTygodnia));
 }
 
-function odlozParametry(slot: SlotPlanu, plan: { tygodni?: unknown }, ktore: (t: Tydzien) => boolean): SlotPlanu {
+function odlozParametry(slot: SlotPlanu, ktore: (t: Tydzien) => boolean): SlotPlanu {
   const przed: PrzedWidelkami = { ...(slot.przedWidelkami ?? {}) };
   const tygodnie: Record<string, ParametryTygodnia> = { ...(slot.tygodnie ?? {}) } as Record<string, ParametryTygodnia>;
   // Wszystkie zapisane tygodnie, także poza końcem planu: po wydłużeniu cyklu wracają.
   for (const klucz of Object.keys(tygodnie)) {
     const t = Number(klucz) as Tydzien;
-    if (!zWidelkami(t) || !ktore(t)) continue;
+    if (!zWidelkami(t) || !ktore(t) || bezKilogramow(slot, klucz)) continue;
     const { serie, powtorzenia, rpe, ...reszta } = tygodnie[klucz]!;
     const stare = { ...(serie !== undefined ? { serie } : {}), ...(powtorzenia !== undefined ? { powtorzenia } : {}), ...(rpe !== undefined ? { rpe } : {}) };
     if (Object.keys(stare).length === 0) continue;
@@ -348,37 +392,47 @@ function odlozParametry(slot: SlotPlanu, plan: { tygodni?: unknown }, ktore: (t:
   return { ...slot, tygodnie: tygodnie as SlotPlanu["tygodnie"], ...(Object.keys(przed).length ? { przedWidelkami: przed } : {}) };
 }
 
+/** Slot bez widełek; w tygodniach `ktore` wracają parametry sprzed włączenia, reszta odłożonych — w `odlozone`. */
+function przywrocParametry(slot: SlotPlanu, ktore: (t: Tydzien) => boolean): { slot: SlotPlanu; odlozone: PrzedWidelkami } {
+  const { widelki: _w, przedWidelkami, ...bez } = slot;
+  const tygodnie: Record<string, ParametryTygodnia> = {};
+  const odlozone: PrzedWidelkami = {};
+  for (const klucz of new Set([...Object.keys(slot.tygodnie ?? {}), ...Object.keys(przedWidelkami ?? {})])) {
+    const p = (slot.tygodnie as Record<string, ParametryTygodnia> | undefined)?.[klucz];
+    const stare = przedWidelkami?.[klucz];
+    const t = Number(klucz) as Tydzien;
+    if (!zWidelkami(t) || !ktore(t)) {
+      if (p) tygodnie[klucz] = p;
+      if (stare) odlozone[klucz] = stare;
+      continue;
+    }
+    const { serie: _s, powtorzenia: _p, rpe: _r, wynikWidelek: _x, ...inne } = p ?? {};
+    // Liczby wpisane przy ćwiczeniu bez kilogramów należą do zwykłego planu.
+    const { wynikWidelek: _y, ...cale } = p ?? {};
+    tygodnie[klucz] = { ...stare, ...(bezKilogramow(slot, klucz) ? cale : inne) };
+  }
+  return {
+    slot: { ...bez, ...(slot.tygodnie || Object.keys(tygodnie).length ? { tygodnie: tygodnie as SlotPlanu["tygodnie"] } : {}) },
+    odlozone,
+  };
+}
+
 /**
  * Wyłącza widełki. `zrobione` — ostatni tydzień, który klient z nimi zrobił:
  * do niego włącznie wszystko zostaje (tak trenował), dalej wraca plan sprzed
  * włączenia. Bez niego — plan dokładnie jak przed włączeniem.
  */
 export function wylaczWidelki(slot: SlotPlanu, zrobione?: Tydzien): SlotPlanu {
-  if (!slot.widelki) return slot;
-  const { widelki, przedWidelkami, ...bez } = slot;
-  const zostaje = zrobione !== undefined
-    && (widelki.odTygodnia === undefined || kolejnosc(zrobione) >= kolejnosc(widelki.odTygodnia));
-  const dalej = (t: number) => zWidelkami(t) && (!zostaje || kolejnosc(t) > kolejnosc(zrobione!))
-    && (widelki.odTygodnia === undefined || kolejnosc(t) >= kolejnosc(widelki.odTygodnia));
-  const tygodnie: Record<string, ParametryTygodnia> = {};
-  const reszta: PrzedWidelkami = {};
-  for (const klucz of new Set([...Object.keys(slot.tygodnie ?? {}), ...Object.keys(przedWidelkami ?? {})])) {
-    const p = (slot.tygodnie as Record<string, ParametryTygodnia> | undefined)?.[klucz];
-    const stare = przedWidelkami?.[klucz];
-    if (!dalej(Number(klucz))) {
-      if (p) tygodnie[klucz] = p;
-      if (stare) reszta[klucz] = stare;
-      continue;
-    }
-    const { serie: _s, powtorzenia: _p, rpe: _r, wynikWidelek: _w, ...inne } = p ?? {};
-    tygodnie[klucz] = { ...stare, ...inne };
-  }
-  return {
-    ...bez,
-    ...(slot.tygodnie || Object.keys(tygodnie).length ? { tygodnie: tygodnie as SlotPlanu["tygodnie"] } : {}),
-    ...(zostaje ? { widelki: { ...widelki, doTygodnia: zrobione! } } : {}),
-    ...(zostaje && Object.keys(reszta).length ? { przedWidelkami: reszta } : {}),
-  };
+  // Już wyłączone — zrobione tygodnie zostają zamknięte tam, gdzie były.
+  if (!slot.widelki || slot.widelki.doTygodnia !== undefined) return slot;
+  const { odTygodnia, wczesniejsze = [] } = slot.widelki;
+  const zostaje = zrobione !== undefined && (odTygodnia === undefined || kolejnosc(zrobione) >= kolejnosc(odTygodnia));
+  const { slot: bez, odlozone } = przywrocParametry(slot, (t) =>
+    (!zostaje || kolejnosc(t) > kolejnosc(zrobione!)) && (odTygodnia === undefined || kolejnosc(t) >= kolejnosc(odTygodnia)));
+  const poprzedni = wczesniejsze.at(-1);
+  const widelki: Widelki | undefined = zostaje ? { ...slot.widelki, doTygodnia: zrobione! }
+    : poprzedni && { ...poprzedni, ...(wczesniejsze.length > 1 ? { wczesniejsze: wczesniejsze.slice(0, -1) } : {}) };
+  return widelki ? { ...bez, widelki, ...(Object.keys(odlozone).length ? { przedWidelkami: odlozone } : {}) } : bez;
 }
 
 /**
@@ -388,20 +442,22 @@ export function wylaczWidelki(slot: SlotPlanu, zrobione?: Tydzien): SlotPlanu {
  */
 export function widelkiOdPoczatku(slot: SlotPlanu, plan: { tygodni?: unknown }, startKg?: number): SlotPlanu {
   if (!slot.widelki) return slot;
-  if (slot.widelki.doTygodnia !== undefined) {
-    const { doTygodnia: _d, ...bylo } = slot.widelki;
-    return wylaczWidelki({ ...slot, widelki: bylo });
-  }
-  const { odTygodnia, ...w } = slot.widelki;
-  const nowy: SlotPlanu = { ...slot, widelki: { ...w, ...(startKg !== undefined ? { startKg } : {}) } };
-  return odTygodnia === undefined ? nowy : odlozParametry(nowy, plan, (t) => kolejnosc(t) < kolejnosc(odTygodnia));
+  const wOdcinku = (t: Tydzien) => odcinekWidelek(slot, t, plan) !== undefined;
+  if (slot.widelki.doTygodnia !== undefined) return przywrocParametry(slot, wOdcinku).slot;
+  const { od, do: gora, odTygodnia, startCwiczenie } = slot.widelki;
+  // Ciężar startowy podmienionego ćwiczenia nie jest ciężarem tego ze slotu.
+  const start = startKg ?? (startCwiczenie !== undefined && startCwiczenie !== slot.cwiczenieId ? undefined : slot.widelki.startKg);
+  const widelki: Widelki = { od, do: gora, ...(start !== undefined ? { startKg: start } : {}) };
+  // Tygodnie sprzed włączenia oddają swoje liczby; te z wcześniejszych odcinków oddały je już wtedy.
+  return odTygodnia === undefined ? { ...slot, widelki }
+    : { ...odlozParametry(slot, (t) => kolejnosc(t) < kolejnosc(odTygodnia) && !wOdcinku(t)), widelki };
 }
 
 /** Po zmianie ćwiczenia w całym slocie: zakres zostaje, kilogramy starego nie. */
 export function widelkiPoPodmianie(slot: SlotPlanu, cwiczenie: Cwiczenie | null | undefined): SlotPlanu {
   if (!slot.widelki) return slot;
   if (!widelkiMozliwe(slot, cwiczenie)) return wylaczWidelki(slot);
-  const { startKg: _s, ...w } = slot.widelki;
+  const { startKg: _s, startCwiczenie: _c, ...w } = slot.widelki;
   return { ...slot, widelki: { ...w, ...zakresOdDo(w, cwiczenie!.naprzemienne) } };
 }
 const zakresOdDo = (w: Widelki, naprzemienne?: boolean) => {

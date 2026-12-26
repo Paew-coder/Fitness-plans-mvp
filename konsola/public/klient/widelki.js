@@ -106,7 +106,7 @@ export function blokWidelek(c) {
   const rpe = Number(c.rpe) || 8;
   for (const t of [
     `Masz zakres powtórzeń: ${od}–${gora}. Trzymaj ten sam ciężar i z treningu na trening próbuj zrobić trochę więcej powtórzeń.`
-      + (rpe < 10 ? ` Kończ serię, gdy ${zostaly(rpe).replace(" Ci ", " Ci mniej więcej ")} w zapasie.` : ""),
+      + (rpe < 10 ? ` Kończ serię, gdy ${zostaly(rpe).replace(/^zosta\S+ Ci/, (x) => `${x.startsWith("zostały") ? "zostają" : "zostaje"} Ci mniej więcej`)} w zapasie.` : ""),
     przyklad[0] > przyklad[1]
       ? `Powtórzenia mogą spadać z serii na serię, np. ${przyklad.join(", ")}. To normalne.`
       : "Powtórzenia mogą spadać z serii na serię. To normalne.",

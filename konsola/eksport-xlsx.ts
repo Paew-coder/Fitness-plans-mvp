@@ -165,7 +165,10 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
           // tylko tryb całego planu i trzymałby ciężar z bloku. Liczba wprost.
           // Widoczny postęp (18.10.2026): skok w górę, którego arkusz nie robi — też wprost.
           ?? ((obliczony?.ciezarZrodlo || obliczony?.pauza || obliczony?.zmianaPoOcenie || obliczony?.dwuboj
-            || obliczony?.widocznyPostep || obliczony?.widelki
+            || obliczony?.widocznyPostep
+            // Widełki, a po ich wyłączeniu w środku cyklu też reszta tygodni: arkusz
+            // trzymałby ciężar z bloku i dołożył ±5 % z ocen, których konsola już nie liczy.
+            || slot.widelki
             || bojGlowny !== pozycjaBoju(slot.lp) || zmiana1RM(obliczony?.cwiczenie?.id)
             || (!bojGlowny && slot.trybCiezaru !== undefined && slot.trybCiezaru !== plan.trybAkcesoriow))
             && typeof obliczony.ciezar === "number" ? obliczony.ciezar : null),

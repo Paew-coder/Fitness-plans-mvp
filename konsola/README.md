@@ -371,6 +371,14 @@ znikają, o ile trener ich potem nie zmienił; ⌘Z cofa. Eksport wpisuje takie
 ciężary do arkusza wprost — arkusz zna tylko tryb całego planu (to samo przy
 samym „R”).
 
+**W** w kolumnie Lp. (od 26.12.2026, przy ćwiczeniach na kilogramy i z ciężarem
+dodatkowym, poza dwubojem) włącza widełki — zakres powtórzeń, np. 8–12. Klient
+trzyma ciężar i dokłada powtórzenia; gdy we wszystkich seriach dojdzie do góry,
+ciężar rośnie o krok, a gdy pierwsza seria wypadnie poniżej dołu — maleje.
+Reguła jest w `silnik/src/widelki.ts`, a wyniki klienta przepisuje do planu
+serwer przy każdym zapisie (`widelki-wyniki.ts`). „Wyłącz” przywraca stan
+sprzed włączenia; tygodnie zrobione w widełkach zostają.
+
 **±** w kolumnie Lp. (od 19.10.2026, poza bojem, pauzowanymi i dwubojem —
 mają własną periodyzację) układa powtórzenia całej progresji od T1: okienko
 pyta o T1 (podsuwa to, co stoi w polu T1 — wpisaną właśnie liczbę wystarczy

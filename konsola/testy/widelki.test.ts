@@ -205,6 +205,62 @@ describe("widełki — trasy serwera", () => {
     assert.equal((await naTelefonie(token, 2)).ciezar, 62.5);
   });
 
+  test("wyłączone, trening zwykłym planem, włączone znowu: zrobione tygodnie bez zmian, dalej od ciężaru klienta", async () => {
+    const { planId, token } = await nowyPlan();
+    await seria(token, 1, 60, [10, 10, 10]);
+    await wlacz(planId, null);
+    await ok(`/api/plany/${planId}/zatwierdz`, "POST", {});
+    await seria(token, 2, 80, [5, 5, 5]);
+    await seria(token, 3, 80, [5, 5, 5]);
+    const wiersz = async (t: number) => {
+      const x = (await obraz(planId)).wynik.tygodnie[t - 1].sloty[0];
+      return [x.serie, x.powtorzenia, x.rpe, x.ciezar];
+    };
+    const przed = [await wiersz(1), await wiersz(2), await wiersz(3)];
+    await wlacz(planId, { od: 6, do: 10 });
+    assert.deepEqual([await wiersz(1), await wiersz(2), await wiersz(3)], przed);
+    assert.deepEqual((await ciezary(planId)).slice(3), [80, 80, 80]);
+    await ok(`/api/plany/${planId}/zatwierdz`, "POST", {});
+    await seria(token, 4, 80, [10, 10, 10]);
+    assert.equal((await ciezary(planId))[4], 82.5);
+    // Wyłączone bez kolejnego treningu wraca do poprzedniego, zamkniętego odcinka.
+    await wlacz(planId, null);
+    const w = (await obraz(planId)).zapisany.plan.sloty[0].widelki;
+    assert.deepEqual([w.odTygodnia, w.doTygodnia, w.wczesniejsze.length], [4, 4, 1]);
+    assert.deepEqual([await wiersz(1), await wiersz(2), await wiersz(3)], przed);
+    // Nowy cykl: po wyłączonych nic nie zostaje.
+    const kopia = (await ok(`/api/plany/${planId}/kopia`, "POST", { wersja: 2 })).zapisany.plan.sloty[0];
+    assert.ok(!("widelki" in kopia) && !("przedWidelkami" in kopia));
+  });
+
+  test("włączone po podmianie: ciężar nowego ćwiczenia; ciężar startowy da się poprawić, póki klient nie zaczął", async () => {
+    const { planId, token } = await nowyPlan({ widelki: null });
+    await seria(token, 1, 65, [8, 8, 8]);
+    const { plan } = (await obraz(planId)).zapisany;
+    for (const t of [2, 3, 4, 5, 6]) (plan.sloty[0].tygodnie[t] ??= {}).cwiczenieIdOverride = "EX-0010";
+    await ok(`/api/plany/${planId}`, "PUT", { plan, dataStartu: null, status: "wysłany" });
+    await ok(`/api/plany/${planId}/zatwierdz`, "POST", {});
+    await seria(token, 2, 80, [8, 8, 8]);
+    await wlacz(planId, { od: 8, do: 12 });
+    assert.deepEqual((await ciezary(planId)).slice(2), [80, 80, 80, 80]);
+    await wlacz(planId, { od: 8, do: 12, startKg: 90 });
+    assert.deepEqual((await ciezary(planId)).slice(2), [90, 90, 90, 90]);
+    await ok(`/api/plany/${planId}/zatwierdz`, "POST", {});
+    await seria(token, 3, 90, [9, 9, 9]);
+    const p = await ok(`/api/plany/${planId}/widelki-podglad`, "POST", { positionId: "D1-S01", widelki: { od: 8, do: 12 } });
+    assert.equal(p.zWynikiem, true);
+    await wlacz(planId, { od: 8, do: 12, startKg: 40 });
+    assert.equal((await ciezary(planId))[3], 90, "klient już zaczął — start niczego nie zmienia");
+  });
+
+  test("włączone i wyłączone przy innej czekającej zmianie nie zostawia zmiany bez treści", async () => {
+    const { planId, token } = await nowyPlan({ widelki: null, zmien: (p) => { p.sloty[1].cwiczenieId = "EX-0010"; } });
+    await seria(token, 1, 60, [8, 8, 8]);
+    await wlacz(planId, { od: 8, do: 12 });
+    await wlacz(planId, null);
+    assert.equal((await obraz(planId)).zmianyDlaKlienta ?? null, null);
+  });
+
   test("odmowy po polsku", async () => {
     const { planId } = await nowyPlan({ widelki: null, zmien: (p) => { p.sloty[1].cwiczenieId = "EX-0001"; } });
     const proba = async (widelki: unknown, positionId = "D1-S01") => {
@@ -217,7 +273,16 @@ describe("widełki — trasy serwera", () => {
     assert.match(await proba({ od: 8, do: 12, startKg: "abc" }), /Ciężar startowy/);
     assert.match(await proba({ od: 8, do: 12 }, "D5-S12"), /Nie ma takiego ćwiczenia/);
     const plan = (await obraz(planId)).zapisany.plan;
-    plan.sloty[0].widelki = { od: 12, do: 8 };
-    assert.equal((await zapytaj(`/api/plany/${planId}`, "PUT", { plan, status: "szkic" })).kod, 400);
+    for (const zle of [{ widelki: { od: 12, do: 8 } }, { widelki: { od: 8, do: 12, wczesniejsze: [{ od: 1 }] } },
+      { przedWidelkami: { 2: { serie: "dużo", rpe: 99 } } }]) {
+      const popsuty = structuredClone(plan);
+      Object.assign(popsuty.sloty[0], zle);
+      assert.equal((await zapytaj(`/api/plany/${planId}`, "PUT", { plan: popsuty, status: "szkic" })).kod, 400, JSON.stringify(zle));
+    }
+    // Literówka w liczbie serii nie może zamknąć dostępu do planu.
+    plan.sloty[0].widelki = { od: 8, do: 12 };
+    plan.sloty[0].tygodnie = { 1: { serie: 1e10 } };
+    await zapytaj(`/api/plany/${planId}`, "PUT", { plan, status: "szkic" });
+    assert.equal((await zapytaj(`/api/plany/${planId}`)).kod, 200);
   });
 });

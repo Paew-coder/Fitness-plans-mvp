@@ -8,6 +8,7 @@ Konsola działa w przeglądarce, na laptopie, iPadzie i telefonie.
 
 - **Układanie planu.** Do 5 dni i 12 pozycji w dniu, od 4 do 12 tygodni, a po nich opcjonalnie deload i dzień maksów. Są szablony, dobór ćwiczeń jednym kliknięciem, TOP SETY, superserie, rozgrzewka dnia i uwagi do ćwiczeń.
 - **Ciężary liczą się same** z 1RM, tabeli RPE i ocen klienta. Obok widać obciążenie (stres), objętość i ostrzeżenia, np. o ćwiczeniu powtórzonym z poprzedniego cyklu.
+- **Widełki** („W” przy ćwiczeniu, 214): zakres powtórzeń zamiast jednej liczby. Ciężar rośnie dopiero, gdy klient zrobi górę zakresu we wszystkich seriach. Na osobnej gałęzi, czeka na zgodę trenera ([instrukcja](instrukcja-trenera.pdf)).
 - **Wersja robocza.** Zmiany w wysłanym planie klient widzi dopiero po „Zatwierdź”. Zmiany da się cofnąć.
 - **Baza ćwiczeń:** 169 ćwiczeń trenera i 3420 z bibliotek filmów. Trener może dodać własne i poprawić każde.
 - **Praca z klientami.** Skrzynka „Od klientów” (notatki, nagrania, oceny „za trudne”), panel „Wymaga uwagi” i profil klienta: plany, analiza, historia ćwiczenia.
@@ -65,6 +66,7 @@ Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela w
 | Dokument | Zawartość |
 |---|---|
 | [`05-do-zrobienia.md`](05-do-zrobienia.md) | Co jest do zrobienia, z priorytetami |
+| [`instrukcja-trenera.pdf`](instrukcja-trenera.pdf) | Instrukcja dla trenera, na razie rozdział „Widełki” |
 | [`04-roadmapa.md`](04-roadmapa.md) | Pełna historia zmian i decyzji, ze spisem tematów |
 | [`WDROZENIE.md`](../WDROZENIE.md) | Serwer: instalacja, aktualizacje, kopie |
 | [`README.md`](../README.md) | Uruchomienie na własnym komputerze |

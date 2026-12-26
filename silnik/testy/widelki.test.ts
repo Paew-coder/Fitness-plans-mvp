@@ -272,3 +272,35 @@ test("TOP SET obok widełek liczy się jak dotąd", () => {
   assert.equal(rozwiaz1RM("EX-0010", max), 100);
   assert.equal(tydzienWyliczony(z, 1)!.sloty[0]!.widelki!.srodek, 5);
 });
+
+describe("po niezależnym sprawdzeniu", () => {
+  test("deload zawsze lżejszy niż ostatni ciężar", async () => {
+    const { ciezarDeloaduWidelek } = await import("../src/widelki.ts");
+    for (const skok of [0.5, 1, 2, 2.5, 4, 5, 10]) for (let kg = 1; kg <= 200; kg += 0.5) {
+      const d = ciezarDeloaduWidelek(kg, skok);
+      assert.ok(d < kg && d > 0, `${kg} kg, skok ${skok} → ${d}`);
+    }
+    assert.equal(ciezarDeloaduWidelek(7, 4), 6);
+    assert.equal(ciezarDeloaduWidelek(100, 2.5), 90);
+  });
+
+  test("RPE wpisane w dalszym tygodniu nie zmienia ciężaru startowego z 1RM", () => {
+    const s = slot("X-25", { od: 8, do: 12 });
+    s.tygodnie = { 4: { rpe: 9 } } as never;
+    const c = ciezary(plan(s, { serieMaksymalne: [{ cwiczenieId: "X-25", ciezar: 100, powtorzenia: 1 }] }));
+    assert.deepEqual(c, Array(6).fill(c[0]));
+  });
+
+  test("podmiana na ćwiczenie bez kilogramów: serie trenera wracają od razu i przeżywają „Wyłącz”", () => {
+    const przed = slot("X-2", undefined);
+    przed.tygodnie = { 5: { serie: 5 }, 6: { serie: 5 } } as never;
+    delete przed.widelki;
+    const s = wlaczWidelki(przed, { od: 8, do: 12, startKg: 20 }, {});
+    for (const t of [5, 6] as const) s.tygodnie![t] = { ...s.tygodnie![t], cwiczenieIdOverride: "X-CZAS" };
+    const serie = (x: SlotPlanu) => licz(plan(x)).tygodnie.map((t) => t.sloty[0]!.serie).slice(4);
+    assert.deepEqual(serie(s), [5, 5]);
+    s.tygodnie![6] = { ...s.tygodnie![6], serie: 4 };
+    assert.deepEqual(serie(s), [5, 4]);
+    assert.deepEqual(serie(wylaczWidelki(s)), [5, 4]);
+  });
+});

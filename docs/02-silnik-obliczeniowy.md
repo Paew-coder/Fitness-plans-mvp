@@ -8,6 +8,7 @@
 > * ciężar inny niż w planie przelicza dalsze tygodnie (74, 132, 186–188);
 > * przy zaokrągleniu ciężar może iść o jeden skok w górę, żeby postęp był widoczny (86);
 > * RPE spoza siatki nie daje już stresu 0 (154);
+> * ćwiczenie w „widełkach” liczy ciężar z wyniku klienta, a nie z 1RM i numeru tygodnia (214, `silnik/src/widelki.ts`);
 > * bieg ma nowy zestaw jednostek oparty na tempie i czasie (35).
 
 Specyfikacja jądra przeniesionego z MasterTemplate 5.17. Wszystko tutaj to **funkcje czyste**: te same wejścia → ten sam wynik, zero zapytań do bazy, zero dat, zero losowości. To warunek, żeby dało się to przetestować przeciwko arkuszowi.

@@ -34,12 +34,13 @@ const OPIS = [
   "Warunek: klient wpisuje powtórzenia w każdej serii.",
 ];
 
-export function otworzWidelki(slot) {
+export async function otworzWidelki(slot) {
   const lp = slot.lp?.replace(/\.$/, "") || "ćwiczenie";
   const c = cwiczenie(slot.cwiczenieId);
   const wlaczone = maWidelki(slot);
-  // Klient ma już serie w widełkach — ciężar startowy ma swoje za sobą.
-  const zWynikiem = !!slot.widelki && Object.values(slot.tygodnie ?? {}).some((p) => p?.wynikWidelek);
+  // Czy klient ma już serie w tych widełkach — wtedy ciężar startowy ma swoje
+  // za sobą. Mówi serwer (`podgladWidelek`), bo zna treningi i wyłączenia.
+  let zWynikiem = false;
   const zakres = slot.widelki ?? proponowanyZakres(slot);
 
   const pole = (nazwa, wartosc, krok) => {
@@ -48,6 +49,7 @@ export function otworzWidelki(slot) {
     input.inputMode = "decimal";
     input.value = wartosc ?? "";
     input.oninput = sprawdzPozniej;
+    input.onkeydown = (e) => { if (e.key === "Enter") wlacz(); };
     return input;
   };
   const etykieta = (tekst, input, jednostka) => {
@@ -61,7 +63,7 @@ export function otworzWidelki(slot) {
   const krok = c?.naprzemienne ? "2" : "1";
   const od = pole("widelki-od", zakres.od, krok);
   const gora = pole("widelki-do", zakres.do, krok);
-  const start = pole("widelki-start", slot.widelki?.startKg, "0.5");
+  const start = pole("widelki-start", wlaczone ? slot.widelki.startKg : null, "0.5");
   const uwaga = el("p", "wskazowka ostrzezenie widelki-uwaga");
   const oStarcie = el("small", "podpowiedz-pola widelki-start-opis");
 
@@ -72,6 +74,7 @@ export function otworzWidelki(slot) {
   let zegar = null, numer = 0;
   function sprawdzPozniej() {
     clearTimeout(zegar);
+    if (start.value !== "") oStarcie.textContent = "";   // też wtedy, gdy zakres jest zły
     zegar = setTimeout(sprawdz, 250);
   }
   async function sprawdz() {
@@ -93,9 +96,9 @@ export function otworzWidelki(slot) {
     if (!zWynikiem) {
       start.placeholder = p.kg !== null ? liczba(p.kg) : "";
       oStarcie.textContent = start.value !== "" ? ""
-        : p.kg === null ? "Puste: nie ma 1RM, więc klient dobierze ciężar w pierwszej serii."
-        : p.od1RM ? `Puste = z 1RM: ${liczba(p.kg)} kg.`
-        : `Puste = ciężar, na którym klient teraz pracuje: ${liczba(p.kg)} kg.`;
+        : p.kg === null ? "Puste pole ciężaru: nie ma 1RM, więc klient dobierze ciężar w pierwszej serii."
+        : p.od1RM ? `Puste pole ciężaru = z 1RM: ${liczba(p.kg)} kg.`
+        : `Puste pole ciężaru = tyle, na ilu klient teraz pracuje: ${liczba(p.kg)} kg.`;
     }
   }
 
@@ -126,23 +129,27 @@ export function otworzWidelki(slot) {
   if (wlaczone) akcje.append(przycisk("", "Wyłącz", () => zapisz(null, "bez widełek")));
   akcje.append(przycisk("", "Anuluj", zamknijModal));
 
+  // Zmiana czeka na zapis tego, co trener przed chwilą wpisał w tabeli.
+  await new Promise(poZapisieTrenera);
+  try {
+    zWynikiem = (await api(`/api/plany/${obraz.zapisany.id}/widelki-podglad`, { method: "POST",
+      body: { positionId: slot.positionId, widelki: ustawienie() } })).zWynikiem;
+  } catch { /* powód pokaże `sprawdz` w okienku */ }
+
   const pola = el("div", "pola-widelek");
   pola.append(etykieta("Od", od, "powt."), etykieta("Do", gora, "powt."));
   if (!zWynikiem) pola.append(etykieta("Ciężar startowy", start, "kg"));
-  // Zmiana czeka na zapis tego, co trener przed chwilą wpisał w tabeli.
-  poZapisieTrenera(() => {
-    pokazModal(`Widełki ${lp}: ${c?.nazwa ?? slot.cwiczenieId}`,
-      el("p", "tytul-widelek", "Widełki: najpierw powtórzenia, potem ciężar."),
-      ...OPIS.map((t) => el("p", "wskazowka", t)),
-      pola,
-      ...(zWynikiem
-        ? [el("small", "podpowiedz-pola", "Klient już trenuje w widełkach. Chcesz zmienić ciężar? Wpisz go w tabeli, w najbliższym tygodniu.")]
-        : [oStarcie]),
-      uwaga, akcje);
-    $("#modal-zamknij").classList.add("ukryty");
-    sprawdz();
-    od.focus();
-  });
+  pokazModal(`Widełki ${lp}: ${c?.nazwa ?? slot.cwiczenieId}`,
+    el("p", "tytul-widelek", "Widełki: najpierw powtórzenia, potem ciężar."),
+    ...OPIS.map((t) => el("p", "wskazowka opis-widelek", t)),
+    pola,
+    ...(zWynikiem
+      ? [el("small", "podpowiedz-pola widelki-start-opis", "Klient już trenuje w widełkach. Chcesz zmienić ciężar? Wpisz go w tabeli, w najbliższym tygodniu.")]
+      : [oStarcie]),
+    uwaga, akcje);
+  $("#modal-zamknij").classList.add("ukryty");
+  sprawdz();
+  od.focus();
 }
 
 /** Powód ciężaru pod liczbą w tabeli: „↑ T4: 3 × 12”, „↓ T2: pierwsza seria 6”, „od wyniku”. */

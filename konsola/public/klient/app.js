@@ -1477,7 +1477,7 @@ function kartaCwiczenia(c, stan = null) {
   if (c.probaMaksu) karta.append(blokProbyMaksu(c));
   if (wlasnyCiezarDoWpisania(c)) karta.append(wskazowkaWlasnegoCiezaru());
   if (c.maks) karta.append(wskazowkaMaksu(c));
-  if (c.kalibracja) karta.append(notkaKalibracji(c.kalibracja));
+  if (c.kalibracja && !c.widelki?.startTrenera) karta.append(notkaKalibracji(c.kalibracja));
   // Rampa przed pierwszą serią roboczą — dopóki ćwiczenie nie jest zaczęte.
   // Przy teście 1RM dwuboju nie: sam test to dochodzenie do ciężaru.
   if (c.rampa?.przed === "seria" && ile === 0 && !seriaWpisana(c) && !dzienBiezacy()?.ukonczony
@@ -2388,7 +2388,7 @@ function panelSerii(k, kroki, d) {
   if (c.probaMaksu) karta.append(blokProbyMaksu(c));
   if (wlasnyCiezarDoWpisania(c)) karta.append(wskazowkaWlasnegoCiezaru());
   if (c.maks) karta.append(wskazowkaMaksu(c));
-  if (c.kalibracja) karta.append(notkaKalibracji(c.kalibracja));
+  if (c.kalibracja && !c.widelki?.startTrenera) karta.append(notkaKalibracji(c.kalibracja));
   // Rampa przed pierwszą serią roboczą (bez TOP SETU przy tym ćwiczeniu).
   const ramkaRampy = !c.probaMaksu && !poTescie1RM.has(kluczTestu(c)) && c.rampa?.przed === "seria" && k.seria === 1
     && !prowadzenie.zrobione.includes(k.klucz)

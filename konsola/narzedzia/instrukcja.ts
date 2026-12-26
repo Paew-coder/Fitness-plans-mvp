@@ -26,7 +26,15 @@
  * plansze po angielsku, wynik w `public/instrukcja/en/` — strona
  * `/instrukcja/en` (`en/index.html`, pisana ręcznie). Polskie pliki zostają.
  *
- * Wymaga Playwrighta z Chromium i ffmpeg z libx264 i libwebp.
+ * Instrukcja dla trenera (26.12.2026) — na razie jeden rozdział, „Widełki”:
+ *
+ *   npm run instrukcja -- trener
+ *
+ * Zrzuty z konsoli i telefonu, wynik w `docs/instrukcja-trenera.pdf`. Poza
+ * `public/`, bo strona `/instrukcja` jest dla klientów i otwiera się bez hasła.
+ *
+ * Wymaga Playwrighta z Chromium i ffmpeg z libx264 i libwebp (trenerska
+ * instrukcja — samego Playwrighta).
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -39,6 +47,9 @@ import { zKonsola, type Srodowisko } from "./przegladarka.ts";
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Wersja angielska — dla klientów z planem po angielsku. */
 const EN = process.argv.slice(2).includes("en");
+/** Instrukcja dla trenera zamiast tej dla klientów. */
+const TRENER = process.argv.slice(2).includes("trener");
+const PDF_TRENERA = join(KONSOLA, "..", "docs", "instrukcja-trenera.pdf");
 const WYJSCIE = join(KONSOLA, "public", "instrukcja", ...(EN ? ["en"] : []));
 const EKRANY = join(WYJSCIE, "ekrany");
 const ROBOCZY = mkdtempSync(join(tmpdir(), "instrukcja-"));
@@ -465,15 +476,210 @@ function zapiszEkrany(): void {
   }
 }
 
+// ── instrukcja dla trenera ────────────────────────────────────────────
+
+/** Tabela z opisu metody: 3 × 8–12, start 20 kg, skok 2 kg. Te same serie idą do planu na zrzutach. */
+const PRZYKLAD_WIDELEK: { kg: number; powt: number[]; dalej: string }[] = [
+  { kg: 20, powt: [10, 9, 8], dalej: "ten sam ciężar" },
+  { kg: 20, powt: [11, 10, 10], dalej: "ten sam ciężar" },
+  { kg: 20, powt: [12, 12, 11], dalej: "ten sam ciężar — brakuje jednego powtórzenia" },
+  { kg: 20, powt: [12, 12, 12], dalej: "<b>+2 kg</b> — wszystkie serie po 12" },
+  { kg: 22, powt: [9, 8, 8], dalej: "ten sam ciężar" },
+  { kg: 22, powt: [10, 9, 9], dalej: "ten sam ciężar" },
+];
+
+/** Przechodzi drogę z rozdziału: „W”, okienko, wiersz po podwyżce, telefon. */
+async function zrzutyWidelek(przegladarka: any, { adres, api }: Srodowisko): Promise<void> {
+  // Własne ćwiczenie, bo żadne w BAZIE nie ma skoku 2 kg z przykładu.
+  const cwiczenie = await api("/api/cwiczenia-wlasne", "POST", { nazwa: "Wiosłowanie hantlami w leżeniu",
+    kategoria: "Upper pull horizontal", part: "r", coeff: 0.5, progresja: "kg", skokKg: 2, jednostronne: false });
+  const id = (await api("/api/plany", "POST", { klient: "Jan Przykładowy", wersja: 1 })).zapisany.id;
+  const { plan } = (await api(`/api/plany/${id}`)).zapisany;
+  plan.sloty[0].cwiczenieId = cwiczenie.id;
+  await api(`/api/plany/${id}`, "PUT", { plan, dataStartu: null, status: "szkic" });
+
+  const s = await (await przegladarka.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2,
+    locale: "pl-PL" })).newPage();
+  const otworzPlan = async () => {
+    await s.goto(adres, { waitUntil: "networkidle" });
+    await s.locator("#lista-klientow button", { hasText: "Otwórz" }).click();
+    await s.locator("#lista-cykli button", { hasText: "Otwórz" }).click();
+    await s.waitForSelector("#ekran-plan:not(.ukryty)");
+    await s.waitForTimeout(400);
+  };
+  const wiersz = s.locator(`#dni tr[data-position="${plan.sloty[0].positionId}"]`);
+  const przyciskW = wiersz.locator("button.mikro", { hasText: /^W$/ });
+  /** Kawałek wiersza od lewej albo od prawej — cały wiersz w PDF-ie byłby nieczytelny. */
+  const zrzutWiersza = async (nazwa: string, strona: "lewa" | "prawa", szerokosc: number) => {
+    await ustaw(wiersz, 300);
+    const png = join(ROBOCZY, `${nazwa}.png`);
+    const r = await wiersz.boundingBox();
+    await s.screenshot({ path: png, clip: {
+      x: strona === "lewa" ? r.x : r.x + r.width - szerokosc, y: r.y - 26, width: szerokosc, height: r.height + 34 } });
+    zrzuty.set(nazwa, png);
+    await bezZnacznikow(s);
+  };
+
+  await otworzPlan();
+  await ustaw(wiersz, 300);
+  await zaznacz(s, przyciskW, "ramka");
+  await zrzutWiersza("w-przycisk", "lewa", 330);
+  await przyciskW.click();
+  await s.fill('[name="widelki-od"]', "8");
+  await s.fill('[name="widelki-do"]', "12");
+  await s.fill('[name="widelki-start"]', "20");
+  await s.waitForTimeout(700);
+  const okienko = join(ROBOCZY, "w-okienko.png");
+  await s.locator("#modal > *").first().screenshot({ path: okienko });
+  zrzuty.set("w-okienko", okienko);
+  await s.locator("#modal button", { hasText: /^Włącz$/ }).click();
+  await s.waitForTimeout(700);
+
+  await api(`/api/plany/${id}`, "PUT", { status: "wysłany" });
+  const { token, sciezka } = await api(`/api/plany/${id}/link`, "POST");
+  const wpisz = (tydzien: number) => {
+    const { kg, powt } = PRZYKLAD_WIDELEK[tydzien - 1]!;
+    return api(`/api/klient/${token}/odczucie`, "POST", { positionId: plan.sloty[0].positionId, tydzien,
+      serie: powt.map((powtorzenia) => ({ ciezar: kg, powtorzenia })) });
+  };
+  const telefon = await (await przegladarka.newContext({ ...TELEFON, colorScheme: "light" })).newPage();
+  const zrzutKarty = async (nazwa: string) => {
+    await telefon.goto(`${adres}${sciezka}`, { waitUntil: "networkidle" });
+    await telefon.click("#nastepny-trening");
+    await telefon.click("#prowadz");
+    await telefon.waitForSelector("#panel .cel-widelek");
+    await telefon.waitForTimeout(300);
+    const r = await telefon.locator("#panel .cel-widelek").boundingBox();
+    const png = join(ROBOCZY, `${nazwa}.png`);
+    await telefon.screenshot({ path: png, clip: { x: 0, y: r.y - 200, width: 390, height: 480 } });
+    zrzuty.set(nazwa, png);
+  };
+  for (let t = 1; t <= 4; t++) {
+    await wpisz(t);
+    await api(`/api/klient/${token}/dzien`, "POST", { dzien: 1, tydzien: t });
+    if (t === 1) await zrzutKarty("w-telefon-zwykly");
+  }
+  await zrzutKarty("w-telefon-podwyzka");
+
+  await otworzPlan();
+  await s.locator("#ekran-plan button:visible", { hasText: /^T5/ }).first().click();
+  await s.waitForTimeout(300);
+  const { ciezar } = (await api(`/api/plany/${id}`)).wynik.tygodnie[4].sloty[0];
+  if (ciezar !== PRZYKLAD_WIDELEK[4]!.kg) throw new Error(`Przykład mówi co innego niż aplikacja: T5 ${ciezar} kg`);
+  await zrzutWiersza("w-podwyzka", "prawa", 330);
+}
+
+const htmlTrenera = () => {
+  const obraz = (nazwa: string, podpis: string, klasa = "") =>
+    `<figure class="${klasa}"><img src="${dataUrl(zrzuty.get(nazwa)!)}"><figcaption>${podpis}</figcaption></figure>`;
+  return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Instrukcja trenera — CraftMyPlan</title><style>
+    @page { size: A4; margin: 14mm 17mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1B1E27; font: 10.5pt/1.4 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .nad { color: #1F3FD8; font-weight: 700; font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 1mm 0 2mm; font-size: 23pt; line-height: 1.15; }
+    h2 { margin: 5mm 0 1.5mm; font-size: 14pt; break-after: avoid; }
+    p { margin: 0 0 2mm; } ul, ol { margin: 0 0 2mm; padding-left: 6mm; } li { margin-bottom: 1mm; }
+    table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; break-inside: avoid; }
+    th, td { text-align: left; padding: 1.6mm 2.5mm; border-bottom: 1px solid #D9DCE6; vertical-align: top; }
+    td:first-child { min-width: 27mm; }
+    th { font-size: 9pt; color: #5B6275; background: #F3F5FB; }
+    tr.wazny td { background: #EEF2FF; }
+    figure { margin: 3mm 0; break-inside: avoid; } img { display: block; width: 100%; border: 1px solid #D9DCE6; border-radius: 3mm; }
+    figcaption { margin-top: 1mm; font-size: 9pt; color: #5B6275; }
+    .para { display: flex; gap: 6mm; align-items: flex-start; break-inside: avoid; }
+    .para figure { flex: 1 1 0; } .para .waski { flex-grow: 2; } .para .szeroki { flex-grow: 3; }
+    .ramka { padding: 3mm 4mm; background: #FFF6DE; border-left: 1.2mm solid #E0A100; border-radius: 1.5mm; break-inside: avoid; }
+    .ramka p:last-child { margin: 0; }
+  </style></head><body>
+  <div class="nad">CraftMyPlan · instrukcja trenera</div>
+  <h1>Widełki (przycisk „W”)</h1>
+  <p><b>Najpierw powtórzenia, potem ciężar.</b> Zamiast jednej liczby powtórzeń ćwiczenie ma zakres, np. 8–12. Klient trzyma
+    ten sam ciężar i dokłada powtórzenia. Gdy we wszystkich seriach zrobi 12, aplikacja sama dołoży ciężar.</p>
+
+  <div class="ramka"><p><b>Warunek: klient wpisuje powtórzenia w każdej serii.</b> Aplikacja zna tylko to, co wpisał.
+    Gdy nic nie wpisze, ciężar stoi w miejscu. W ostatniej serii pole nigdy nie podpowiada góry
+    zakresu, więc samo zatwierdzanie nie da podwyżki.</p></div>
+
+  <h2>Kiedy używać</h2>
+  <ul>
+    <li>Gdy o dołożeniu ciężaru ma decydować wynik klienta, a nie numer tygodnia.</li>
+    <li>Gdy najmniejszy skok ciężaru jest duży, np. przy hantlach. Klient dochodzi do niego powtórzeniami.</li>
+    <li>Gdy nie znasz 1RM. Wystarczy wpisać ciężar startowy.</li>
+  </ul>
+  <p>Przycisk „W” jest tylko przy ćwiczeniach na kilogramy, także z dodatkowym ciężarem. Nie ma go przy dwuboju, masie ciała,
+    czasie, asyście, gumie i ciężarze ustawianym ręcznie.</p>
+
+  <h2>Jak włączyć</h2>
+  <ol>
+    <li>W wierszu ćwiczenia kliknij <b>„W”</b>.</li>
+    <li>Wpisz zakres: <b>Od</b> i <b>Do</b>. Aplikacja podpowiada 4–6 przy boju głównym, 6–10 przy pozostałych złożonych i 8–12 przy izolacjach.</li>
+    <li><b>Ciężar startowy</b> możesz zostawić pusty. Policzy się wtedy z 1RM. Bez 1RM klient dobierze go w pierwszej serii.</li>
+    <li>Kliknij <b>„Włącz”</b>. Jeśli plan jest już wysłany, kliknij jeszcze na górze <b>„✓ Zatwierdź — pokaż klientowi”</b>.</li>
+  </ol>
+  <div class="para">
+    ${obraz("w-przycisk", "Przycisk „W” w wierszu ćwiczenia.", "waski")}
+    ${obraz("w-okienko", "Okienko po kliknięciu „W”.", "szeroki")}
+  </div>
+  <p><b>W środku cyklu</b> widełki działają od pierwszego niezrobionego tygodnia i od ciężaru, na którym klient ostatnio pracował.</p>
+  <p>Każdy tydzień dostaje 3 serie i RPE 8. Możesz je zmienić w tabeli jak zwykle. Gdy zakres jest za wąski na skok ciężaru,
+    okienko podpowie szerszy. To tylko rada, możesz ją pominąć.</p>
+
+  <h2>Przykład: 3 serie po 8–12, start 20 kg, skok 2 kg</h2>
+  <table><tr><th>Tydzień</th><th>Ciężar</th><th>Klient zrobił</th><th>Co dalej</th></tr>
+    ${PRZYKLAD_WIDELEK.map((t, i) => `<tr${i === 3 ? ' class="wazny"' : ""}><td>T${i + 1}</td><td>${t.kg} kg</td>`
+      + `<td>${t.powt.join(", ")}</td><td>${t.dalej}</td></tr>`).join("")}
+  </table>
+  <div class="para">
+    ${obraz("w-podwyzka", "T5 w konsoli. Pod ciężarem jest powód: w T4 były 3 serie po 12. Dopisek „od wyniku” znaczy, że ciężar może się jeszcze zmienić, bo wcześniejszy tydzień nie jest zrobiony.")}
+    ${obraz("w-telefon-zwykly", "Telefon klienta w T2: cel na dziś.")}
+    ${obraz("w-telefon-podwyzka", "Telefon klienta w T5: po podwyżce.")}
+  </div>
+
+  <h2>Co zrobi aplikacja</h2>
+  <table><tr><th>Wynik klienta</th><th>Następny tydzień</th></tr>
+    <tr><td>Wszystkie serie na górze zakresu</td><td>Więcej kilogramów o jeden skok, powtórzenia od dołu zakresu.</td></tr>
+    <tr><td>Pierwsza seria poniżej dołu zakresu</td><td>Mniej kilogramów. Wyjątek: zaraz po podwyżce może zabraknąć 1–2 powtórzeń i ciężar zostaje.</td></tr>
+    <tr><td>Wszystko pomiędzy</td><td>Ten sam ciężar, cel o 1 powtórzenie wyżej w każdej serii.</td></tr>
+    <tr><td>Klient sam wziął inny ciężar</td><td>Dalej liczy się od tego ciężaru.</td></tr>
+  </table>
+
+  <h2>Co robią oceny klienta</h2>
+  <table><tr><th>Ocena</th><th>Następny tydzień</th></tr>
+    <tr><td><b>OK</b> albo nic</td><td>Decyduje sam wynik, jak w tabeli wyżej.</td></tr>
+    <tr><td><b>Za trudne</b></td><td>Wstrzymuje podwyżkę. Drugi raz z rzędu na tym samym ciężarze: mniej kilogramów.</td></tr>
+    <tr><td><b>Za łatwe</b></td><td>Cel o 2 powtórzenia wyżej zamiast o 1. Sama ocena nie podnosi ciężaru w następnym tygodniu.</td></tr>
+  </table>
+  <p>Ocena w trakcie treningu zmienia też następną serię: powtórzenia, a na krańcu zakresu ciężar.</p>
+
+  <h2>Jak zmienić albo wyłączyć</h2>
+  <ul>
+    <li><b>Zakres:</b> kliknij „W” albo zakres w kolumnie „Powt.”, popraw i kliknij „Zapisz”.</li>
+    <li><b>Ciężar:</b> wpisz go w tabeli, w najbliższym niezrobionym tygodniu. Dalej liczy się to, co klient zrobi.</li>
+    <li><b>Wyłączenie:</b> „W” → „Wyłącz”. Zrobione tygodnie zostają, a dalej wraca plan sprzed włączenia, z ciężarem liczonym z 1RM. Sprawdź te ciężary przed zatwierdzeniem.</li>
+    <li><b>Nowy cykl:</b> widełki przechodzą same i zaczynają od ciężaru, który wyszedł po ostatnim treningu.</li>
+  </ul>
+  </body></html>`;
+};
+
+async function zrobInstrukcjeTrenera(przegladarka: any, srodowisko: Srodowisko): Promise<void> {
+  await zrzutyWidelek(przegladarka, srodowisko);
+  const s = await przegladarka.newPage();
+  // Zakres „8–12” nie może się łamać na końcu wiersza.
+  await s.setContent(htmlTrenera().replace(/(\d)–(\d)/g, "$1\u2060–\u2060$2"), { waitUntil: "load" });
+  await s.pdf({ path: PDF_TRENERA, preferCSSPageSize: true, printBackground: true });
+}
+
 try {
-  mkdirSync(WYJSCIE, { recursive: true });
+  if (!TRENER) mkdirSync(WYJSCIE, { recursive: true });
   await zKonsola(PORT, async (przegladarka, srodowisko) => {
+    if (TRENER) return zrobInstrukcjeTrenera(przegladarka, srodowisko);
     await zrobZrzuty(przegladarka, srodowisko);
     zapiszEkrany();
     const plansze = await zrobPlansze(przegladarka);
     zrobFilm(plansze);
   });
-  console.log(`Gotowe: ${WYJSCIE}`);
+  console.log(`Gotowe: ${TRENER ? PDF_TRENERA : WYJSCIE}`);
 } finally {
   if (!process.env.INSTRUKCJA_ZOSTAW) rmSync(ROBOCZY, { recursive: true, force: true });
   else console.log(`Pliki robocze: ${ROBOCZY}`);

@@ -89,7 +89,9 @@ export function bladKsztaltuPlanu(plan: unknown): string | null {
       const zly = bladWidelek(slot.widelki);
       if (zly) return `${gdzie}: ${zly}`;
     }
-    if (slot.przedWidelkami != null && !jestObiektem(slot.przedWidelkami)) {
+    if (slot.przedWidelkami != null && (!jestObiektem(slot.przedWidelkami)
+        || !Object.values(slot.przedWidelkami).every((x: any) => jestObiektem(x)
+          && ["serie", "powtorzenia", "rpe"].every((p) => x[p] == null || (jestLiczba(x[p]) && x[p] >= 0 && x[p] <= 1000))))) {
       return `${gdzie}: stan sprzed widełek jest uszkodzony`;
     }
     // Uwaga trenera do ćwiczenia (30.10.2026) — klient widzi ją przy ćwiczeniu.

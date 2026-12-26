@@ -1,4 +1,4 @@
-# Do zrobienia — stan na 25.12.2026
+# Do zrobienia — stan na 26.12.2026
 
 Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została sprawdzona w kodzie: to, co okazało się zrobione, tu nie trafiło. Numery w nawiasach to punkty w [`04-roadmapa.md`](04-roadmapa.md).
 
@@ -13,6 +13,8 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 | Co | Stan | Dlaczego |
 |---|---|---|
+| **Widełki („W”) — zgoda na wgranie** | gotowe na osobnej gałęzi, **do decyzji trenera** | Nowy sposób progresji (214). Klienci zobaczą go dopiero po „ok” trenera. |
+| **Kopiowanie tygodnia („»”) i „wpisz progresję” zmieniają ciężary klienta** | otwarte, błąd, **do decyzji trenera** | Gdy klient wziął w T1 inny ciężar niż w planie, plan zapamiętuje to przy T1. „»” kopiuje ten znak na inne tygodnie: ciężar rośnie co tydzień, choć klient dał jeden sygnał (w próbie 82,5 kg zamiast 75). „wpisz progresję” go kasuje: podwyżka znika (72,5 zamiast 75) albo liczy się drugi raz (87,5 zamiast 82,5). Dotyczy planów, w których klient już trenuje. Kod: `skopiujTydzien` i `wlasneTygodnia` w `silnik/src/progresja.ts` pomijają pola `sygnalCiezaru` i `wliczoneW1RM`. Zmiana dotyka obliczeń, więc czeka na zgodę. |
 | **Nagrania w kopii zapasowej** | otwarte | Kopie automatyczne obejmują samą bazę. Nagrania są w kopii tylko wtedy, gdy trener kliknie „Pobierz nagrania”. |
 | **Dostęp klienta przez sam link** | otwarte, **do decyzji trenera** | Link bez hasła przyjęto, gdy otwierał tylko plan. Teraz otwiera też notatki i nagrania klienta (157–160). |
 | **Wersja testowa przed klientami** | otwarte, **do decyzji trenera** | Osobne miejsce do sprawdzenia zmiany, zanim zobaczą ją klienci (13, „Cztery rzeczy do przypomnienia”). 25.09.2026 trener zostawił obecny sposób. |
@@ -53,6 +55,7 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 - „Podmień od początku” zostawia przy nowym ćwiczeniu sygnał ciężaru z poprzedniego.
 - Dwa komunikaty w telefonie mówią o tygodniach 1–6, choć plan może mieć 12.
 - `narzedzia/sprawdz-kolko.ts` woła nieistniejącą już trasę eksportu.
+- `npm run instrukcja` (instrukcja dla klientów) zatrzymuje się na zrzucie przerwy: licznik przerw jest teraz domyślnie wyłączony. Opublikowana instrukcja działa, ale nadal mówi „Przerwa liczy się sama”. Wersja dla trenera (`-- trener`) działa.
 
 **Większe kroki, świadomie odłożone**
 

@@ -560,7 +560,7 @@ const WZORY = [
   [/^Nowy ciężar: (.+) kg \(było (.+)\)\. Powtórzeń będzie mniej, celuj w co najmniej (\d+)\.$/,
     "New weight: $1 kg (was $2). You'll do fewer reps — aim for at least $3."],
   [/^Lżej niż ostatnio: (.+) kg\. Wróć do zakresu (\S+)\.$/, "Lighter than last time: $1 kg. Get back into the $2 range."],
-  [/^Masz zakres powtórzeń: (\S+)\. Trzymaj ten sam ciężar i z treningu na trening próbuj zrobić trochę więcej powtórzeń\.(?: Kończ serię, gdy zosta(?:ły|ło) Ci mniej więcej (\S+) w zapasie\.)?$/,
+  [/^Masz zakres powtórzeń: (\S+)\. Trzymaj ten sam ciężar i z treningu na trening próbuj zrobić trochę więcej powtórzeń\.(?: Kończ serię, gdy zosta(?:ją|je) Ci mniej więcej (\S+) w zapasie\.)?$/,
     (_, zakres, zapas) => `Your rep range is ${zakres}. Keep the same weight and try to do a few more reps from workout to workout.`
       + (zapas ? ` Stop the set when you have about ${zapas} left in reserve.` : "")],
   [/^Powtórzenia mogą spadać z serii na serię, np\. (.+)\. To normalne\.$/, "Reps may drop from set to set, e.g. $1. That's normal."],
