@@ -103,10 +103,14 @@ export function zakresWidelek(w: Widelki, naprzemienne = false): { od: number; d
   return { od, do: gora, srodek: naprzemienne ? srodek - (srodek % 2) : srodek };
 }
 
-/** Ustawienie widełek, które obejmuje ten tydzień. Deload — to samo co ostatni tydzień roboczy. */
+/**
+ * Ustawienie widełek, które obejmuje ten tydzień. Deload — to samo co ostatni
+ * tydzień roboczy, chyba że widełki są już wyłączone: wtedy idzie zwykłym planem,
+ * bo „Wyłącz” oddało mu jego liczby.
+ */
 export function odcinekWidelek(slot: SlotPlanu, tydzien: number, plan?: { tygodni?: unknown }): Widelki | undefined {
   const w = slot.widelki;
-  if (!w) return undefined;
+  if (!w || (tydzien === TYDZIEN_DELOADU && w.doTygodnia !== undefined)) return undefined;
   const t = tydzien === TYDZIEN_DELOADU ? tygodnieRobocze(plan).at(-1)! : tydzien;
   if (numerRoboczy(t) === null) return undefined;
   return [w, ...(w.wczesniejsze ?? [])].find((o) =>
@@ -351,7 +355,7 @@ function bezKilogramow(slot: SlotPlanu, klucz: string): boolean {
  *
  * Wyłączone w tym cyklu wracają na dwa sposoby: bez `odTygodnia` — ten sam
  * przebieg biegnie dalej; z nim — nowy odcinek, bo klient w międzyczasie
- * trenował zwykłym planem.
+ * trenował zwykłym planem albo zakres jest inny niż w zrobionych tygodniach.
  */
 export function wlaczWidelki(
   slot: SlotPlanu, ustawienie: { od: number; do: number; startKg?: number; startCwiczenie?: string },

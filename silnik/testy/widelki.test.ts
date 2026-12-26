@@ -291,6 +291,23 @@ describe("po niezależnym sprawdzeniu", () => {
     assert.deepEqual(c, Array(6).fill(c[0]));
   });
 
+  test("wyłączone po ostatnim tygodniu: deload i nowy cykl mają liczby trenera", () => {
+    const przed = slot("X-2", undefined);
+    delete przed.widelki;
+    przed.tygodnie = { 7: { serie: 2, powtorzenia: 5, rpe: 6 } } as never;
+    const max = { serieMaksymalne: [{ cwiczenieId: "X-2", ciezar: 60, powtorzenia: 1 }], deload: true };
+    const deload = (x: SlotPlanu) => { const d = tydzienWyliczony(licz(plan(x, max)), 7)!.sloty[0]!; return [d.serie, d.powtorzenia, d.rpe, d.ciezar]; };
+    const wl = wlaczWidelki(przed, { od: 8, do: 12, startKg: 20 }, {});
+    for (const t of [1, 2, 3, 4, 5, 6] as const) {
+      wl.tygodnie![t] = { wynikWidelek: { cwiczenieId: "X-2", serie: [10, 9, 8].map((powtorzenia) => ({ ciezar: 20, powtorzenia })) } };
+    }
+    const wyl = wylaczWidelki(wl, 6);
+    assert.deepEqual(deload(wyl), deload(przed));
+    const nowy = widelkiOdPoczatku(wyl, {});
+    assert.deepEqual(nowy.tygodnie![7], przed.tygodnie![7]);
+    assert.equal(nowy.widelki, undefined);
+  });
+
   test("podmiana na ćwiczenie bez kilogramów: serie trenera wracają od razu i przeżywają „Wyłącz”", () => {
     const przed = slot("X-2", undefined);
     przed.tygodnie = { 5: { serie: 5 }, 6: { serie: 5 } } as never;

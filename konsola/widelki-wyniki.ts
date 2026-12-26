@@ -82,10 +82,14 @@ function klientWWidelkach(plan: Plan, slot: SlotPlanu): boolean {
   return tygodnieRobocze(plan).some((t) => slot.tygodnie?.[t]?.wynikWidelek && odcinekWidelek(slot, t, plan) === slot.widelki);
 }
 
-/** Wyłączone w tym cyklu, a klient zrobił potem trening zwykłym planem — kolejne „Włącz” zaczyna od nowa. */
-function nowyOdcinek(slot: SlotPlanu, ostatni: Tydzien | null): boolean {
-  const koniec = slot.widelki?.doTygodnia;
-  return koniec !== undefined && ostatni !== null && kolejnosc(ostatni) > kolejnosc(koniec);
+/**
+ * Wyłączone w tym cyklu, a potem klient trenował zwykłym planem albo trener daje
+ * inny zakres — kolejne „Włącz” zaczyna od nowa, zrobione tygodnie zostają swoje.
+ */
+function nowyOdcinek(slot: SlotPlanu, ostatni: Tydzien | null, zakres: { od: number; do: number }): boolean {
+  const { doTygodnia: koniec, od, do: gora } = slot.widelki ?? {};
+  return koniec !== undefined && ostatni !== null
+    && (kolejnosc(ostatni) > kolejnosc(koniec) || od !== zakres.od || gora !== zakres.do);
 }
 
 /**
@@ -120,7 +124,7 @@ export function ustawWidelki(
       ...(cwiczenie.id !== slot.cwiczenieId ? { startCwiczenie: cwiczenie.id } : {}) };
   };
   const w = slot.widelki;
-  if (w && !nowyOdcinek(slot, ostatni)) {
+  if (w && !nowyOdcinek(slot, ostatni, zakres)) {
     // Klient już trenuje w widełkach: ciężar startowy ma swoje za sobą.
     return podmien(wlaczWidelki(slot, klientWWidelkach(plan, slot)
       ? { od: zakres.od, do: zakres.do, startKg: w.startKg, startCwiczenie: w.startCwiczenie }

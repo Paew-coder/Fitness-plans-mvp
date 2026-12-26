@@ -2861,7 +2861,7 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
       poT4.serie === "20×12 20×12 20×11" && (await wT(4)).kg === 20 && (await wT(5)).kg === 20, `${poT4.serie} → T5 ${(await wT(5)).kg} kg`);
     await otworzDzienW(5);
     sprawdz("zwykły tydzień: „Ostatnio … Dziś spróbuj …” i wszystko mieści się na telefonie",
-      (await kartaW.locator(".cel-widelek").innerText()) === "Ostatnio 12 · 12 · 11. Dziś spróbuj 12 · 12 · 12."
+      (await kartaW.locator(".cel-widelek").innerText()).replaceAll("\u00a0", " ") === "Ostatnio 12 · 12 · 11. Dziś spróbuj 12 · 12 · 12."
         && await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       await kartaW.locator(".cel-widelek").innerText());
     sprawdz("widełki na telefonie bez błędów w przeglądarce", bledyW.length === 0, bledyW.slice(0, 2).join(" | "));

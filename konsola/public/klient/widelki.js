@@ -101,7 +101,8 @@ function zostaly(rpe) {
 export function blokWidelek(c) {
   const blok = el("div", "widelki-klienta");
   const cel = celWidelek(c);
-  if (cel) blok.append(el("p", "cel-widelek", cel));
+  // Twarde spacje: „11 · 10 · 9” nie rozpada się na dwie linie.
+  if (cel) blok.append(el("p", "cel-widelek", cel.replaceAll(" · ", "\u00a0·\u00a0")));
   const { od, do: gora, krok } = c.widelki;
   const d = el("details", "rpe jak-widelki");
   d.append(el("summary", "", "Jak działają widełki?"));

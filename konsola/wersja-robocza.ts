@@ -40,6 +40,13 @@ export function kanonicznie(x: unknown): string {
     : v));
 }
 
+/** Czy to ten sam plan. Pusty tydzień (`"1": {}`) i jego brak to to samo — inaczej pasek „Zatwierdź” wisiałby bez żadnej zmiany. */
+export function tenSamPlan(a: Plan, b: Plan): boolean {
+  const bezPustych = (p: Plan) => kanonicznie({ ...p, sloty: (p.sloty ?? []).map(({ tygodnie, ...s }) => ({
+    ...s, tygodnie: Object.fromEntries(Object.entries(tygodnie ?? {}).filter(([, t]) => t && Object.keys(t).length)) })) });
+  return bezPustych(a) === bezPustych(b);
+}
+
 export const naKlienta = (mapa: MapaPozycji, pozycjaTrenera: string) => mapa[pozycjaTrenera] ?? pozycjaTrenera;
 
 export function odwrocMape(mapa: MapaPozycji): MapaPozycji {

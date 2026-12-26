@@ -2448,7 +2448,7 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
     await s.waitForFunction(() => /^Skok/.test(document.querySelector(".widelki-uwaga")?.textContent ?? ""), null, { timeout: 4000 }).catch(() => null);
     const uwagaW = await s.locator(".widelki-uwaga").innerText();
     sprawdz("„W”: okienko proponuje 6–10, a przy 8–10 od 20 kg ostrzega o za wąskim zakresie — i nic jeszcze nie zapisuje",
-      proponowane === "6–10" && /^Skok 2,5 kg przy 20,0 kg to dużo: .*np\. \d+–10\.$/.test(uwagaW)
+      proponowane === "6–10" && /^Skok 2,5 kg przy 20 kg to dużo: .*np\. \d+–10\.$/.test(uwagaW)
         && JSON.stringify(await slotW()) === przedW, `${proponowane} · ${uwagaW}`);
     await s.fill('[name="widelki-do"]', "12");
     await kliknijWOkienku("Włącz");

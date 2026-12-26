@@ -253,6 +253,35 @@ describe("widełki — trasy serwera", () => {
     assert.equal((await ciezary(planId))[3], 90, "klient już zaczął — start niczego nie zmienia");
   });
 
+  test("inny zakres po wyłączeniu nie rusza zrobionych tygodni; włącz i wyłącz bez treningu niczego nie zmienia", async () => {
+    const { planId, token } = await nowyPlan();
+    await seria(token, 1, 60, [10, 9, 8]);
+    await seria(token, 2, 60, [11, 10, 10]);
+    await wlacz(planId, null);
+    await ok(`/api/plany/${planId}/zatwierdz`, "POST");
+    const przed = await obraz(planId);
+    await wlacz(planId, { od: 4, do: 6 });
+    const w = await obraz(planId);
+    const tydz = (o: any, i: number) => { const x = o.wynik.tygodnie[i].sloty[0]; return [x.serie, x.powtorzenia, x.ciezar, x.widelki?.od, x.widelki?.do]; };
+    for (const i of [0, 1]) assert.deepEqual(tydz(w, i), tydz(przed, i), `T${i + 1}`);
+    assert.deepEqual(tydz(w, 2), [3, 5, 60, 4, 6]);
+    await wlacz(planId, null);
+    const po = await obraz(planId);
+    assert.deepEqual(po.zapisany.plan, przed.zapisany.plan);
+    assert.equal(po.zmianyDlaKlienta, null);
+  });
+
+  test("trening dokładnie według planu, potem „W” i „Wyłącz” — pasek „Zatwierdź” znika", async () => {
+    const { planId, token } = await nowyPlan({ widelki: null });
+    const t1 = (await naTelefonie(token, 1));
+    await seria(token, 1, t1.ciezar, Array(t1.serie).fill(t1.powtorzenia));
+    assert.equal((await obraz(planId)).zmianyDlaKlienta, null);
+    await wlacz(planId, { od: 8, do: 12 });
+    assert.equal((await obraz(planId)).zmianyDlaKlienta.liczba, 1);
+    await wlacz(planId, null);
+    assert.equal((await obraz(planId)).zmianyDlaKlienta, null);
+  });
+
   test("włączone i wyłączone przy innej czekającej zmianie nie zostawia zmiany bez treści", async () => {
     const { planId, token } = await nowyPlan({ widelki: null, zmien: (p) => { p.sloty[1].cwiczenieId = "EX-0010"; } });
     await seria(token, 1, 60, [8, 8, 8]);

@@ -22,7 +22,7 @@ import { zWynikamiWidelek } from "./widelki-wyniki.ts";
 import { katalog } from "../silnik/src/katalog.ts";
 import { nastepnyCiezarWidelek, widelkiOdPoczatku } from "../silnik/src/widelki.ts";
 import {
-  bezPrzestawien, bezWpisowKlienta, kanonicznie, naKlienta, odwrocMape, przeniesWpisyKlienta, przestaw,
+  bezPrzestawien, bezWpisowKlienta, naKlienta, odwrocMape, przeniesWpisyKlienta, przestaw, tenSamPlan,
   type MapaPozycji,
 } from "./wersja-robocza.ts";
 
@@ -570,7 +570,7 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
       // Zapis trenera. Plan, który klient już ma (wysłany albo zakończony),
       // zmienia się dopiero po zatwierdzeniu — pierwsza zmiana odkłada kopię.
       const uKlienta = byl && byl.status !== "szkic";
-      if (!planKlienta && uKlienta && kanonicznie(pelny.plan) !== kanonicznie(JSON.parse(byl.plan_json))) {
+      if (!planKlienta && uKlienta && !tenSamPlan(pelny.plan, JSON.parse(byl.plan_json))) {
         planKlienta = JSON.parse(byl.plan_json);
         mapa = {};
         zmianyOd = teraz;
@@ -580,7 +580,7 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
       // (jak dotąd: poprawki w szkicu, potem „wysłany” pokazuje wszystko).
       // A gdy trener cofnął wszystkie zmiany, nie ma na co czekać.
       if (planKlienta && (pelny.status === "szkic"
-        || (bezPrzestawien(mapa) && kanonicznie(planKlienta) === kanonicznie(planTrenera)))) {
+        || (bezPrzestawien(mapa) && tenSamPlan(planKlienta, planTrenera)))) {
         planKlienta = null;
       }
     }
