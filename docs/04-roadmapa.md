@@ -1968,6 +1968,17 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Kropki w „Realizacji” stoją teraz w kolejności dni, a dymek mówi, który to dzień i kiedy.
     - Serwer dokłada do `realizacja.tygodnie` listę `dni` (`dzien`, `stan`, `data`); baza i obliczenia bez zmian.
 
+211. **Nowe ćwiczenia w analizie ruchu: martwy ciąg, martwy ciąg rumuński, wykroki, wyciskanie nad głowę** (26.12.2026). Trener: „dodajmy możliwość analizy innych ćwiczeń takich jak martwy ciąg / wykroki itp.”
+    - Każde ma liczenie powtórzeń, własną tabelę, CSV, zapis u klienta i kartę w profilu. Miary i opisy opisuje profil (`tabela` w `ruch/cwiczenia/*.js`), a ekran, CSV i karta czytają je z jednego miejsca — następne ćwiczenie to nowy plik.
+    - Martwy ciąg: start, sztanga na wysokości kolan, wyprost. Rumuński: stanie i najniższy punkt. Wykroki: przednia noga rozpoznawana w każdym powtórzeniu, także na przemian. Wyciskanie: start i góra, odchylenie tułowia, tor dłoni.
+    - Bez ocen „dobrze / źle” — same pomiary. Zaokrąglenia pleców nie widać (model nie ma punktów na kręgosłupie) i ekran to mówi. Gdy talerz zasłania goleń i stopę, zamiast zmyślonych kątów jest „—”; **wykres i tabela „Kąty” tej ochrony nie mają**.
+    - Przysiad, bieg i „Inne ćwiczenie” liczą się dokładnie jak przedtem — porównane liczba po liczbie z poprzednią wersją (badanie trenera).
+    - Sprawdzone na prawdziwych filmach: martwy ciąg, wykroki, wyciskanie. Rumuńskiego na prawdziwym filmie jeszcze nie sprawdzono.
+212. **Wskazówki do przysiadu — wersja testowa** (26.12.2026). Trener: „spróbować dodać automatyczne instrukcje … przykładowo »nie cofaj kolana gdy zaczynasz wstawać z pozycji dolnej«”; najczęstsze błędy: „cofanie kolan, odrywanie pięt, koślawienie kolan i zwiększanie pochylenia tułowia podczas wstawania”.
+    - Panel pod tabelami przysiadu: najważniejsza wskazówka, dlaczego, pomiar w każdym powtórzeniu i przejście do klatki, a niżej — co sprawdzono i czego na tym filmie nie widać. Koślawienie tylko z przodu, reszta z boku. Cofanie kolan razem z pochyleniem tułowia to jedna wskazówka.
+    - Widzi je tylko trener: nie zapisują się u klienta ani w plikach badania; „pokazuj” je wyłącza (warunek „bez wskazówki”). Same reguły, bez AI.
+    - Progi są **wstępne** — dla żadnego z tych błędów nie znaleziono opublikowanej granicy w przysiadzie ze sztangą. Sprawdzone na sztucznych nagraniach ze znanym błędem; na prawdziwych filmach tylko brak fałszywych alarmów. Zasady, źródła i pytania do trenera: [`09-wskazowki-przysiad.md`](09-wskazowki-przysiad.md).
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -33,7 +33,7 @@ Klient dostaje **jeden stały link**, bez konta i hasła. Może dodać go do ekr
 | [`silnik/`](../silnik/README.md) | Same obliczenia: ciężary, progresja, stres, kontrola planu. Nie zna bazy ani internetu. |
 | [`konsola/`](../konsola/README.md) | Serwer, baza danych i ekrany trenera. Serwer pyta silnik o wszystkie liczby. |
 | [`konsola/public/klient/`](../klient/README.md) | Aplikacja klienta w telefonie. Korzysta z tego samego serwera. |
-| [`konsola/public/ruch/`](06-analiza-ruchu.md) | Analiza ruchu. Film liczy się w przeglądarce trenera, bez wysyłania do zewnętrznej usługi. Film z podsumowaniem można zapisać przy kliencie (bieg, przysiad, inne ćwiczenia), a pełną analizę do pliku. |
+| [`konsola/public/ruch/`](06-analiza-ruchu.md) | Analiza ruchu. Film liczy się w przeglądarce trenera, bez wysyłania do zewnętrznej usługi. Film z podsumowaniem można zapisać przy kliencie (bieg, przysiad, martwy ciąg, wykroki, wyciskanie nad głowę, inne), a pełną analizę do pliku. |
 
 Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela wymaga Pythona, a przerabianie nagrań programu `ffmpeg`; oba są w obrazie serwera.
 
@@ -70,6 +70,7 @@ Całość działa na Node 22, bez dodatkowych bibliotek npm. Eksport do Excela w
 | [`README.md`](../README.md) | Uruchomienie na własnym komputerze |
 | [`02-silnik-obliczeniowy.md`](02-silnik-obliczeniowy.md) | Wzory z arkusza (późniejsze zmiany są w roadmapie) |
 | [`06-analiza-ruchu.md`](06-analiza-ruchu.md), [`instrukcja-badania-sztanga.md`](instrukcja-badania-sztanga.md) | Analiza ruchu i badanie przysiadu |
+| [`09-wskazowki-przysiad.md`](09-wskazowki-przysiad.md) | Wskazówki do przysiadu (wersja testowa): zasady, progi, źródła |
 | [`07-filmy-cwiczen.md`](07-filmy-cwiczen.md), [`08-biblioteki-cwiczen.md`](08-biblioteki-cwiczen.md), [`zasady-klasyfikacji.md`](dane/zasady-klasyfikacji.md) | Filmy, biblioteki i zasady opisywania ćwiczeń |
 | [`arkusz/README.md`](../arkusz/README.md) | Poprawki w arkuszu 5.18 |
 | [`01-analiza-zrodel.md`](01-analiza-zrodel.md), [`03-architektura.md`](03-architektura.md), [`05-base44-co-przeniesc.md`](05-base44-co-przeniesc.md) | Historyczne: analiza i projekt sprzed budowy aplikacji |

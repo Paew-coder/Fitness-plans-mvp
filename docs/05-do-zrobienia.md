@@ -34,7 +34,9 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 
 **Analiza ruchu** ([opis](06-analiza-ruchu.md#9-co-dalej))
 
-- Kolejne ćwiczenia: martwy ciąg, wyciskanie, wykroki.
+- Wskazówki do przysiadu: ustawić progi na filmach klientów, na których trener widzi błąd (2–3 z boku, 2–3 z przodu), i poprawić słowa ([pytania](09-wskazowki-przysiad.md)).
+- Martwy ciąg rumuński: sprawdzić na prawdziwym filmie z boku.
+- Kolejne ćwiczenia: wyciskanie na ławce, wiosłowanie, hip thrust.
 - Szkielet na żywo podczas nagrywania.
 - Podpowiedzi AI, zatwierdzane przez trenera.
 
