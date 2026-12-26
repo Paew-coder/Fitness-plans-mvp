@@ -400,7 +400,7 @@ function zBoku(k) {
         : "Gdy kolana od razu się cofają, biodra uciekają w tył i więcej pracy przechodzi z kolan na biodra."
           + (zKolanem.every((w) => w.tulow) ? " Tułów nie pochylił się przy tym ponad próg." : ""),
       srodek: przesuniecieSrodka(k, razem.length ? suma : zKolanem),
-      pomiar: `Od najniższego punktu do ⅓ drogi w górę. Próg: ${progKolan}${razem.length ? `; ${progTulowia}` : ""}.`,
+      pomiar: `Od najniższego punktu do ⅓ drogi w górę${razem.length ? " (tułów do ⅔)" : ""}. Próg: ${progKolan}${razem.length ? `; ${progTulowia}` : ""}.`,
     }, (razem.length ? suma : zKolanem).map(wiersz)));
   }
   if (zTulowiem.length && (razem.length === 0 || !kolanaPrzewazaja)) {
@@ -409,7 +409,7 @@ function zBoku(k) {
       tekst: "Wstając, unoś klatkę i biodra w tym samym tempie — nie pochylaj się bardziej niż w dole.",
       dlaczego: "Biodra idą w górę szybciej niż barki, więc tułów zamiast się prostować, pochyla się jeszcze bardziej. Samo pochylenie w dole nie jest błędem — zależy od budowy ciała." + nawyk(zTulowiem),
       srodek: przesuniecieSrodka(k, razem.length ? suma : zTulowiem),
-      pomiar: `Od najniższego punktu do ⅔ drogi w górę. Próg: ${progTulowia}${razem.length ? `; ${progKolan}` : ""}.`,
+      pomiar: `Od najniższego punktu do ⅔ drogi w górę. Próg: ${progTulowia}${razem.length ? `; do ⅓ drogi ${progKolan}` : ""}.`,
     }, (razem.length ? suma : zTulowiem).map(wiersz)));
   }
   // Stan rzeczy, której nie opisuje własna karta: razem z drugą, w porządku albo nie do sprawdzenia.
