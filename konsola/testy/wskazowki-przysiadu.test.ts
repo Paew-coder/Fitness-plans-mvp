@@ -116,11 +116,11 @@ function zPrzodu(kolana: (n: number, g: number, wGore: boolean) => number, { pow
 }
 
 /** Jak ekran: powtórzenia z tabeli, środek ciężkości z panelu. */
-function policz(sesja: any, { strona = "L", model = "deleva-m" as string | null, obciazenie = null as any, ujecie = undefined as string | undefined, pasmo = [40, 60] } = {}) {
+function policz(sesja: any, { strona = "L", model = "deleva-m" as string | null, obciazenie = null as any, ujecie = undefined as string | undefined, pasmo = [40, 60], progi = {} } = {}) {
   const katy = katySesji(sesja);
   const powtorzenia = PROFIL.przysiad.podsumowanie(sesja, katy, strona, powtorzeniaProfilu(PROFIL.przysiad, katy, strona));
   const srodek = model ? srodekSesji(sesja, { model, konczyny: strona, obciazenie }) : null;
-  const w = wskazowkiPrzysiadu({ sesja, strona, powtorzenia, srodek, ujecie, pasmo });
+  const w = wskazowkiPrzysiadu({ sesja, strona, powtorzenia, srodek, ujecie, pasmo, progi });
   return { ...w, reps: powtorzenia, ids: w.wskazowki.map((x: any) => x.id), stany: Object.fromEntries(w.sprawdzenia.map((x: any) => [x.id, x.stan])),
     teksty: Object.fromEntries(w.sprawdzenia.map((x: any) => [x.id, x.tekst])) };
 }
@@ -184,7 +184,7 @@ describe("1. cofanie kolan na początku wstawania", () => {
   });
 
   test("środek ciężkości ucieka na palce razem z cofnięciem kolan — przy tej samej wskazówce, nie osobno", () => {
-    const w = policz(przysiady({ cofaKolana: () => true, srodek: (_n, g, wGore) => (wGore ? 48 + 11 * Math.sin(Math.PI * Math.min(1, (1 - g) * 1.2)) : 48) }), { pasmo: [40, 50] });
+    const w = policz(przysiady({ cofaKolana: () => true, srodek: (_n, g, wGore) => (wGore ? 48 + 11 * Math.sin(Math.PI * Math.min(1, (1 - g) * 1.2)) : 48) }), { pasmo: [35, 45] });
     assert.deepEqual(w.ids, ["kolana-w-tyl"]);
     assert.match(w.wskazowki[0]!.srodek!, /przesunął się na początku wstawania o \d+% długości stopy w stronę palców/);
     assert.equal(w.stany.srodek, "wskazowka");
@@ -196,6 +196,10 @@ describe("1. cofanie kolan na początku wstawania", () => {
     assert.match(w.wskazowki[0]!.widac, /dopiero pod koniec serii/);
   });
 
+  test("kolana wracają szybko, ale tak samo jak szły w zejściu, a tułów się prostuje — to nie błąd (zwykłe przy dużym ciężarze)", () => {
+    const w = policz(przysiady(), { progi: { kolanoWTyl: 5, kolanoCzescDrogi: 0.1 } });
+    assert.deepEqual(w.ids, []);
+  });
   test("bez stóp nie do sprawdzenia, i mówi dlaczego", () => {
     const w = policz(przysiady({ cofaKolana: () => true, widac: (id) => (/heel|foot/.test(id) ? 0.2 : 0.95) }));
     assert.equal(w.stany["kolana-w-tyl"], "nie");
@@ -208,14 +212,14 @@ describe("1. cofanie kolan na początku wstawania", () => {
 
 describe("2. odrywanie pięt", () => {
   test("pięta w górze w dole przysiadu", () => {
-    const w = policz(przysiady({ pieta: (n, g) => (n !== 2 ? 35 * Math.max(0, (g - 0.5) * 2) : 0) }));
+    const w = policz(przysiady({ pieta: (n, g) => (n !== 2 ? 45 * Math.max(0, (g - 0.5) * 2) : 0) }));
     assert.deepEqual(w.ids, ["piety"]);
     assert.deepEqual(w.wskazowki[0]!.powtorzenia, [1, 3]);
-    assert.match(w.wskazowki[0]!.wiersze[0]!.tekst, /pięta wyżej o [23]\d% długości stopy/);
+    assert.match(w.wskazowki[0]!.wiersze[0]!.tekst, /pięta wyżej o 3\d% długości stopy/);
     wPrzedziale(w.wskazowki[0]!.klatka, w.reps[0]!.poczatek, w.reps[2]!.koniec, "klatka");
   });
-  test("mały ruch pięty (8% stopy) i podniesienie na 2 klatki — bez wskazówki", () => {
-    assert.deepEqual(policz(przysiady({ pieta: (_n, g) => 12 * g })).ids, []);
+  test("stopa płasko: punkt pięty i tak „podjeżdża” (do 21% stopy na prawdziwych filmach) — bez wskazówki; podniesienie na 2 klatki też", () => {
+    assert.deepEqual(policz(przysiady({ pieta: (_n, g) => 24 * g })).ids, []);
     const s = przysiady();
     for (const i of [60, 61]) for (const id of ["left_heel", "right_heel"]) s.klatki[i].p[LANDMARKI.findIndex((l) => l.id === id)][1] -= 40 / H;
     assert.deepEqual(policz(s).ids, []);
@@ -278,6 +282,12 @@ describe("środek ciężkości nad stopą", () => {
   test("stale poza pasmem (błąd punktów, nie ruch) — bez wskazówki", () => {
     assert.deepEqual(policz(przysiady({ srodek: () => 70 })).ids, []);
   });
+  test("środek poza stopą na dłużej (ktoś siada na krześle) — nie oceniane, zamiast wskazówki o piętach", () => {
+    const w = policz(przysiady({ srodek: (_n, g) => 48 - 100 * g }));
+    assert.ok(!w.ids.includes("srodek"));
+    assert.equal(w.stany.srodek, "nie");
+    assert.match(w.teksty.srodek, /krzesło/);
+  });
   test("bez wybranej płci reszta działa, a panel mówi, co odblokuje wybór", () => {
     const w = policz(przysiady({ cofaKolana: () => true }), { model: null });
     assert.deepEqual(w.ids, ["kolana-w-tyl"]);
@@ -285,7 +295,7 @@ describe("środek ciężkości nad stopą", () => {
     assert.match(w.teksty.srodek, /wybierz płeć/);
   });
   test("sztanga na filmie bez kilogramów — nie wnioskuje z samego ciała", () => {
-    const s = przysiady({ srodek: (_n, g) => 48 + 24 * g });
+    const s = przysiady({ srodek: (_n, g) => 44 + 12 * g });
     s.sztanga = { tryb: "naklejka", prog: 0.5, parametry: {} };
     for (const k of s.klatki) k.sztanga = { x: k.p[11][0], y: k.p[11][1], pewnosc: 0.95, zrodlo: "sledzenie" };
     assert.match(policz(s).teksty.srodek, /wpisz jej ciężar i masę ciała/);
@@ -317,7 +327,7 @@ describe("dane nie wystarczają — mówi, czego brakuje", () => {
 
 describe("ogólne zasady", () => {
   test("najwyżej trzy, od najważniejszej; niczego nie dopisuje do sesji (JSON badania bez zmian)", () => {
-    const s = przysiady({ cofaKolana: (n) => n === 1, pieta: (_n, g) => 35 * Math.max(0, (g - 0.5) * 2) });
+    const s = przysiady({ cofaKolana: (n) => n === 1, pieta: (_n, g) => 45 * Math.max(0, (g - 0.5) * 2) });
     const przed = doJSON(s);
     const w = policz(s);
     assert.ok(w.ids.length <= PROGI.najwyzejWskazowek.wartosc);

@@ -18,16 +18,17 @@ Cztery błędy, które trener wskazał jako najczęstsze, i środek ciężkości
 
 | Co | Skąd widać | Kiedy pojawia się wskazówka |
 |---|---|---|
-| Cofanie kolan | z boku | od najniższego punktu do ⅓ drogi bioder w górę kolano cofa się o co najmniej **12% długości stopy** (ok. 3 cm) **i** jest o **8%** bardziej z tyłu niż w zejściu na tej samej wysokości bioder (wystarczy 4%, gdy w tym samym powtórzeniu pochyla się tułów) **albo** ma już za sobą **40%** całego swojego powrotu |
+| Cofanie kolan | z boku | od najniższego punktu do ⅓ drogi bioder w górę kolano cofa się o co najmniej **12% długości stopy** (ok. 3 cm) **i** jest o **8%** bardziej z tyłu niż w zejściu na tej samej wysokości bioder. Gdy w tym samym powtórzeniu pochyla się też tułów, wystarczy 4% albo to, że kolano ma już za sobą **40%** całego powrotu |
 | Pochylenie tułowia przy wstawaniu | z boku | do ⅔ drogi w górę tułów pochyla się o co najmniej **6° bardziej niż w dole** **i** o **4°** bardziej niż w zejściu na tej samej wysokości bioder |
-| Odrywanie pięt | z boku | pięta względem palców wyżej niż w staniu o co najmniej **12% długości stopy** (ok. 3 cm) |
+| Odrywanie pięt | z boku | punkt pięty względem palców wyżej niż w staniu o co najmniej **30% długości stopy** — to oderwanie o ok. 3 cm, bo ok. 20% ten punkt pokazuje i przy stopie płasko (niżej) |
 | Koślawienie kolan | z przodu | w dolnej połowie ruchu rozstaw kolan spada poniżej **0,8** rozstawu stawów skokowych |
-| Środek ciężkości nad stopą | z boku, po wybraniu płci | co najmniej **5% stopy** poza pasmem śródstopia (zwykle 40–60%) **i** co najmniej 5% dalej niż na początku powtórzenia |
+| Środek ciężkości nad stopą | z boku, po wybraniu płci | co najmniej **10% stopy** poza pasmem śródstopia (zwykle 40–60%) **i** co najmniej 5% dalej niż na początku powtórzenia |
 
 Dlaczego tak, a nie prościej:
 
-- **Kolana muszą kiedyś wrócić.** Błędem jest dopiero duże cofnięcie na samym początku. Dlatego liczy się tylko
-  pierwsza ⅓ drogi i porównanie z zejściem: na tej samej wysokości bioder kolano powinno być mniej więcej tam, gdzie było.
+- **Kolana muszą wrócić, a przy dużym ciężarze cofają się szybko także u dobrych zawodników** (van den Tillaar 2020). Dlatego
+  samo „12% stopy” nie wystarcza: rozstrzyga porównanie z zejściem — na tej samej wysokości bioder kolano powinno być
+  mniej więcej tam, gdzie było — albo to, że razem z kolanami pochyla się tułów.
 - **Samo duże pochylenie to nie błąd** — zależy od długości uda i tułowia oraz ruchomości stawu skokowego.
   Liczy się tylko to, czy rośnie przy wstawaniu.
 - **Porównanie tułowia z zejściem** jest potrzebne, bo przy środku ciężkości stale nad stopą tułów i tak pochyla się
@@ -35,6 +36,8 @@ Dlaczego tak, a nie prościej:
 - **Kolana i tułów razem to jeden błąd.** Gdy choć w jednym powtórzeniu widać oba, pokazuje się jedna wspólna wskazówka.
 - **Środek ciężkości to skutek.** Gdy w tym samym powtórzeniu jest już inna wskazówka, panel tylko dopisuje do niej,
   o ile środek się przesunął. Często prawie wcale: kolana idą w tył, a tułów to wyrównuje, pochylając się do przodu.
+- **Środek poza stopą na dłużej niż pół sekundy** nie daje wskazówki, tylko „nie sprawdzone”: tak się nie da ustać, więc ktoś
+  usiadł (krzesło, skrzynia) albo punkty są błędne.
 - Gdy na filmie jest sztanga, liczy się środek ciała z ciężarem. Bez wpisanych kilogramów panel o środku milczy.
 
 **Ochrona przed fałszywym alarmem:** punkt o widoczności poniżej 50% nie bierze udziału; pojedyncze skoki punktu są
@@ -63,6 +66,9 @@ Wskazówki kierują uwagę głównie na zewnątrz („odepchnij podłogę”), b
 - Larsen, Kristiansen, van den Tillaar 2021 — przy ciężarze na 3 powtórzenia pochylenie rosło średnio z 48,6° w dole
   do 51,9° na początku wstawania i 56,4° w najwolniejszym miejscu. Pewien wzrost przy dużym ciężarze jest więc typowy.
   https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.691459/full
+- van den Tillaar i in. 2020 (10 trójboistów, ciężar na 5 powtórzeń) — kąt w stawie
+  skokowym 70° w dole, 74° po ok. 12% i 82° po ok. 40% drogi sztangi w górę. W przeliczeniu kolano cofa się wtedy o ok. 10%
+  i 30% długości stopy (przeliczenie nasze). Między sztangą wysoko i nisko na plecach istotnych różnic nie było. https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2020.604177/full
 - Fry, Smith, Schilling 2003 (czytane streszczenie; 7 osób) — zablokowanie kolan przed wyjściem do przodu: większe
   pochylenie, dużo większy moment w biodrach, mniejszy w kolanach. Badano ułożenie kolan, nie samo cofanie przy
   wstawaniu. PMID 14636100
@@ -81,22 +87,32 @@ Wskazówki kierują uwagę głównie na zewnątrz („odepchnij podłogę”), b
 samym tempie, cała stopa na podłodze, kolana nad palcami. https://pmc.ncbi.nlm.nih.gov/articles/PMC4262933
 
 **Nasze liczby:** wszystkie progi z tabeli. W przeczytanych pracach nie znaleźliśmy gotowego progu dla żadnego z nich;
-6° dla tułowia leży między średnimi wartościami z pracy Larsena (3,3° i 7,8°).
+6° dla tułowia leży między średnimi wartościami z pracy Larsena (3,3° i 7,8°), dlatego
+od 6° panel pisze „blisko progu”, a dopiero od ok. 10° — „wyraźnie powyżej progu”.
 
 ## Na czym progi były sprawdzane
 
-**Żaden próg nie został jeszcze ustawiony na prawdziwym przysiadzie z boku** — nie znaleźliśmy takiego nagrania na
-wolnej licencji. Liczby pochodzą z geometrii i z prób na sztucznej sylwetce (równowaga środka ciężkości, znane błędy,
-drżenie punktów). Z prawdziwych filmów (spoza repozytorium):
+Prawdziwych nagrań z boku mamy mało: **cztery filmy przysiadu do krzesła bez ciężaru, prawdopodobnie jednej osoby, bez
+żadnego z czterech błędów.** Pokazują więc, czy panel nie alarmuje bez powodu — nie pokazują, czy łapie błąd u prawdziwej
+osoby. To sprawdza na razie tylko sztuczna sylwetka. Nie mamy przysiadu ze sztangą dokładnie z boku.
 
-| Film | Co powiedział panel |
+| Film (spoza repozytorium, wolna licencja) | Co powiedział panel |
 |---|---|
-| przysiad z przodu, 3 powtórzenia, kolana na zewnątrz | koślawienie: w porządku (najwęziej 1,14 rozstawu stóp); reszta — „nie widać z przodu” |
-| trzy przysiady pod skosem (35–45°, z przodu i z tyłu) | „film nagrany pod skosem”, bez wskazówek |
-| wykrok w tył z boku (próba, czy punkty z prawdziwego filmu wywołają fałszywy alarm) | kolana najwyżej 6%, tułów najwyżej 2° — bez wskazówki; pięta tylnej nogi — wykryta słusznie |
+| cztery przysiady z boku, 13 powtórzeń | bez wskazówek: kolana najwyżej 3% stopy, tułów najwyżej 3° |
+| przysiad z przodu, 3 powtórzenia, kolana na zewnątrz | koślawienie w porządku (najwęziej 1,14 rozstawu stóp) |
+| przysiady pod skosem i z tyłu, cztery filmy | „film nagrany pod skosem”, bez wskazówek |
+| wykroki z boku (próba punktu pięty: tylna pięta naprawdę jest w górze) | pięta wyżej o 86–92% — wykryta |
 
-Próba na siłę: te same filmy ze skosu policzone tak, jakby były z boku, dały fałszywe wskazówki o piętach (stopy były
-ucięte kadrem) i o środku ciężkości. Dlatego przy skosie panel milczy.
+**Co te filmy zmieniły:**
+
+- **Pięty: próg z 12% na 30%.** Na filmach z boku stopa leży płasko, a punkt pięty z modelu i tak „podjeżdża” o 18–21%
+  długości stopy, gdy goleń się pochyla. Przy 12% panel upominałby prawie każdego. Skutek: małego oderwania pięty
+  ten pomiar nie pokaże.
+- **Środek ciężkości: margines z 5% na 10%** — z tego samego powodu.
+- Progów kolan i tułowia te filmy nie zmieniły.
+
+Próba na siłę: filmy ze skosu policzone tak, jakby były z boku, dały fałszywe wskazówki o piętach i o środku ciężkości.
+Dlatego przy skosie panel milczy.
 
 ## Ograniczenia
 
@@ -116,7 +132,7 @@ ucięte kadrem) i o środku ciężkości. Dlatego przy skosie panel milczy.
    wzrost — czy wtedy próg ma być wyższy?
 3. **Tułów w obie strony:** jeśli ktoś pochyla się tak samo mocno w zejściu i przy wstawaniu, panel nic nie mówi. Tak ma być?
 4. **Sztanga nisko na plecach:** czy cofanie kolan oceniasz wtedy łagodniej? Panel nie wie, gdzie leży sztanga.
-5. **Pięty:** czy ważne jest dopiero 3 cm, czy już samo odciążenie pięty? (Mniejsze zmiany giną w błędzie punktów.)
+5. **Pięty:** panel widzi dopiero wyraźne oderwanie (ok. 3 cm). Czy to wystarczy, czy mniejsze oznaczać samemu na filmie?
 6. **Koślawienie:** czy 0,8 rozstawu stóp to dobra granica? Czy małe zejście kolan do środka na starcie wstawania pomijać?
 7. **Jedno powtórzenie z pięciu:** pokazywać wskazówkę (tak jest teraz, z dopiskiem „tylko w powtórzeniu…”), czy od dwóch?
 8. **Kolejność:** cztery błędy mają teraz równą wagę i wygrywa ten, który widać w większej liczbie powtórzeń.

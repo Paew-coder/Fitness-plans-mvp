@@ -45,19 +45,22 @@ export const PROGI = {
 
   /* ── 1. cofanie kolan ── */
   // Kolana MUSZĄ wrócić — błędem jest dopiero to, że cofają się dużo na samym początku.
-  kolanoWTyl: { wartosc: 12, jednostka: "% stopy", zrodlo: "nasz", skad: "ok. 3 cm przy stopie 27 cm" },
+  kolanoWTyl: { wartosc: 12, jednostka: "% stopy", zrodlo: "nasz", skad: "ok. 3 cm przy stopie 27 cm; samo w sobie zwykłe przy dużym ciężarze, dlatego potrzebny też warunek niżej" },
   // …i są wtedy o tyle bardziej z tyłu niż w zejściu na tej samej wysokości bioder (nie wracają tą samą drogą)…
   kolanoNizWZejsciu: { wartosc: 8, jednostka: "% stopy", zrodlo: "nasz", skad: "ok. 2 cm — ponad drżenie punktów" },
   // Gdy w tym samym powtórzeniu rośnie pochylenie tułowia, wystarczy mniej: to dwa pomiary jednego błędu, a z geometrii
   // cofnięcie kolan o kilka % stopy wymusza kilkanaście stopni pochylenia, żeby środek ciężkości został nad stopą.
   kolanoNizWZejsciuZTulowiem: { wartosc: 4, jednostka: "% stopy", zrodlo: "nasz", skad: "ok. 1 cm; policzone na sylwetce" },
-  // …albo mają już za sobą taką część całego swojego powrotu (ktoś, kto także w dół schodzi głównie biodrami).
+  // …albo — też tylko razem z tułowiem — mają już za sobą taką część całego swojego powrotu (ktoś, kto także w dół schodzi
+  // głównie biodrami). Samo to nie wystarcza: van den Tillaar i in. 2020 — u trójboistów kolana cofają się tyle rutynowo.
   kolanoCzescDrogi: { wartosc: 0.4, jednostka: "powrotu kolana", zrodlo: "nasz",
     skad: "przy równym prostowaniu kolana i biodra na ⅓ drogi w górę kolano ma za sobą ok. ⅕ powrotu (policzone na sylwetce)" },
 
   /* ── 2. pięty ── */
-  pietaWGore: { wartosc: 12, jednostka: "% stopy", zrodlo: "praktyka",
-    skad: "zasada „cała stopa na podłodze” — Myer i in. 2014; liczba nasza, ok. 3 cm" },
+  // Punkt pięty z modelu „podjeżdża”, gdy goleń się pochyla: na czterech prawdziwych filmach z boku, ze stopą płasko
+  // na podłodze, pokazywał bliżej kamery 18–21% stopy. Dlatego próg musi być wyżej — widać dopiero oderwanie o ok. 3 cm.
+  pietaWGore: { wartosc: 30, jednostka: "% stopy", zrodlo: "praktyka",
+    skad: "zasada „cała stopa na podłodze” — Myer i in. 2014; liczba nasza, z czterech filmów ze stopą płasko (do 21%)" },
 
   /* ── 3. koślawienie kolan (z przodu) ── */
   // Rozstaw kolan do rozstawu stawów skokowych w dolnej połowie ruchu.
@@ -73,10 +76,12 @@ export const PROGI = {
 
   /* ── środek ciężkości ── */
   // O tyle poza pasmem śródstopia (pasmo z panelu „Środek ciężkości”, domyślnie 40–60%).
-  srodekPozaPasmem: { wartosc: 5, jednostka: "% stopy", zrodlo: "nasz",
-    skad: "zapas na błąd punktów: 3 cm pomyłki w biodrze to ok. 1 cm środka ciężkości" },
+  srodekPozaPasmem: { wartosc: 10, jednostka: "% stopy", zrodlo: "nasz",
+    skad: "na czterech filmach spokojnego przysiadu z boku środek wychodził na chwilę do 8% poza pasmo — to jeszcze błąd punktów" },
   // …i o tyle dalej niż na początku tego samego powtórzenia (stały błąd punktów to nie ruch).
-  srodekPrzesuniecie: { wartosc: 5, jednostka: "% stopy", zrodlo: "nasz", skad: "jak wyżej" },
+  srodekPrzesuniecie: { wartosc: 5, jednostka: "% stopy", zrodlo: "nasz", skad: "stały błąd punktów to nie ruch" },
+  // Środek ciężkości przed palcami albo za piętą przez tyle czasu: tak się nie da ustać — ktoś siedzi, podpiera się albo punkt jest błędny.
+  pozaStopaS: { wartosc: 0.5, jednostka: "s", zrodlo: "nasz", skad: "fizyka: bez podparcia środek musi być nad stopą" },
 
   /* ── jakość danych ── */
   minFps: { wartosc: 12, jednostka: "kl./s", zrodlo: "nasz", skad: "przy mniejszej liczbie na początek wstawania zostają 2–3 klatki" },
@@ -85,7 +90,7 @@ export const PROGI = {
   // Drżenie punktów: zmiana musi być większa niż tyle odchyleń drżenia w tym powtórzeniu.
   krotnoscSzumu: { wartosc: 3, jednostka: "× drżenie", zrodlo: "nasz", skad: "reguła trzech odchyleń" },
   // „Wyraźnie” — tyle razy powyżej progu; poniżej „blisko progu”.
-  wyraznie: { wartosc: 1.5, jednostka: "× próg", zrodlo: "nasz", skad: "" },
+  wyraznie: { wartosc: 1.7, jednostka: "× próg", zrodlo: "nasz", skad: "dla tułowia ok. 10° — ponad to, co średnio widać przy ciężkiej serii" },
   najwyzejWskazowek: { wartosc: 3, jednostka: "", zrodlo: "nasz", skad: "więcej naraz trudno wykonać" },
 };
 
@@ -347,7 +352,7 @@ function zBoku(k) {
     w.kolanoZejscie = w.kolano && roznica(kol(f.wZejsciu(w.kolano.klatka)), kol(w.kolano.klatka));
     w.kolanaZle = !!w.kolano && w.kolano.wartosc >= w.progKolana
       && (w.kolanoZejscie >= (w.tulowZle ? P.kolanoNizWZejsciuZTulowiem : Math.max(P.kolanoNizWZejsciu, drzKolana))
-        || w.kolano.wartosc >= P.kolanoCzescDrogi * w.powrot);
+        || (w.tulowZle && w.kolano.wartosc >= P.kolanoCzescDrogi * w.powrot));
     return w;
   });
   const wskazowki = [];
@@ -361,7 +366,7 @@ function zBoku(k) {
   const wiersz = (w) => ({ numer: w.p.numer, klatka: w.kolanaZle ? w.kolano.klatka : w.tulow.klatka, ileRazy: razy(w),
     tekst: [w.kolanaZle ? opisKolana(w) : null, w.tulowZle ? opisTulowia(w) : null].filter(Boolean).join(", ") });
   const progKolan = `kolano ${P.kolanoWTyl}% długości stopy w tył i ${P.kolanoNizWZejsciu}% dalej niż w zejściu na tej samej wysokości bioder`
-    + ` (${P.kolanoNizWZejsciuZTulowiem}%, gdy pochyla się też tułów) albo ${l(P.kolanoCzescDrogi * 100)}% całego powrotu kolana`;
+    + `; gdy pochyla się też tułów, wystarczy ${P.kolanoNizWZejsciuZTulowiem}% albo ${l(P.kolanoCzescDrogi * 100)}% całego powrotu kolana`;
   const progTulowia = `tułów ${P.tulowWiecej}° bardziej pochylony niż w dole i ${P.tulowWiecejNizWZejsciu}° bardziej niż w zejściu na tej samej wysokości bioder`;
 
   /*
@@ -431,11 +436,11 @@ function zBoku(k) {
       tekst: "Trzymaj całą stopę na podłodze — pięta zostaje dociśnięta przez cały ruch.",
       dlaczego: "Gdy pięta się odrywa, stoisz tylko na przodzie stopy: podparcie robi się krótsze i trudniej utrzymać środek ciężkości nad śródstopiem.",
       srodek: przesuniecieSrodka(k, reps.filter((r) => piety.some((w) => w.p === r.p)), true),
-      pomiar: `Wysokość pięty względem palców w porównaniu ze staniem. Próg: ${P.pietaWGore}% długości stopy.`,
+      pomiar: `Wysokość pięty względem palców w porównaniu ze staniem. Próg: ${P.pietaWGore}% długości stopy — przy stopie płasko punkt pięty i tak pokazuje w dole do ok. 20%.`,
     }, piety.map((w) => ({ numer: w.p.numer, klatka: w.u.klatka, ileRazy: w.u.wartosc / w.prog,
       tekst: `pięta wyżej o ${l(w.u.wartosc)}% długości stopy` }))));
   } else if (wGore.length) {
-    zapisz("piety", "ok", `pięty zostają na podłodze.${zIlu(wGore.length, powtorzenia.length)}`);
+    zapisz("piety", "ok", `nie widać wyraźnego oderwania (mniejszego niż ok. 3 cm ten pomiar nie pokaże).${zIlu(wGore.length, powtorzenia.length)}`);
   } else zapisz("piety", "nie", BEZ_STOP);
 
   /* Środek ciężkości — skutek; osobna wskazówka tylko tam, gdzie nie ma żadnej z powyższych. */
@@ -484,16 +489,23 @@ function srodekCiezkosci(k, reps, opisane) {
     zapisz("srodek", "nie", "na filmie jest sztanga — wpisz jej ciężar i masę ciała w panelu „Środek ciężkości”");
     return [];
   }
+  let pozaStopa = false;
   const zm = reps.map(({ p, f }) => {
     const znane = zakres(f.poczatek, f.koniec).filter((i) => s.v(i) !== null);
     if (znane.length < 0.7 * (f.koniec - f.poczatek + 1)) return null;
+    const dlugo = Math.max(3, Math.round(P.pozaStopaS * k.fps));
+    if (Math.max(...[(i) => roznica(s.v(i), 100), (i) => roznica(0, s.v(i))].map((d) => utrzymane(d, f.poczatek, f.koniec, dlugo)?.wartosc ?? -1)) > 0) {
+      pozaStopa = true;
+      return null;
+    }
     const wart = znane.map(s.v);
     return { p, f, start: mediana(wart.slice(0, Math.max(3, n))), min: Math.min(...wart), max: Math.max(...wart),
       palce: utrzymane((i) => roznica(s.v(i), pasmo[1]), f.poczatek, f.koniec, 2 * n),
       piety: utrzymane((i) => roznica(pasmo[0], s.v(i)), f.poczatek, f.koniec, 2 * n) };
   }).filter(Boolean);
   if (!zm.length) {
-    zapisz("srodek", "nie", "niepewny w większości klatek (zasłonięte ręce, nogi albo sztanga)");
+    zapisz("srodek", "nie", pozaStopa ? "wychodzi poza stopę na dłużej — tak się nie da ustać bez podparcia (krzesło, skrzynia) albo punkty są błędne"
+      : "niepewny w większości klatek (zasłonięte ręce, nogi albo sztanga)");
     return [];
   }
   const kierunki = ["palce", "piety"].map((strona) => ({ strona, zle: zm.filter((w) => {
