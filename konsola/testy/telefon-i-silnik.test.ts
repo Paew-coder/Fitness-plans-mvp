@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { KROK_ADAPTACJI } from "../../silnik/src/adaptacja.ts";
 import { MALY_CIEZAR_KG, SKOK_MINIMALNY, widocznaZmiana } from "../../silnik/src/ciezar.ts";
 import { mround } from "../../silnik/src/pomocnicze.ts";
+import { wDolWidelek, wGoreWidelek } from "../../silnik/src/widelki.ts";
 import { krokiRampy, SCHEMAT_RAMPY } from "../../silnik/src/rampa.ts";
 
 /** Cała aplikacja klienta naraz — obojętne, w którym pliku stoi funkcja. */
@@ -51,6 +52,17 @@ describe("telefon liczy tak samo jak silnik", () => {
     assert.deepEqual(rozne.slice(0, 10), [], `różnych: ${rozne.length}`);
     assert.equal(poKorekcie(5, -1, 2.5), 4, "przykład trenera: 5 kg „za trudne” → 4 kg");
     assert.equal(MALY_CIEZAR_KG, 10);
+  });
+
+  test("widełki: krok w górę i w dół", () => {
+    const krok = new Function(`${wytnij("const MALY_CIEZAR_KG", ";\n")}${wytnij("const doSkoku", ";\n")}
+      ${wytnij("function krokWidelek(", "\n}\n")} return krokWidelek;`)() as (kg: number, kierunek: number, skok: number) => number;
+    const rozne: string[] = [];
+    for (const kg of ciezary()) for (const skok of SKOKI) {
+      if (krok(kg, 1, skok) !== wGoreWidelek(kg, skok)) rozne.push(`${kg}, skok ${skok} ↑: ${krok(kg, 1, skok)} / ${wGoreWidelek(kg, skok)}`);
+      if (krok(kg, -1, skok) !== wDolWidelek(kg, skok)) rozne.push(`${kg}, skok ${skok} ↓: ${krok(kg, -1, skok)} / ${wDolWidelek(kg, skok)}`);
+    }
+    assert.deepEqual(rozne.slice(0, 10), [], `różnych: ${rozne.length}`);
   });
 
   test("rozgrzewka rampą", () => {

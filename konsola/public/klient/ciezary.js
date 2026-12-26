@@ -7,9 +7,10 @@
  */
 
 import { naCzas, naMasieCiala, pustaSeria, seriaWpisana } from "./opis-serii.js";
-import { el, liczba, okienko } from "./pomocnicze.js";
+import { el, liczba, MALY_CIEZAR_KG, okienko, wZapasie } from "./pomocnicze.js";
 import { prowadzenie } from "./prowadzenie.js";
 import { tydzienWidoku, widok } from "./stan.js";
+import { podpowiedzWidelek } from "./widelki.js";
 
 // ── dobieranie ciężaru według RPE ──────────────────────────────────
 //
@@ -20,15 +21,6 @@ import { tydzienWidoku, widok } from "./stan.js";
 // Cała ta droga stoi na jednym warunku: klient musi wiedzieć, co znaczy
 // „RPE 8". Stąd objaśnienie przy każdym miejscu, w którym ma dobrać ciężar —
 // zwinięte, bo po pierwszym treningu nikt go już nie potrzebuje.
-
-/**
- * Ile powtórzeń w zapasie przy danym RPE: 8 → „2", 7,5 → „2–3".
- * To definicja skali, nie reguła planu — dlatego może stać w telefonie.
- */
-const wZapasie = (rpe) => {
-  const z = 10 - rpe;
-  return Number.isInteger(z) ? String(z) : `${Math.floor(z)}–${Math.ceil(z)}`;
-};
 
 /** Jedno zdanie: jaki ciężar wziąć, żeby zgadzał się z planem. */
 export function jakDobrac(powtorzenia, rpe) {
@@ -67,7 +59,8 @@ export function objasnienieRPE() {
 function wskazowkaDoboru(c) {
   const blok = el("div", "dobor");
   blok.append(el("p", "", `${jakDobrac(c.powtorzenia, c.rpe)} `
-    + "Wpisz, co podniosłeś — z tej serii policzę Twoje ciężary na cały plan."));
+    + (c.widelki ? "Wpisz, co podniosłeś — od tego ciężaru zaczynasz."
+      : "Wpisz, co podniosłeś — z tej serii policzę Twoje ciężary na cały plan.")));
   blok.append(objasnienieRPE());
   return blok;
 }
@@ -151,6 +144,17 @@ export function podpowiedzSerii(c, i, serie) {
   // Ocena „za trudne / za łatwe" przy poprzedniej serii: ta dostaje ciężar
   // ±5 % od tego, co klient właśnie podniósł (trener, 26.09.2026).
   const korekta = prowadzenie?.korekty?.[c.positionId];
+  // Widełki (26.12.2026): własna reguła następnej serii (`widelki.js`).
+  if (c.widelki) {
+    const p = podpowiedzWidelek(c, i, serie, korekta);
+    const zmiana = !wlasna?.ciezar && !wlasna?.powtorzenia && poprzednia?.ciezar ? p : null;
+    return {
+      ciezar: wlasna?.ciezar ?? p.ciezar, powtorzenia: wlasna?.powtorzenia ?? p.powtorzenia,
+      korekta: 0, zCiezaru: null, dopasowanie: null, korektaPowtorzen: false, zmianaLiczby: 0,
+      zmianaWidelek: zmiana?.zmiana ? zmiana : null,
+      zrodlo: wlasna?.ciezar ? "wlasna" : zmiana?.zmiana === "ciezar" ? "korekta" : poprzednia?.ciezar ? "poprzednia" : "plan",
+    };
+  }
   // Poprzednia seria z inną liczbą powtórzeń niż w planie: ta wraca do
   // powtórzeń z planu, z ciężarem o tym samym wysiłku (04.10.2026).
   const dopasowany = !wlasna?.ciezar && !wlasna?.powtorzenia && poprzednia?.ciezar
@@ -199,7 +203,6 @@ const KOREKTA_SERII = 0.05;
  * przeskakuje na 4 kg”): do 10 kg o 1 kg do pełnych kilogramów, wyżej o skok.
  * Dotąd zawsze o skok, więc 5 kg przy skoku 2,5 spadało do 2,5.
  */
-const MALY_CIEZAR_KG = 10;
 /** „o 5%”, gdy tyle wyszło; przy małym ciężarze albo całym skoku — „o 1 kg”, „o 2,5 kg”. */
 export const oIle = (przed, po) => (przed && Math.abs(po - przed) / przed > 0.07
   ? `o ${liczba(Math.abs(po - przed))} kg` : "o 5%");
@@ -217,7 +220,8 @@ export function naPowtorzeniaPlanu(kg, powt, c) {
   const plan = Number(c.powtorzenia);
   const rpe = Number(c.rpe);
   // Dwubój (16.10.2026): RPE to tylko odpowiednik procentu — nie przeliczamy.
-  if (!t || !(kg > 0) || !(powt > 0) || !(plan > 0) || powt === plan || c.maks || c.procent) return null;
+  // Widełki (26.12.2026): inna liczba powtórzeń w zakresie jest zgodna z planem.
+  if (!t || !(kg > 0) || !(powt > 0) || !(plan > 0) || powt === plan || c.maks || c.procent || c.widelki) return null;
   const zrobione = t[powt]?.[rpe];
   const docelowe = t[plan]?.[rpe];
   if (!zrobione || !docelowe) return null;
@@ -249,7 +253,8 @@ const TYGODNIE_ROZRUCHU = [1, 2];
 const uprzedzoneLatwe = new Set();
 
 export async function czyNaPewnoLatwe(c, tydzien) {
-  if (c.maks || !TYGODNIE_ROZRUCHU.includes(tydzien) || tydzienWidoku(tydzien)?.rodzaj) return true;
+  // W widełkach nie ma rosnącego RPE, a „za łatwe” nie podnosi ciężaru.
+  if (c.maks || c.widelki || !TYGODNIE_ROZRUCHU.includes(tydzien) || tydzienWidoku(tydzien)?.rodzaj) return true;
   const klucz = `${widok?.planId}:${tydzien}:${c.positionId}`;
   if (uprzedzoneLatwe.has(klucz)) return true;
   const zapas = wZapasie(c.rpe);

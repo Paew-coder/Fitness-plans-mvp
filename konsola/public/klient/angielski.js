@@ -311,6 +311,20 @@ const SLOWNIK = new Map([
   ["Zrobione", "Done"],
   ["Tego ćwiczenia nie ma już w planie.", "This exercise is no longer in the plan."],
   ["po Twojej ocenie", "after your rating"],
+  // Widełki (26.12.2026).
+  ["Jak działają widełki?", "How do rep ranges work?"],
+  ["Wpisuj tyle powtórzeń, ile naprawdę zrobiłeś.", "Enter the number of reps you actually did."],
+  ["Wpisz tyle powtórzeń, ile naprawdę zrobiłeś.", "Enter the number of reps you actually did."],
+  ["Powtórzenia mogą spadać z serii na serię. To normalne.", "Reps may drop from set to set. That's normal."],
+  ["Wpisz, co podniosłeś — od tego ciężaru zaczynasz.", "Enter what you lifted — this is the weight you start from."],
+  ["Podniosłeś inny ciężar? Wpisz go — od niego policzę kolejny trening.",
+    "Lifted a different weight? Enter it — I'll base the next workout on it."],
+  ["Jeśli jest OK, nic nie klikaj. Ocena pomoże dobrać następną serię i kolejny trening.",
+    "If it feels OK, don't tap anything. A rating helps set the next set and the next workout."],
+  ["Jeśli jest OK, nic nie klikaj. Ocena pomoże dobrać kolejny trening.",
+    "If it feels OK, don't tap anything. A rating helps set the next workout."],
+  ["Blade liczby to propozycja. Popraw na tyle, ile naprawdę zrobiłeś, i dotknij ✓.",
+    "The pale numbers are a suggestion. Change them to what you actually did and tap ✓."],
   ["Poprzednie serie:", "Previous sets:"],
   ["Wpisane serie:", "Logged sets:"],
   ["dotknij, by poprawić", "tap to correct"],
@@ -535,6 +549,23 @@ const oIle = (t) => t.replace(/^o /, "");
  * (nazwę dnia, ocenę, opis serii).
  */
 const WZORY = [
+  // Widełki (26.12.2026).
+  [/^naprzemiennie, (\d+–\d+) na stronę$/, "alternating, $1 per side"],
+  [/^Zrób tyle powtórzeń, żeby zosta(?:ły|ło) Ci (\S+) w zapasie\. Zacznij od ok\. (\d+)\.$/,
+    "Do as many reps as leaves you $1 in reserve. Start with about $2."],
+  [/^Zrób tyle powtórzeń, ile dasz radę czysto\. Zacznij od ok\. (\d+)\.$/,
+    "Do as many clean reps as you can. Start with about $1."],
+  [/^Ostatnio (.+)\. Dziś spróbuj (.+)\.$/, "Last time $1. Today try $2."],
+  [/^Ostatnio (.+)\. Dziś powtórz (.+)\.$/, "Last time $1. Today repeat $2."],
+  [/^Nowy ciężar: (.+) kg \(było (.+)\)\. Powtórzeń będzie mniej, celuj w co najmniej (\d+)\.$/,
+    "New weight: $1 kg (was $2). You'll do fewer reps — aim for at least $3."],
+  [/^Lżej niż ostatnio: (.+) kg\. Wróć do zakresu (\S+)\.$/, "Lighter than last time: $1 kg. Get back into the $2 range."],
+  [/^Masz zakres powtórzeń: (\S+)\. Trzymaj ten sam ciężar i z treningu na trening próbuj zrobić trochę więcej powtórzeń\.(?: Kończ serię, gdy zosta(?:ły|ło) Ci mniej więcej (\S+) w zapasie\.)?$/,
+    (_, zakres, zapas) => `Your rep range is ${zakres}. Keep the same weight and try to do a few more reps from workout to workout.`
+      + (zapas ? ` Stop the set when you have about ${zapas} left in reserve.` : "")],
+  [/^Powtórzenia mogą spadać z serii na serię, np\. (.+)\. To normalne\.$/, "Reps may drop from set to set, e.g. $1. That's normal."],
+  [/^Gdy zrobisz (\d+) we wszystkich seriach, aplikacja sama dołoży ciężar\.$/, "Once you do $1 in every set, the app will add weight for you."],
+  [/^Pierwsza seria wyszła poniżej (\d+) powt\. — teraz lżej: (.+) kg\.$/, "The first set came out below $1 reps — lighter now: $2 kg."],
   // Niezatwierdzone propozycje przy „Zakończ trening” (24.12.2026).
   [/^Blade liczby to propozycje kolejnych serii \((\d+)\) — zapisują się dopiero po ✓\.$/,
     (_, n) => `The pale numbers are suggestions for the next sets (${n}) — they are only saved after ✓.`],

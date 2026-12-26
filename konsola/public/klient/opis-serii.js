@@ -26,7 +26,7 @@ export const cosZrobione = (d) => d.ukonczony
  */
 export function kolumnyZadania({
   seria, zSerii, ciezar, dobierz, serie, powtorzenia, rpe, jednostronne, podpisCiezaru = "Ciężar",
-  dopisekCiezaru = null, dopisekPowtorzen = null, procent = null, proba = false, czas = false, naprzemienne = false,
+  dopisekCiezaru = null, dopisekPowtorzen = null, procent = null, proba = false, czas = false, naprzemienne = false, zakres = null,
 }) {
   const blok = el("div", "zadanie-blok");
   const siatka = el("div", "zadanie-kolumny");
@@ -51,10 +51,11 @@ export function kolumnyZadania({
   else kolumna("kolumna-ciezar slowo", podpisCiezaru, String(ciezar || "—"), null, dopisekCiezaru);
   if (serie != null) kolumna("kolumna-serie", "Serie", String(serie));
   kolumna(`kolumna-powt${czas ? " kolumna-czas" : ""}`, czas ? "Czas" : serie != null ? "Powt." : "Powtórzenia",
-    String(powtorzenia ?? "—"), czas ? "s" : null,
+    zakres ? `${zakres.od}–${zakres.do}` : String(powtorzenia ?? "—"), czas ? "s" : null,
     [jednostronne ? "na stronę" : null,
       // Naprzemienne (20.11.2026): liczba łącznie, obok ile na każdą stronę.
-      naprzemienne && !czas && powtorzenia > 0 ? `naprzemiennie, ${powtorzenia / 2} na stronę` : null,
+      naprzemienne && zakres ? `naprzemiennie, ${zakres.od / 2}–${zakres.do / 2} na stronę`
+        : naprzemienne && !czas && powtorzenia > 0 ? `naprzemiennie, ${powtorzenia / 2} na stronę` : null,
       dopisekPowtorzen].filter(Boolean).join(" · ") || null);
   blok.append(siatka);
   // Samo „RPE 8", bez „2 w zapasie" — trener: dopisek zbędny. Co znaczy

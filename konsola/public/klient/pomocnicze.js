@@ -62,3 +62,15 @@ export const czasTekst = (sek) => {
   const s = Math.max(0, Math.round(sek));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+/**
+ * Ile powtórzeń w zapasie przy danym RPE: 8 → „2", 7,5 → „2–3".
+ * To definicja skali, nie reguła planu — dlatego może stać w telefonie.
+ */
+export const wZapasie = (rpe) => {
+  const z = 10 - rpe;
+  return Number.isInteger(z) ? String(z) : `${Math.floor(z)}–${Math.ceil(z)}`;
+};
+
+/** Do tylu kilogramów ciężar zmienia się o 1 kg, wyżej o skok ćwiczenia — jak `krokWidoczny` w silniku. */
+export const MALY_CIEZAR_KG = 10;

@@ -4,7 +4,7 @@
  * Trzymamy tylko szkielet (HTML, CSS, JS). Dane planu idą przez localStorage
  * w app.js, bo muszą przetrwać także wtedy, gdy przeglądarka wyczyści cache.
  */
-const CACHE = "trening-v118";
+const CACHE = "trening-v119";
 // `index.html` musi być w tej liście: bez niego pierwsza wizyta zapisuje tylko
 // arkusz stylów i skrypt, a sama strona trafia do cache dopiero przy drugim
 // wejściu — czyli offline działał od trzeciej wizyty, nie od pierwszej.
@@ -13,7 +13,7 @@ const SZKIELET = [
   // Moduły aplikacji — `app.js` importuje resztę; brak jednego to pusty ekran bez zasięgu.
   "/klient/app.js", "/klient/zapis.js", "/klient/karta-cwiczenia.js",
   "/klient/stan.js", "/klient/pomocnicze.js", "/klient/akcje.js",
-  "/klient/opis-serii.js", "/klient/ciezary.js", "/klient/prowadzenie.js", "/klient/przerwa.js",
+  "/klient/opis-serii.js", "/klient/ciezary.js", "/klient/widelki.js", "/klient/prowadzenie.js", "/klient/przerwa.js",
   "/klient/banery.js", "/klient/oddech-bieg.js", "/klient/postep.js",
   "/klient/powiadomienia.js", "/klient/nagrania.js", "/klient/pomiary.js",
   "/klient/angielski.js",

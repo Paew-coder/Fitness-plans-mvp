@@ -13,6 +13,7 @@ import {
   notkaKalibracji, objasnienieRPE, ocenaZmieniaLiczbe, oIle, podpowiedzSerii, poKorekcie, wlasnyCiezarDoWpisania,
   wskazowkaMaksu, wskazowkaWlasnegoCiezaru,
 } from "./ciezary.js";
+import { blokWidelek, opisZmianyWidelek, podpowiedzWidelek, seriaWidelek, zapowiedzWidelek } from "./widelki.js";
 import { kartaOtwarta, powrotZKarty, przyciskFilmu, zamknijKarte } from "./karta-cwiczenia.js";
 import {
   kartaNagrania, komunikatNagrania, nowaOdpowiedz, otwarteNotatki, otworzNagranieZAdresu, oznaczObejrzane,
@@ -1463,12 +1464,14 @@ function kartaCwiczenia(c, stan = null) {
     ciezar: c.ciezar,
     dobierz: c.dobierzCiezar || c.ciezarWybieraKlient || (c.maks && typeof c.ciezar !== "number"),
     serie: c.serie, powtorzenia: c.powtorzenia, rpe: c.rpe, jednostronne: c.jednostronne, naprzemienne: c.naprzemienne,
-    procent: c.procent, proba: c.probaMaksu, czas: naCzas(c),
+    procent: c.procent, proba: c.probaMaksu, czas: naCzas(c), zakres: c.widelki,
     podpisCiezaru: c.maks ? "1RM teraz" : "Ciężar",
     // „jak w T1" — ręczny ciężar przeniesiony z tygodnia, w którym go wybrano.
     dopisekCiezaru: c.ciezarZTygodnia ? `jak w T${c.ciezarZTygodnia}` : dopisekGumy(c),
   }));
-  const historia = linijkaOstatnio(c);
+  if (c.widelki) karta.append(blokWidelek(c));
+  // Cel widełek „Ostatnio 10 · 9 · 8. Dziś…” mówi to samo.
+  const historia = c.widelki?.rodzaj === "dalej" ? null : linijkaOstatnio(c);
   if (historia) karta.append(historia);
   if (c.dobierzCiezar) karta.append(doborCiezaru(c));
   if (c.probaMaksu) karta.append(blokProbyMaksu(c));
@@ -1592,7 +1595,9 @@ function ocenaWPanelu(k, c, wCiezar, bezCiezaru, wPowt) {
     blok.append(el("p", "drobne podpowiedz-dwuboju",
       "Oceniaj technikę i szybkość sztangi, nie zmęczenie."));
   }
-  blok.append(el("p", "drobne podpowiedz-oceny", !ostatnia
+  blok.append(el("p", "drobne podpowiedz-oceny", c.widelki && !(ostatnia && wczesniejsza)
+    ? `Jeśli jest OK, nic nie klikaj. Ocena pomoże dobrać ${ostatnia ? "kolejny trening." : "następną serię i kolejny trening."}`
+    : !ostatnia
     ? `Jeśli jest OK — nic nie klikaj. Jeśli nie, dopasuję następną serię i ${co} `
       + "w kolejnych tygodniach."
     : wczesniejsza
@@ -1610,7 +1615,11 @@ function ocenaWPanelu(k, c, wCiezar, bezCiezaru, wPowt) {
     const baza = Number(String(wCiezar.value).replace(",", ".")) || null;
     const powt = Number(wPowt?.value) || null;
     const nastepna = !ostatnia && korekta?.od === k.seria + 1;
-    if (nastepna && !bezCiezaru && baza) {
+    if (c.widelki) {
+      const p = ostatnia || !baza || !powt ? null
+        : seriaWidelek(c, { ciezar: baza, powtorzenia: powt }, k.seria, nastepna ? korekta.kierunek : 0);
+      notka.textContent = p ? zapowiedzWidelek(c, p, baza, powt) : "";
+    } else if (nastepna && !bezCiezaru && baza) {
       // Inne powtórzenia niż w planie — najpierw ten sam wysiłek na plan.
       const podstawa = naPowtorzeniaPlanu(baza, powt, c) ?? baza;
       const kg = poKorekcie(podstawa, korekta.kierunek, c.skokKg);
@@ -1825,6 +1834,10 @@ function polaWykonania(c) {
   const korekta = () => (biezacy ? prowadzenieTegoDnia(dzienBiezacy())?.korekty?.[c.positionId] : null);
   const propozycja = (i) => {
     if (c.maks || !pustaSeria(serie[i])) return null;
+    if (c.widelki) {
+      if (!serie.slice(0, i).some((s) => s?.ciezar && s.powtorzenia)) return null;
+      return podpowiedzWidelek(c, i, serie, korekta());
+    }
     for (let j = i - 1; j >= 0; j--) {
       const s = serie[j];
       if (s?.powtorzenia && (bezCiezaru || s.ciezar)) {
@@ -1872,7 +1885,9 @@ function polaWykonania(c) {
     const poOcenie = pierwsza >= 0 && k?.od === pierwsza + 1;
     const p0 = pierwsza >= 0 ? propozycja(pierwsza) : null;
     const naPlan = p0?.dopasowany ? ` × ${p0.powtorzenia} (powtórzenia z planu)` : "";
-    opisPropozycji.textContent = poOcenie && !bezCiezaru
+    opisPropozycji.textContent = c.widelki
+      ? "Blade liczby to propozycja. Popraw na tyle, ile naprawdę zrobiłeś, i dotknij ✓."
+      : poOcenie && !bezCiezaru
       ? `Blade liczby to propozycja: ${liczba(p0.ciezar)} kg${naPlan} — `
         + `${k.kierunek < 0 ? "lżej" : "ciężej"} ${oIle(p0.zCiezaru, p0.ciezar)} po Twojej ocenie. `
         + "Po serii dotknij ✓ albo popraw."
@@ -2355,7 +2370,7 @@ function panelSerii(k, kroki, d) {
     seria: k.seria, zSerii: k.zSerii, ciezar: zPola ?? c.ciezar,
     dobierz: c.dobierzCiezar || c.ciezarWybieraKlient || (c.maks && typeof c.ciezar !== "number"),
     powtorzenia: powtZPola ?? c.powtorzenia, rpe: c.rpe, jednostronne: c.jednostronne, naprzemienne: c.naprzemienne,
-    procent: c.procent, proba: c.probaMaksu, czas: naCzas(c),
+    procent: c.procent, proba: c.probaMaksu, czas: naCzas(c), zakres: c.widelki,
     dopisekPowtorzen: powtZPola !== null && c.powtorzenia ? `w planie ${c.powtorzenia}` : null,
     podpisCiezaru: c.maks ? "1RM teraz" : "Ciężar",
     // „jak w T1" — ręczny ciężar przeniesiony z tygodnia, w którym go wybrano.
@@ -2365,7 +2380,9 @@ function panelSerii(k, kroki, d) {
       : podpowiedz.zrodlo === "dopasowana" ? `na ${c.powtorzenia} powt.`
       : podpowiedz.zrodlo === "poprzednia" ? `jak w serii ${k.seria - 1}` : null,
   }));
-  const historia = linijkaOstatnio(c);
+  if (c.widelki) karta.append(blokWidelek(c));
+  // Cel widełek „Ostatnio 10 · 9 · 8. Dziś…” mówi to samo.
+  const historia = c.widelki?.rodzaj === "dalej" ? null : linijkaOstatnio(c);
   if (historia) karta.append(historia);
   if (c.dobierzCiezar) karta.append(doborCiezaru(c));
   if (c.probaMaksu) karta.append(blokProbyMaksu(c));
@@ -2474,12 +2491,18 @@ function panelSerii(k, kroki, d) {
       + `po Twojej ocenie „${podpowiedz.korekta < 0 ? "za trudne" : "za łatwe"}”: `
       + `${podpowiedz.powtorzenia} powt.`));
   }
+  const zmianaWidelek = podpowiedz.zmianaWidelek
+    && opisZmianyWidelek(c, podpowiedz.zmianaWidelek, serieCwiczenia(c.positionId)[k.seria - 2]?.ciezar);
+  if (zmianaWidelek) karta.append(el("p", "korekta-serii", zmianaWidelek));
   karta.append(pola);
+  if (c.widelki) karta.append(el("p", "drobne", "Wpisz tyle powtórzeń, ile naprawdę zrobiłeś."));
   // Co robi wpisany ciężar (trener, 16.10.2026) — przy pierwszej serii
   // ćwiczenia, gdy ciężar jest z planu. Przy „dobierz” mówi to instrukcja
   // doboru („z tej serii policzę Twoje ciężary na cały plan”).
   if (k.seria === 1 && !bezCiezaru && !c.maks && !dobieraCiezar(c) && typeof c.ciezar === "number") {
-    karta.append(el("p", "drobne wpisany-ciezar", c.dwuboj
+    karta.append(el("p", "drobne wpisany-ciezar", c.widelki
+      ? "Podniosłeś inny ciężar? Wpisz go — od niego policzę kolejny trening."
+      : c.dwuboj
       ? "Podniosłeś inny ciężar? Wpisz go — następną serię policzę od niego. "
         + "Kolejne tygodnie zmienia ocena niżej."
       // 17.10.2026: inny ciężar liczy resztę planu, nie tylko ten trening.
