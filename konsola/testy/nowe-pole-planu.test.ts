@@ -35,9 +35,11 @@ const CWICZENIE: Record<string, unknown> = {
   przesunieciePowtorzen: 2,
   uwaga: "Zmyślona uwaga",
   przedRpeRosnacym: { rpe: { 1: null }, powtorzenia: { 1: 8 }, trybCiezaru: null },
+  widelki: { od: 8, do: 12, startKg: 60 },
+  przedWidelkami: { 3: { serie: 5 } },
 };
 /** Zmiana, o której pasek „Zatwierdź” nie mówi: klient jej nie widzi. */
-const BEZ_WZMIANKI = ["kategoriaSzkieletu", "przedRpeRosnacym"];
+const BEZ_WZMIANKI = ["kategoriaSzkieletu", "przedRpeRosnacym", "przedWidelkami"];
 
 /** Tydzień ćwiczenia: to, co wpisuje trener… */
 const TYDZIEN_TRENERA: Record<string, unknown> = {
@@ -47,7 +49,10 @@ const TYDZIEN_TRENERA: Record<string, unknown> = {
 const TYDZIEN_KLIENTA: Record<string, unknown> = {
   feedback: "za łatwe", ciezarKlienta: { kg: 60, cwiczenieId: "EX-0010" }, topSetKlienta: { feedback: "za trudne" },
   sygnalCiezaru: "za łatwe", wliczoneW1RM: "za łatwe",
+  wynikWidelek: { cwiczenieId: "EX-0010", serie: [{ ciezar: 60, powtorzenia: 8 }] },
 };
+/** Serwer przepisuje je z historii treningów przy każdym zapisie — bez treningu w historii znika. */
+const Z_HISTORII = ["wynikWidelek"];
 /** Do nowego cyklu nie idzie: ciężar na sztywno był na tamten cykl. */
 const TYLKO_TEN_CYKL = ["ciezarOverride"];
 
@@ -113,7 +118,8 @@ describe("▲▼, nowy cykl i „Resetuj plan”", () => {
     plan.serieMaksymalne = [{ cwiczenieId: "EX-0010", ciezar: 100, powtorzenia: 1 }];
     return (await api(`/api/plany/${zapisany.id}`, "PUT", { plan, status: "szkic" })).zapisany;
   }
-  const calySlot = { ...CWICZENIE, tygodnie: { 2: { ...TYDZIEN_TRENERA, ...TYDZIEN_KLIENTA } } };
+  const calySlot = { ...CWICZENIE, tygodnie: { 2: { ...TYDZIEN_TRENERA,
+    ...wybierz(TYDZIEN_KLIENTA, Object.keys(TYDZIEN_KLIENTA).filter((p) => !Z_HISTORII.includes(p))) } } };
   const naMiejscu = (s: any) => wybierz(s, MIEJSCE);
 
   before(async () => {

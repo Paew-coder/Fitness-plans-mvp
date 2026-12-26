@@ -20,6 +20,7 @@
  * pytanie, zadawane po wczytaniu.
  */
 import { TRYBY_AKCESORIOW, CZESCI_PLANU } from "../silnik/src/typy.ts";
+import { bladWidelek } from "../silnik/src/widelki.ts";
 import { TYGODNI_MAX, TYGODNI_MIN } from "../silnik/src/tygodnie.ts";
 
 /** Szkielet to 5 dni po 12 pozycji; zapas na wypadek zmiany układu. */
@@ -83,6 +84,14 @@ export function bladKsztaltuPlanu(plan: unknown): string | null {
         || Math.abs(slot.przesunieciePowtorzen as number) > 30)) {
       return `${gdzie}: przesunięcie powtórzeń musi być liczbą całkowitą od −30 do 30`;
     }
+    // Widełki („W”, 26.12.2026) — zakres powtórzeń; z niego liczy się ciężar.
+    if (slot.widelki != null) {
+      const zly = bladWidelek(slot.widelki);
+      if (zly) return `${gdzie}: ${zly}`;
+    }
+    if (slot.przedWidelkami != null && !jestObiektem(slot.przedWidelkami)) {
+      return `${gdzie}: stan sprzed widełek jest uszkodzony`;
+    }
     // Uwaga trenera do ćwiczenia (30.10.2026) — klient widzi ją przy ćwiczeniu.
     if (slot.uwaga != null && (typeof slot.uwaga !== "string" || slot.uwaga.length > UWAGA_MAKS)) {
       return `${gdzie}: uwaga do ćwiczenia musi być tekstem do ${UWAGA_MAKS} znaków`;
@@ -104,6 +113,13 @@ export function bladKsztaltuPlanu(plan: unknown): string | null {
       if (k != null && (!jestObiektem(k) || !jestLiczba(k.kg) || k.kg <= 0
           || typeof k.cwiczenieId !== "string")) {
         return `${gdzie}, tydzień ${tydzien}: ciężar wybrany przez klienta jest uszkodzony`;
+      }
+      // Serie klienta przy widełkach — silnik liczy z nich kolejny tydzień.
+      const ww = parametry.wynikWidelek;
+      if (ww != null && (!jestObiektem(ww) || typeof ww.cwiczenieId !== "string" || !Array.isArray(ww.serie)
+          || !ww.serie.every((x: any) => jestObiektem(x) && (x.ciezar == null || jestLiczba(x.ciezar))
+            && (x.powtorzenia == null || jestLiczba(x.powtorzenia))))) {
+        return `${gdzie}, tydzień ${tydzien}: wynik klienta przy widełkach jest uszkodzony`;
       }
       // % 1RM przy dwuboju (16.10.2026) — z niego idzie ciężar.
       if (parametry.procent != null && (!jestLiczba(parametry.procent)

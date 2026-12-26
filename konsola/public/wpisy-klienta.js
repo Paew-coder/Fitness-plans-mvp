@@ -7,7 +7,7 @@
  * Pola tygodnia, które należą do klienta. Ta sama lista co `POLA_KLIENTA`
  * w `wersja-robocza.ts` na serwerze — pilnuje tego `testy/pola-klienta.test.ts`.
  */
-export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM"];
+export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM", "wynikWidelek"];
 
 /**
  * Wpisy klienta ze `skad` na `dokad` — tydzień po tygodniu. Zwraca `dokad`.

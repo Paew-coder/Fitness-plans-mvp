@@ -208,7 +208,7 @@ export function dziennikTreningow(plany: readonly ZapisanyPlan[]) {
             nazwa: nazwaCwiczenia(w.cwiczenieId ?? slotPlanu?.cwiczenieId),
             serie,
             feedback: w.feedback ?? null,
-            plan: s ? { serie: s.serie, powtorzenia: s.powtorzenia, ciezar: typeof s.ciezar === "number" ? s.ciezar : null }
+            plan: s ? { serie: s.serie, powtorzenia: s.widelki ? `${s.widelki.od}–${s.widelki.do}` : s.powtorzenia, ciezar: typeof s.ciezar === "number" ? s.ciezar : null }
               : null,
             roznica: roznicaCiezaru(serie, s?.ciezar),
             topSet: ts?.kg || ts?.feedback
@@ -483,6 +483,11 @@ export function historiaCwiczenia(plany: readonly ZapisanyPlan[], cwiczenieId: s
           klucz, tydzien: tydzienEkran, rodzaj: "rodzaj" in t ? t.rodzaj ?? null : null,
           plan: idPlanu === cwiczenieId ? {
             serie: s.serie, powtorzenia: s.powtorzenia, rpe: s.rpe, procent1RM: s.procent1RM,
+            // Widełki (26.12.2026) — zakres i powód ciężaru; tydzień numerem z ekranu.
+            widelki: s.widelki ? { od: s.widelki.od, do: s.widelki.do, powod: s.widelki.powod ?? null,
+              zTygodnia: s.widelki.zTygodnia !== undefined ? numerTygodniaNaEkranie(z.plan, s.widelki.zTygodnia) : null,
+              zPierwszej: s.widelki.ostatnio?.serie.find((x) => x.ciezar === s.widelki!.ostatnio!.ciezar)?.powtorzenia ?? null,
+              od1RM: !s.ciezarNadpisany && !s.widelki.powod && s.widelki.zTygodnia === undefined } : undefined,
             oneRM: s.oneRM ? Math.round(s.oneRM * 10) / 10 : null, mnoznik: s.mnoznik,
             ciezar: typeof s.ciezar === "number" ? s.ciezar : null,
             ciezarOpis: typeof s.ciezar === "number" ? null : String(s.ciezar ?? ""),

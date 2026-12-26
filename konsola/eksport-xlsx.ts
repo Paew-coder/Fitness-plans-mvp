@@ -140,6 +140,8 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
           || pozycjaBoju(slot.lp)
           || cwiczenie.progresja === "masa ciała"
           || Boolean(slot.przesunieciePowtorzen)
+          // Widełki (26.12.2026): arkusz ich nie zna — środek zakresu i ciężar wprost.
+          || Boolean(obliczony?.widelki)
           ? (obliczony?.powtorzenia ?? p.powtorzenia ?? null)
           : (p.powtorzenia ?? null),
         // Odczucia klienta jadą razem z planem. Bez nich arkusz startowałby
@@ -163,7 +165,7 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
           // tylko tryb całego planu i trzymałby ciężar z bloku. Liczba wprost.
           // Widoczny postęp (18.10.2026): skok w górę, którego arkusz nie robi — też wprost.
           ?? ((obliczony?.ciezarZrodlo || obliczony?.pauza || obliczony?.zmianaPoOcenie || obliczony?.dwuboj
-            || obliczony?.widocznyPostep
+            || obliczony?.widocznyPostep || obliczony?.widelki
             || bojGlowny !== pozycjaBoju(slot.lp) || zmiana1RM(obliczony?.cwiczenie?.id)
             || (!bojGlowny && slot.trybCiezaru !== undefined && slot.trybCiezaru !== plan.trybAkcesoriow))
             && typeof obliczony.ciezar === "number" ? obliczony.ciezar : null),

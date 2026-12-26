@@ -22,6 +22,7 @@ import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
 import { bojGlownySlotu, dwubojSlotu, parametrySzablonuTygodnia, pauzaSlotu } from "./szablon-boju.ts";
 import { POWT_MAX_BEZ_TABELI, powtorzeniaAkcesorium } from "./powtorzenia.ts";
 import { CZAS_MAKS_S, naCzas } from "./czas.ts";
+import { wWidelkach } from "./widelki.ts";
 import { POWT_MAX, POWT_MIN } from "./rpe.ts";
 
 export {
@@ -43,12 +44,13 @@ export {
  * i kopiowanie tygodni tego nie ruszają — do 26.09 gubiły wybór klienta.
  */
 function wlasneTygodnia(p: ParametryTygodnia | undefined): ParametryTygodnia {
-  const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta } = p ?? {};
+  const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, wynikWidelek } = p ?? {};
   return {
     ...(feedback !== undefined ? { feedback } : {}),
     ...(ciezarOverride !== undefined ? { ciezarOverride } : {}),
     ...(ciezarKlienta !== undefined ? { ciezarKlienta } : {}),
     ...(topSetKlienta !== undefined ? { topSetKlienta } : {}),
+    ...(wynikWidelek !== undefined ? { wynikWidelek } : {}),
   };
 }
 
@@ -80,6 +82,8 @@ export function zastosujProgresje(
         && !dwubojSlotu(slot, slot.cwiczenieId)) return { ...slot };
       const tygodnie: SlotPlanu["tygodnie"] = { ...(slot.tygodnie ?? {}) };
       for (const t of tygodnieRobocze(plan)) {
+        // Widełki mają własne serie i RPE — szablon by je przepisał (26.12.2026).
+        if (wWidelkach(slot, t, cwiczenie, plan)) continue;
         tygodnie[t] = {
           ...parametrySzablonuTygodnia(slot, t, cwiczenie, plan.czescPlanu),
           ...wlasneTygodnia(tygodnie[t]),
@@ -112,7 +116,7 @@ export function skopiujTydzien(plan: Plan, zrodlo: Tydzien, positionId?: string)
 
       const wzorzec = slot.tygodnie?.[zrodlo] ?? {};
       const { feedback: _f, ciezarOverride: _c, ciezarKlienta: _k, topSetKlienta: _t,
-        ...doSkopiowania } = wzorzec;
+        wynikWidelek: _w, ...doSkopiowania } = wzorzec;
 
       const tygodnie: SlotPlanu["tygodnie"] = { ...(slot.tygodnie ?? {}) };
       for (const t of tygodnieRobocze(plan)) {
@@ -149,6 +153,9 @@ export function powtorzeniaOdT1(
   const slot = plan.sloty.find((s) => s.positionId === positionId);
   const cwiczenie = slot?.cwiczenieId ? katalog.poId(slot.cwiczenieId) : undefined;
   if (!slot || !cwiczenie) return { blad: "Nie ma takiego ćwiczenia w planie." };
+  if (slot.widelki && slot.widelki.doTygodnia === undefined) {
+    return { blad: "To ćwiczenie idzie widełkami („W”) — zakres powtórzeń zmienisz w ich okienku." };
+  }
   if (bojGlownySlotu(slot, cwiczenie) || pauzaSlotu(slot, cwiczenie.id, plan.czescPlanu)
     || dwubojSlotu(slot, cwiczenie.id)) {
     return { blad: "To ćwiczenie ma własną periodyzację — jego powtórzeń się nie przesuwa." };

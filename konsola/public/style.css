@@ -292,6 +292,18 @@ button.mikro.wlaczony { color: var(--akcent); border-color: var(--akcent); font-
   background: var(--uwaga-tlo); color: var(--uwaga);
   font-family: var(--mono); font-size: .6rem; font-weight: 700; letter-spacing: .04em;
 }
+/* Widełki (26.12.2026): zakres zamiast pola, powód ciężaru pod liczbą, okienko „W”. */
+.znacznik-widelki { background: var(--akcent); color: var(--akcent-tekst, #fff); white-space: nowrap; }
+td.zakres-widelek { white-space: nowrap; }
+td.zakres-widelek button.zakres { min-width: 0; padding: .2rem .35rem; border-style: dashed; background: none;
+  color: var(--tekst); font-family: var(--mono); font-size: .85rem; }
+.powod-widelek { margin-top: .15rem; font-size: .68rem; line-height: 1.2; color: var(--tekst-slaby); }
+.pola-widelek { display: flex; flex-wrap: wrap; gap: .75rem 1rem; margin: .75rem 0 .35rem; }
+.pola-widelek label { display: grid; gap: .25rem; font-size: .8rem; color: var(--tekst-slaby); }
+.pola-widelek input { width: 5.5rem; font-size: 1rem; }
+.pole-z-jednostka { display: inline-flex; align-items: center; gap: .35rem; }
+.tytul-widelek { font-weight: 600; margin: 0 0 .25rem; }
+.widelki-uwaga:empty, .widelki-start-opis:empty { display: none; }
 /* Dwubój (16.10.2026): procent zamiast RPE w tej samej kolumnie. */
 td.rpe.procent { white-space: nowrap; }
 td.rpe.procent .jednostka { margin-left: .2rem; color: var(--tekst-slaby); font-size: .8rem; }

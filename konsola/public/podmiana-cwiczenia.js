@@ -9,6 +9,7 @@ import { cwiczenie } from "./katalog-cwiczen.js";
 import { pokazModal, zamknijModal } from "./modal.js";
 import { liczbaTygodni, numerRoboczy, tygodnieRobocze } from "./tygodnie-planu.js";
 import { zapiszPozniej } from "./zapis-planu.js";
+import { widelkiPoZmianieCwiczenia } from "./widelki.js";
 
 /**
  * Podmiana ćwiczenia w slocie, który klient już ocenił.
@@ -52,6 +53,8 @@ export function usunZPozycji(slot) {
   delete slot.trybCiezaru;
   delete slot.przesunieciePowtorzen;
   delete slot.przedRpeRosnacym;
+  delete slot.widelki;
+  delete slot.przedWidelkami;
   delete slot.uwaga;
   zapiszPozniej(`${lp} · usunięte ćwiczenie`);
   rysujDni();
@@ -78,7 +81,10 @@ export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
   const ostatniZrobiony = zrobioneNumery.length ? Math.max(...zrobioneNumery) : 0;
 
   // Nic się jeszcze nie odbyło — podmiana dotyczy całego cyklu i nie ma o co pytać.
-  if (ostatniZrobiony === 0) return;
+  if (ostatniZrobiony === 0) {
+    widelkiPoZmianieCwiczenia(slot);
+    return;
+  }
 
   const odTygodnia = Math.min(ostatniZrobiony + 1, liczbaTygodni(obraz.zapisany.plan));
   const przerobione = zrobioneNumery.sort((a, b) => a - b).map((t) => `T${t}`).join(", ");
@@ -129,6 +135,7 @@ export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
   const odPoczatku = () => {
     const slot = pozycja();
     for (const t of Object.keys(slot.tygodnie ?? {})) delete slot.tygodnie[t].feedback;
+    widelkiPoZmianieCwiczenia(slot);
     zamknijModal();
     zapiszPozniej();
   };

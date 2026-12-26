@@ -502,6 +502,9 @@ export function zastosujPropozycje(plan: Plan, propozycja: Propozycja): Plan {
       slot.cwiczenieId = pozycja?.cwiczenieId ?? null;
       slot.kategoriaSzkieletu = pozycja?.kategoria ?? null;
       slot.tygodnie = {};
+      // Widełki poprzedniego ćwiczenia (zakres, ciężar startowy) też były jego (26.12.2026).
+      delete slot.widelki;
+      delete slot.przedWidelkami;
     }
     if (wDniu.length < dzien.cwiczenia.length) {
       // Nie powinno się zdarzyć — propozycja jest przycięta do MAX_CWICZEN_W_DNIU

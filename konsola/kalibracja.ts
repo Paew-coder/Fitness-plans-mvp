@@ -82,13 +82,24 @@ export function skalibruj(
   const k = wpisy.length === 1 ? wpisy[0]!.kalibracja : undefined;
   const poprawka = k?.positionId === seria.positionId && k.tydzien === seria.tydzien;
 
-  if (poprawka && k.oneRMPrzed !== undefined && k.ciezarPlanu !== undefined) {
+  /*
+   * Widełki (26.12.2026): ciężar kolejnych tygodni idzie z wyniku, nie z 1RM —
+   * zmiany w środku cyklu nie ma. Zostaje pierwsze ustalenie 1RM (także gdy
+   * trener wpisał ciężar startowy, a 1RM nie ma — z niego liczy się TOP SET)
+   * i poprawka z tego samego treningu.
+   */
+  if (slot.widelki) {
+    const bez1RM = slot.ciezar === "— brak 1RM"
+      || (typeof slot.ciezar === "number" && !(rozwiaz1RM(id, wpisy, seria.tydzien) > 0)
+        && plan.sloty.find((s) => s.positionId === seria.positionId)?.cwiczenieId === id);
+    if (!bez1RM && !(poprawka && k.oneRMPrzed === undefined)) return null;
+  } else if (poprawka && k.oneRMPrzed !== undefined && k.ciezarPlanu !== undefined) {
     const wpis = zmiana(slot, seria, ciezar, powtorzenia, k.oneRMPrzed, k.ciezarPlanu, data,
       wpisy[0]!.wczesniej, k.pierwotne);
     return wpis ? [...pozostale, wpis] : null;
   }
 
-  if (slot.ciezar === "— brak 1RM" || poprawka) {
+  if (slot.widelki || slot.ciezar === "— brak 1RM" || poprawka) {
     if (slot.dwuboj) return null;
     const oneRM = oneRMzKalibracji(ciezar, powtorzenia, slot.rpe);
     if (oneRM === null) return null;

@@ -53,12 +53,20 @@ export function noweSerieMaksymalne(plan: Plan, wykonania: readonly Wpis[], cwic
 export type WierszPodgladu = {
   tydzien: number; klucz: number; positionId: string; dzien: number; lp: string;
   przed: number | null; po: number | null; zrobiony: boolean;
+  /** Ćwiczenie w widełkach — ciężar nie zależy od 1RM (26.12.2026). */
+  widelki?: true;
 };
 
 /** Ciężary ćwiczenia tydzień po tygodniu — teraz i przy nowym 1RM. */
-export function podglad1RM(plan: Plan, wykonania: readonly Wpis[], cwiczenieId: string, oneRM: number) {
+export function podglad1RM(
+  plan: Plan, wykonania: readonly Wpis[], cwiczenieId: string, oneRM: number,
+  /** Plan z ciężarami wpisanymi przy widełkach („+2,5 kg”). */
+  zWidelkami: Plan = plan,
+) {
+  const teraz = Math.round(rozwiaz1RM(cwiczenieId, plan.serieMaksymalne) * 10) / 10;
   const przed = przeliczPlan(plan);
-  const po = przeliczPlan({ ...plan, serieMaksymalne: noweSerieMaksymalne(plan, wykonania, cwiczenieId, oneRM) });
+  const po = przeliczPlan({ ...zWidelkami, serieMaksymalne: oneRM > 0 && (zWidelkami === plan || oneRM !== teraz)
+    ? noweSerieMaksymalne(plan, wykonania, cwiczenieId, oneRM) : plan.serieMaksymalne });
   const ostatni = ostatniZrobiony(plan, wykonania, cwiczenieId);
   const wiersze: WierszPodgladu[] = [];
   for (const klucz of tygodniePlanu(plan)) {
@@ -72,7 +80,11 @@ export function podglad1RM(plan: Plan, wykonania: readonly Wpis[], cwiczenieId: 
         tydzien: numerTygodniaNaEkranie(plan, klucz), klucz, positionId: s.positionId, dzien: s.dzien, lp: s.lp.replace(/\.$/, ""),
         przed: typeof s.ciezar === "number" ? s.ciezar : null,
         po: typeof sPo?.ciezar === "number" ? sPo.ciezar : null,
-        zrobiony: ostatni !== null && kolejnosc(klucz) <= kolejnosc(ostatni),
+        // W widełkach każde miejsce w planie prowadzi własny ciężar — liczy się jego historia.
+        zrobiony: s.widelki ? wykonania.some((w) => w.positionId === s.positionId && w.tydzien !== TYDZIEN_MAKSOW
+            && kolejnosc(w.tydzien) >= kolejnosc(klucz))
+          : ostatni !== null && kolejnosc(klucz) <= kolejnosc(ostatni),
+        ...(s.widelki ? { widelki: true as const } : {}),
       });
     }
   }
@@ -92,7 +104,7 @@ export function oneRMNaZmiane(plan: Plan, wykonania: readonly Wpis[], cwiczenieI
   const teraz = rozwiaz1RM(cwiczenieId, plan.serieMaksymalne);
   if (!(teraz > 0) || !kg) return null;
   const spelnia = (oneRM: number) => {
-    const p = podglad1RM(plan, wykonania, cwiczenieId, oneRM).wiersze.filter((w) => !w.zrobiony && w.przed !== null);
+    const p = podglad1RM(plan, wykonania, cwiczenieId, oneRM).wiersze.filter((w) => !w.zrobiony && w.przed !== null && !w.widelki);
     if (!p.length) return false;
     return p.every((w) => w.po !== null && (kg > 0 ? w.po - w.przed! >= kg - 0.01 : w.po - w.przed! <= kg + 0.01));
   };

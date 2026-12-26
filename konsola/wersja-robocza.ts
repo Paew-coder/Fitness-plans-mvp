@@ -28,7 +28,7 @@ import { kolejnosc } from "../silnik/src/tygodnie.ts";
 
 /** Pola, które w tygodniu slotu wpisuje klient, nie trener. */
 // Sygnał z ciężaru i „wliczone w 1RM” (18.12.2026) — z serii klienta, jak ocena.
-export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM"] as const;
+export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM", "wynikWidelek"] as const;
 
 /** Mapa pozycji: positionId w planie trenera → positionId tej samej treści u klienta. */
 export type MapaPozycji = Record<string, string>;
@@ -125,7 +125,7 @@ export function bezWpisowKlienta(plan: Plan): Plan {
 
 /** Tydzień slotu bez wpisów klienta — to, co ustawia trener. */
 function parametryTrenera(tydzien: Record<string, unknown> | undefined): string {
-  const { feedback, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, ...reszta } = tydzien ?? {};
+  const { feedback, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, wynikWidelek, ...reszta } = tydzien ?? {};
   return kanonicznie(reszta);
 }
 
@@ -179,7 +179,10 @@ export function podsumujZmiany(
       .some((p) => kanonicznie((s as any)[p]) !== kanonicznie((k as any)?.[p]));
     // Uwaga trenera do ćwiczenia (30.10.2026) — klient ją czyta, więc osobno.
     const uwaga = (s.uwaga ?? "").trim() !== (k?.uwaga ?? "").trim();
-    const czesci = [tygodnie.length ? `parametry T${tygodnie.join(", T")}` : null,
+    // Widełki („W”, 26.12.2026) — klient widzi zakres zamiast jednej liczby.
+    const w = kanonicznie(s.widelki) === kanonicznie(k?.widelki) ? null
+      : s.widelki && s.widelki.doTygodnia === undefined ? `widełki ${s.widelki.od}–${s.widelki.do}` : "widełki wyłączone";
+    const czesci = [w, tygodnie.length ? `parametry T${tygodnie.join(", T")}` : null,
       ustawienia ? "ustawienia" : null, uwaga ? "uwaga dla klienta" : null].filter(Boolean);
     if (czesci.length) {
       zmiany.push(`${gdzie}: ${nazwa(po!)} — ${czesci.length > 1

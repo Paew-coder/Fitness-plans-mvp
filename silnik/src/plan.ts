@@ -36,6 +36,10 @@ import {
   type SlotObliczony,
   type TrybJednostronnych,
 } from "./stres.ts";
+import {
+  ciezarDeloaduWidelek, historiaWidelek, RPE_WIDELEK, SERIE_WIDELEK, stanWidelek, wWidelkach, zakresWidelek,
+  type PrzedWidelkami, type StanWidelek, type Widelki, type WynikWidelek,
+} from "./widelki.ts";
 import { POWT_MAX, procent1RM, rozwiaz1RM, rpeDlaProcentu, type SeriaMaksymalna } from "./rpe.ts";
 
 /**
@@ -108,6 +112,12 @@ export type ParametryTygodnia = {
    * — ocena albo sygnał w tym samym kierunku nie dokłada drugi raz mnożnika.
    */
   wliczoneW1RM?: "za łatwe" | "za trudne";
+  /**
+   * Serie klienta z tego tygodnia przy ćwiczeniu z widełkami (26.12.2026).
+   * Silnik nie widzi wykonań, a w widełkach to wynik decyduje o ciężarze.
+   * Serwer przepisuje je z historii treningów przy każdym zapisie planu.
+   */
+  wynikWidelek?: WynikWidelek;
 };
 
 /**
@@ -178,6 +188,13 @@ export type SlotPlanu = {
     powtorzenia: Record<string, number>;
     trybCiezaru: TrybAkcesoriow | null;
   };
+  /**
+   * Widełki („W”, 26.12.2026) — podwójna progresja: zakres powtórzeń zamiast
+   * jednej liczby, a ciężar rośnie dopiero po wyniku klienta. Patrz `widelki.ts`.
+   */
+  widelki?: Widelki;
+  /** Serie, powtórzenia i RPE sprzed „W” — wracają po wyłączeniu. */
+  przedWidelkami?: PrzedWidelkami;
 };
 
 /**
@@ -282,6 +299,8 @@ export type SlotWyliczony = {
   zmianaPoOcenie?: true;
   /** Ciężar podniesiony o skok, bo zaokrąglenie zjadło zaplanowany wzrost (`widocznyPostep`). */
   widocznyPostep?: true;
+  /** Widełki: zakres, cel na serie i skąd ciężar (26.12.2026). `powtorzenia` to wtedy środek zakresu. */
+  widelki?: StanWidelek;
 };
 
 export type TopSetWyliczony = {
@@ -358,6 +377,54 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
    */
   const zamierzone = new Map<string, number>();
 
+  const cwiczenieTygodnia = (slot: SlotPlanu, t: TydzienCyklu) => {
+    const id = parametry(slot, t).cwiczenieIdOverride ?? slot.cwiczenieId;
+    return id ? katalog.poId(id) ?? null : null;
+  };
+
+  /**
+   * Ćwiczenie w widełkach: ten sam zakres, serie i RPE w każdym tygodniu,
+   * a ciężar z tego, co klient zrobił. Bez mnożnika z ocen, trzymania z bloku
+   * i widocznego postępu — wszystko rozstrzyga `widelki.ts`.
+   */
+  const slotWidelek = (
+    slot: SlotPlanu, tydzien: TydzienCyklu, cwiczenie: Cwiczenie, p: ParametryTygodnia, p6: ParametryTygodnia,
+    wzor?: SlotWyliczony,
+  ): SlotWyliczony => {
+    const w = slot.widelki!;
+    const zakres = zakresWidelek(w, cwiczenie.naprzemienne);
+    const serie = p.serie ?? wzor?.serie ?? SERIE_WIDELEK;
+    const rpe = p.rpe ?? (wzor ? rpeDeloadu(wzor.rpe) : RPE_WIDELEK);
+    const powtorzenia = wzor ? zakres.od : zakres.srodek;
+    const zmienione = cwiczenie.id !== slot.cwiczenieId;
+    const oneRM = rozwiaz1RM(cwiczenie.id, plan.serieMaksymalne, tydzien);
+    // Ciężar na start: wpisany przez trenera (należy do ćwiczenia ze slotu, nie
+    // do podmienionego w środku cyklu) albo z 1RM na środek zakresu.
+    const startKg = zmienione ? undefined : w.startKg;
+    const zStartu: WynikCiezaru = startKg ?? obliczCiezar({
+      tydzien: 1, jestBojemGlownym: true, trybAkcesoriow: "licz z RPE", powtorzenia: zakres.srodek,
+      rpe: wzor ? wzor.rpe : rpe, skokKg: cwiczenie.skokKg, progresja: cwiczenie.progresja, oneRM, mnoznik: 1,
+      cwiczenieZmienioneWzgledemT1: zmienione, oneRMReczny: p.oneRMReczny ?? p6.oneRMReczny,
+    });
+    const { ciezar, stan } = stanWidelek({
+      widelki: w, cwiczenie, ciezarStartu: typeof zStartu === "number" ? zStartu : null,
+      wczesniej: historiaWidelek(slot, tydzien, cwiczenie, plan), tydzien, serie, override: p.ciezarOverride,
+    });
+    // Deload: 90 % ostatniego ciężaru, na którym klient pracował.
+    const lzejszy = wzor && p.ciezarOverride === undefined
+      ? stan.ostatnio?.ciezar ?? (typeof wzor.ciezar === "number" ? wzor.ciezar : null) : null;
+    const efektywne = serieEfektywne(serie, cwiczenie.jednostronne, plan.liczenieJednostronnych ?? "jak w arkuszu");
+    return {
+      positionId: slot.positionId, dzien: slot.dzien, lp: slot.lp, cwiczenie,
+      serie, serieEfektywne: efektywne, powtorzenia, rpe,
+      procent1RM: procent1RM(powtorzenia, rpe), oneRM, mnoznik: 1,
+      ciezar: lzejszy !== null ? ciezarDeloaduWidelek(lzejszy, cwiczenie.skokKg) : ciezar ?? zStartu,
+      ciezarNadpisany: p.ciezarOverride !== undefined,
+      stres: stresSlotu({ coeff: cwiczenie.coeff, serie: efektywne, rpe, powtorzenia }),
+      widelki: wzor ? { ...stan, rodzaj: "dalej", powod: undefined, cel: stan.cel.map(() => zakres.od) } : stan,
+    };
+  };
+
   /**
    * Jeden slot w jednym tygodniu. `wzor` to ten sam slot policzony w T6 —
    * podaje go tylko deload, który nie ma szablonu, a zaczyna od tego, gdzie
@@ -365,8 +432,10 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
    */
   const wyliczSlot = (
     slot: SlotPlanu, tydzien: TydzienCyklu, wzor?: SlotWyliczony, wzorT1?: SlotWyliczony,
+    /** Tydzień z widełkami policzony tak, jakby ich nie było — z parametrami sprzed włączenia. */
+    bezWidelek = false,
   ): SlotWyliczony => {
-    const p = parametry(slot, tydzien);
+    const p = bezWidelek ? { ...slot.przedWidelkami?.[tydzien], ...parametry(slot, tydzien) } : parametry(slot, tydzien);
     // Deload bierze ćwiczenie z T6 (ostatniego tygodnia): podmiana z T4–T6 trwa do końca cyklu.
     const p6: ParametryTygodnia = wzor ? parametry(slot, ostatni) : {};
     const cwiczenieIdOverride = p.cwiczenieIdOverride ?? p6.cwiczenieIdOverride;
@@ -392,9 +461,13 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
       } as SlotWyliczony;
     }
 
+    if (!bezWidelek && wWidelkach(slot, tydzien, cwiczenie, plan)) return slotWidelek(slot, tydzien, cwiczenie, p, p6, wzor);
+
     const bojGlowny = bojGlownySlotu(slot, cwiczenie);
     const odczucia = Object.fromEntries(
-      robocze.map((t) => [t, odczucieTygodnia(parametry(slot, t))]),
+      // Ocena z tygodnia w widełkach zadziałała już w nich — po ich wyłączeniu
+      // nie dokłada jeszcze ±5 %.
+      robocze.map((t) => [t, wWidelkach(slot, t, cwiczenieTygodnia(slot, t), plan) ? undefined : odczucieTygodnia(parametry(slot, t))]),
     ) as Partial<Record<Tydzien, Feedback | undefined>>;
     const mnoznik = mnoznikNaTydzien(tydzien, odczucia);
 
@@ -470,9 +543,13 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     const oneRM = rozwiaz1RM(cwiczenie.id, plan.serieMaksymalne, tydzien);
 
     const bazowy = tydzienBazowyBloku(tydzien as Tydzien);
-    const slotBazowy = bazowy
+    // Po widełkach wyłączonych w środku bloku „trzymaj z bloku” nie ma czego
+    // trzymać — bazą jest ten tydzień policzony z planu, jakby ich nie było.
+    const liczonyBazowy = bazowy
       ? wyliczone.get(bazowy)?.sloty.find((s) => s.positionId === slot.positionId)
       : undefined;
+    const slotBazowy = liczonyBazowy?.widelki
+      ? wyliczSlot(slot, bazowy!, undefined, undefined, true) : liczonyBazowy;
     // 1RM zmienione serią w środku bloku (17.10.2026): akcesorium „trzymaj
     // z bloku” niesie ciężar z T1/T4 — przeskalowany do 1RM tego tygodnia.
     const ciezarBazowy = typeof slotBazowy?.ciezar === "number" && slotBazowy.oneRM > 0
@@ -539,7 +616,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     const zamierzonyPoprzedni = kluczPoprzedni !== null ? zamierzone.get(`${kluczPoprzedni}|${slot.positionId}`) : undefined;
     const skok = Math.max(cwiczenie.skokKg, SKOK_MINIMALNY);
     const podbity = typeof policzonyZSilnika === "number" && !dwuboj && poprzedni?.cwiczenie?.id === cwiczenie.id
-      && typeof poprzedni.ciezar === "number" && !poprzedni.ciezarNadpisany && !poprzedni.ciezarZrodlo
+      && typeof poprzedni.ciezar === "number" && !poprzedni.widelki && !poprzedni.ciezarNadpisany && !poprzedni.ciezarZrodlo
       && powtorzenia < poprzedni.powtorzenia && mnoznik >= poprzedni.mnoznik
       && zamierzony !== undefined && zamierzonyPoprzedni !== undefined && zamierzony > zamierzonyPoprzedni
       && policzonyZSilnika <= poprzedni.ciezar;

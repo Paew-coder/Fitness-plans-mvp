@@ -18,6 +18,9 @@ import type { DaneBiegowe } from "../silnik/src/bieg.ts";
 import { baza } from "./baza/polaczenie.ts";
 import { idKlienta, idPlanu } from "./nazwy.ts";
 import type { SeriaWykonana } from "./serie-wykonane.ts";
+import { zWynikamiWidelek } from "./widelki-wyniki.ts";
+import { katalog } from "../silnik/src/katalog.ts";
+import { nastepnyCiezarWidelek, widelkiOdPoczatku } from "../silnik/src/widelki.ts";
 import {
   bezPrzestawien, bezWpisowKlienta, kanonicznie, naKlienta, odwrocMape, przeniesWpisyKlienta, przestaw,
   type MapaPozycji,
@@ -510,6 +513,8 @@ export type OpcjeZapisu = {
   przestawienie?: [string, string];
   /** Koniec czekania: „zatwierdz” — klient widzi plan trenera, „odrzuc” — plan wraca do wersji klienta. */
   wersjaKlienta?: "zatwierdz" | "odrzuc";
+  /** „Resetuj plan”: widełki włączone albo wyłączone w trakcie cyklu obejmują go od T1 (26.12.2026). */
+  reset?: boolean;
 };
 
 export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): ZapisanyPlan {
@@ -527,6 +532,8 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
 
   const pelny: ZapisanyPlan = {
     ...zapisany,
+    // Wyniki przy widełkach zawsze z historii treningów (`widelki-wyniki.ts`).
+    plan: zWynikamiWidelek(zapisany.plan, zapisany.wykonania ?? []),
     klientId: klient.id,
     klient: klient.nazwa,
     utworzony: zapisany.utworzony || teraz,
@@ -578,6 +585,17 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
       }
     }
     if (!planKlienta) { mapa = {}; zmianyOd = null; }
+    if (opcje.reset) {
+      const odT1 = (p: Plan): Plan => ({ ...p, sloty: p.sloty.map((s) => widelkiOdPoczatku(s, p)) });
+      planTrenera = odT1(planTrenera);
+      if (planKlienta) planKlienta = odT1(planKlienta);
+    }
+    // Obie wersje widzą te same treningi; wykonania mają pozycje trenera.
+    planTrenera = zWynikamiWidelek(planTrenera, wykonania);
+    if (planKlienta) {
+      planKlienta = zWynikamiWidelek(planKlienta,
+        wykonania.map((w) => ({ ...w, positionId: naKlienta(mapa, w.positionId) })));
+    }
 
     d.prepare(`
       INSERT INTO plan (trener_id, id, klient_id, wersja, status, data_startu,
@@ -679,7 +697,7 @@ export function resetujPostep(
     // Telefon trzyma postęp treningu u siebie — ten znacznik każe go porzucić.
     resetOd: new Date().toISOString(),
     ...(dataStartu !== undefined ? { dataStartu } : {}),
-  });
+  }, { reset: true });
   return wczytaj(trenerId, id);
 }
 
@@ -831,6 +849,12 @@ export function serieZTygodniaMaksow(zrodlo: ZapisanyPlan): SeriaMaksymalna[] {
     }));
 }
 
+/** Widełki w nowym cyklu: od T1, z ciężarem, który wyszedł po ostatnim tygodniu (26.12.2026). */
+function widelkiNaNowyCykl(slot: Plan["sloty"][number], plan: Plan): Plan["sloty"][number] {
+  const cwiczenie = slot.widelki && slot.cwiczenieId ? katalog.poId(slot.cwiczenieId) : null;
+  return cwiczenie ? widelkiOdPoczatku(slot, plan, nastepnyCiezarWidelek(slot, cwiczenie, plan) ?? undefined) : slot;
+}
+
 export function kopiaJakoNowaWersja(zrodlo: ZapisanyPlan, wersja: number): ZapisanyPlan {
   const zMaksow = serieZTygodniaMaksow(zrodlo);
   return {
@@ -860,10 +884,10 @@ export function kopiaJakoNowaWersja(zrodlo: ZapisanyPlan, wersja: number): Zapis
         ...zMaksow,
       ],
       sloty: zrodlo.plan.sloty.map((slot) => ({
-        ...slot,
+        ...widelkiNaNowyCykl(slot, zrodlo.plan),
         tygodnie: Object.fromEntries(
-          Object.entries(slot.tygodnie ?? {}).map(([tydzien, parametry]) => {
-            const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, ...reszta } = parametry ?? {};
+          Object.entries(widelkiNaNowyCykl(slot, zrodlo.plan).tygodnie ?? {}).map(([tydzien, parametry]) => {
+            const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, sygnalCiezaru, wliczoneW1RM, wynikWidelek, ...reszta } = parametry ?? {};
             return [tydzien, reszta];
           }),
         ),

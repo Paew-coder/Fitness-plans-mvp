@@ -19,6 +19,8 @@ export * from "./katalog.ts";
 export * from "./porownanie-cykli.ts";
 export * from "./historia-klienta.ts";
 export * from "./progresja.ts";
+export * from "./seria-robocza.ts";
+export * from "./widelki.ts";
 export * from "./oddech.ts";
 export * from "./bieg.ts";
 export * from "./seria-maksymalna.ts";

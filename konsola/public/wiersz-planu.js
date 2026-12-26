@@ -24,6 +24,7 @@ import { wypelnijTygodnie } from "./uzupelnianie-planu.js";
 import { otworzFormularzCwiczenia } from "./wlasne-cwiczenie.js";
 import { opisFilmow, otworzWyszukiwarke, podgladFilmow } from "./wybor-cwiczenia.js";
 import { zapiszPozniej } from "./zapis-planu.js";
+import { komorkaZakresu, maWidelki, otworzWidelki, widelkiMozliwe, widelkiPoZmianieCwiczenia } from "./widelki.js";
 
 export function slotWyliczony(positionId) {
   return wyliczonyTydzienNr(tydzien)?.sloty.find((s) => s.positionId === positionId);
@@ -89,6 +90,10 @@ export function rysujSlot(slot, pusty) {
   const parzysta = numerLitery >= 0 && numerLitery < 26 && numerLitery % 2 === 1;
   const wiersz = el("tr", `${parzysta ? "grupa-b" : ""} ${pusty ? "pusty" : ""}`);
   wiersz.dataset.position = slot.positionId;
+
+  // Widełki („W”, 26.12.2026): własne serie, RPE i ciężar z wyniku klienta —
+  // przyciski innych progresji nic by przy nich nie robiły.
+  const wWidelkach = maWidelki(slot);
 
   const komorkaLp = el("td", "lp");
   // Numer i znaczniki (TS, RPE) jeden pod drugim. Obok numeru wychodziły poza
@@ -156,7 +161,8 @@ export function rysujSlot(slot, pusty) {
      *
      * Bój główny i tak zawsze liczy z RPE, więc przy nim tego nie pokazujemy.
      */
-    if (!poCyklu && dwubojowe(slot)) {
+    if (wWidelkach) { /* bez G, S, R, ↗ i ± */ }
+    else if (!poCyklu && dwubojowe(slot)) {
       const g = el("button", `mikro ${slot.bojGlowny === true ? "wlaczony" : ""}`, "G");
       g.title = slot.bojGlowny === true
         ? "Liczone jak zwykły bój główny — kliknij, żeby wrócić do progresji dwuboju"
@@ -178,7 +184,7 @@ export function rysujSlot(slot, pusty) {
       g.onclick = () => przelaczBojGlowny(slot);
       strzalki.append(g);
     }
-    if ((bojGlowny(slot) || liczonyDwuboj(slot)) && planHipertroficzny() && !poCyklu) {
+    if (!wWidelkach && (bojGlowny(slot) || liczonyDwuboj(slot)) && planHipertroficzny() && !poCyklu) {
       const silowy = el("button", `mikro ${slot.bojSilowy ? "wlaczony" : ""}`, "S");
       silowy.title = slot.bojSilowy
         ? "Bój siłowy — kliknij, żeby liczyć go hipertroficznie jak resztę planu"
@@ -187,7 +193,7 @@ export function rysujSlot(slot, pusty) {
       strzalki.append(silowy);
     }
     // Pauzowane i tak liczy ciężar z RPE co tydzień, jak bój.
-    if (!bojGlowny(slot) && !liczonyPauza(slot) && !liczonyDwuboj(slot) && !poCyklu) {
+    if (!wWidelkach && !bojGlowny(slot) && !liczonyPauza(slot) && !liczonyDwuboj(slot) && !poCyklu) {
       const przelaczTryb = el("button", `mikro ${slot.trybCiezaru === "licz z RPE" ? "wlaczony" : ""}`, "R");
       przelaczTryb.title = slot.trybCiezaru === "licz z RPE"
         ? "Wróć do trybu z planu (ciężar trzymany z bloku)"
@@ -204,7 +210,7 @@ export function rysujSlot(slot, pusty) {
     // mi się do ćwiczeń, w których będę chciał zostawić daną liczbę powtórzeń
     // i progresować ciężarem”). Tylko przy ćwiczeniach na kilogramy; dwubój
     // ma procenty, nie RPE.
-    if (!poCyklu && rpeRosnaceMozliwe(slot)) {
+    if (!wWidelkach && !poCyklu && rpeRosnaceMozliwe(slot)) {
       const wlaczone = maRpeRosnace(slot);
       const rosnace = el("button", `mikro ${wlaczone ? "wlaczony" : ""}`, "↗");
       rosnace.title = wlaczone
@@ -216,7 +222,7 @@ export function rysujSlot(slot, pusty) {
     }
     // ± — przesunięcie powtórzeń całej progresji od T1 (19.10.2026). Nie przy
     // bojach, pauzowanych i dwuboju: mają własną periodyzację.
-    if (!poCyklu && przesuniecieMozliwe(slot)) {
+    if (!wWidelkach && !poCyklu && przesuniecieMozliwe(slot)) {
       const przesuniecie = slot.przesunieciePowtorzen ?? 0;
       const plusMinus = el("button", `mikro ${przesuniecie ? "wlaczony" : ""}`, "±");
       plusMinus.title = przesuniecie
@@ -225,6 +231,14 @@ export function rysujSlot(slot, pusty) {
       plusMinus.setAttribute("aria-label", plusMinus.title);
       plusMinus.onclick = () => przesunPowtorzenia(slot);
       strzalki.append(plusMinus);
+    }
+    if (!poCyklu && widelkiMozliwe(slot)) {
+      const w = el("button", `mikro ${wWidelkach ? "wlaczony" : ""}`, "W");
+      w.title = wWidelkach ? `Widełki ${slot.widelki.od}–${slot.widelki.do} powtórzeń — kliknij, żeby zmienić albo wyłączyć`
+        : "Widełki: najpierw powtórzenia, potem ciężar (np. 8–12) — o podwyżce decyduje wynik klienta";
+      w.setAttribute("aria-label", w.title);
+      w.onclick = () => otworzWidelki(slot);
+      strzalki.append(w);
     }
     komorkaLp.append(strzalki);
   }
@@ -235,7 +249,12 @@ export function rysujSlot(slot, pusty) {
     znacznik.title = "To ćwiczenie ma TOP SET";
     numer.append(znacznik);
   }
-  if (liczonyPauza(slot)) {
+  if (wWidelkach) {
+    const znacznik = el("span", "znacznik-tryb znacznik-widelki", `${slot.widelki.od}–${slot.widelki.do}`);
+    znacznik.title = "Widełki: klient dokłada powtórzenia na tym samym ciężarze, a po dojściu do górnej liczby we wszystkich seriach ciężar rośnie";
+    numer.append(znacznik);
+  }
+  if (!wWidelkach && liczonyPauza(slot)) {
     const znacznik = el("span", "znacznik-tryb znacznik-pauza", "P");
     znacznik.title = "Pauzowane — własna progresja z Twojej periodyzacji: "
       + "cz.1 jak Blok I, cz.2 jak Blok II, T6 jak T5. „G” zrobi z niego zwykły bój.";
@@ -247,12 +266,13 @@ export function rysujSlot(slot, pusty) {
       + "(hipertrofia: objętościowy). Zamiast RPE wpisujesz procent. „G” zrobi z niego zwykły bój.";
     numer.append(znacznik);
   }
-  if (slot.przesunieciePowtorzen && przesuniecieMozliwe(slot)) {
+  if (!wWidelkach && slot.przesunieciePowtorzen && przesuniecieMozliwe(slot)) {
     const znacznik = el("span", "znacznik-tryb", `powt. ${zeZnakiemPowt(slot.przesunieciePowtorzen)}`);
     znacznik.title = `Powtórzenia przesunięte o ${zeZnakiemPowt(slot.przesunieciePowtorzen)} względem progresji z planu`;
     numer.append(znacznik);
   }
-  if (maRpeRosnace(slot)) {
+  if (wWidelkach) { /* tryb ciężaru widełek mówi znacznik wyżej */ }
+  else if (maRpeRosnace(slot)) {
     const znacznik = el("span", "znacznik-tryb", "RPE↗");
     znacznik.title = `RPE 7,5 → 10 od T1 do T${liczbaTygodni(obraz.zapisany.plan)}, powtórzenia stałe — ciężar rośnie z RPE`;
     numer.append(znacznik);
@@ -314,7 +334,7 @@ export function rysujSlot(slot, pusty) {
     const poprzednie = slot.cwiczenieId;
     slot.cwiczenieId = id || null;
     // Uwaga należy do ćwiczenia — pusty wiersz jej nie trzyma (nie wróci przy następnym).
-    if (!id) delete slot.uwaga;
+    if (!id) { delete slot.uwaga; widelkiPoZmianieCwiczenia(slot); }
     zapytajOPodmiane(slot, poprzednie);
     zapiszPozniej(`${slot.lp?.replace(/\.$/, "") || "ćwiczenie"} · ${id ? cwiczenie(id)?.nazwa ?? id : "usunięte ćwiczenie"}`);
     /*
@@ -550,7 +570,7 @@ export function rysujSlot(slot, pusty) {
     "1",
     String(wyliczony?.serie ?? ""),
   ));
-  const komorkaPowt = poleLiczbowe(
+  const komorkaPowt = wyliczony?.widelki ? komorkaZakresu(slot, wyliczony) : poleLiczbowe(
     parametry.powtorzenia,
     (v) => { parametry.powtorzenia = v; },
     "1",
@@ -558,7 +578,8 @@ export function rysujSlot(slot, pusty) {
   );
   // Ćwiczenie na czas (27.10.2026): w tym polu sekundy utrzymania; ocena
   // klienta zmienia je w kolejnych tygodniach krokiem rosnącym z czasem.
-  if (wyliczony?.cwiczenie?.progresja === "czas") {
+  if (wyliczony?.widelki) { /* zakres, nie pole */ }
+  else if (wyliczony?.cwiczenie?.progresja === "czas") {
     komorkaPowt.classList.add("czas");
     komorkaPowt.title = "Czas utrzymania w sekundach. „Za trudne” u klienta skraca go w kolejnych tygodniach "
       + "(5 s → 4 s, 45 s → 40 s), „za łatwe” wydłuża.";

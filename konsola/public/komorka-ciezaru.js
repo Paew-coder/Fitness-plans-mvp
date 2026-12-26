@@ -8,6 +8,7 @@ import { cwiczenie } from "./katalog-cwiczen.js";
 import { opisSerii } from "./opis-cwiczenia.js";
 import { tNr } from "./tygodnie-planu.js";
 import { zapiszPozniej } from "./zapis-planu.js";
+import { powodWidelek } from "./widelki.js";
 
 /**
  * Co klient zrobił przy tym ćwiczeniu w oglądanym tygodniu — wszystkie serie,
@@ -91,6 +92,7 @@ export function komorkaCiezaru(parametry, wyliczony) {
     : (recznie
       ? "To ćwiczenie nie liczy ciężaru z 1RM — wpisz kilogramy tutaj. "
         + "Seria maksymalna nic przy nim nie zmieni."
+      : wyliczony?.widelki ? "Puste = liczony z wyniku klienta (widełki). Wpisz, żeby ustalić ten tydzień — dalej liczy się to, co klient zrobi."
       : "Puste = liczony z 1RM, RPE i ocen klienta. Wpisz, żeby ustalić na sztywno.");
   input.onchange = () => {
     if (input.value === "") delete parametry.ciezarOverride;
@@ -112,6 +114,12 @@ export function komorkaCiezaru(parametry, wyliczony) {
   if (parametry.ciezarOverride !== undefined) {
     komorka.classList.add("reczny");
     komorka.append(el("span", "znacznik-reczny", "●"));
+  }
+  const powod = powodWidelek(wyliczony);
+  if (powod) {
+    const p = el("div", "powod-widelek", powod.tekst);
+    p.title = powod.tytul;
+    komorka.append(p);
   }
   // Podniesione o skok, bo zaokrąglenie zjadało wzrost (18.10.2026).
   if (wyliczony?.widocznyPostep && parametry.ciezarOverride === undefined) {

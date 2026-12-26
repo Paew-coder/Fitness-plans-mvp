@@ -6,6 +6,8 @@ import type { SlotPlanu } from "../../silnik/src/plan.ts";
 import { liczbaTygodni, numerRoboczy, tygodnieRobocze } from "../../silnik/src/tygodnie.ts";
 import { bladKsztaltuPlanu, bladDatyStartu } from "../ksztalt-planu.ts";
 import { sprawdzModuly } from "../ksztalt-modulow.ts";
+import { rozwiaz1RM } from "../../silnik/src/rpe.ts";
+import { przesunCiezaryWidelek } from "../widelki-wyniki.ts";
 import { noweSerieMaksymalne, oneRMNaZmiane, podglad1RM } from "../zmiana-1rm.ts";
 import { zastosujSzablon } from "../../silnik/src/szablony-planow.ts";
 import { dobierzCwiczenia } from "../../silnik/src/dobor-cwiczen.ts";
@@ -14,6 +16,9 @@ import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../../silnik
 import * as magazyn from "../magazyn.ts";
 import { sprawdzTlumaczenia } from "../plan-po-angielsku.ts";
 import { tekst } from "./wartosci.ts";
+import { podgladWidelek, ustawWidelki } from "../widelki-wyniki.ts";
+import { katalog } from "../../silnik/src/katalog.ts";
+import { widelkiPoPodmianie } from "../../silnik/src/widelki.ts";
 import { DALEJ, type Wynik, type Zadanie } from "./zadanie.ts";
 import { obrazPlanu, jezykPlanu } from "./obraz-planu.ts";
 
@@ -152,6 +157,10 @@ export async function trasyPlanu(
       }
     }
     const wynik = dobierzCwiczenia(zapisany.plan, { odNowa: odNowa === true, zablokowane: zHistoria });
+    // Widełki po wylosowaniu innego ćwiczenia: zakres zostaje, ciężar startowy nie.
+    const stareId = new Map(zapisany.plan.sloty.map((s) => [s.positionId, s.cwiczenieId]));
+    wynik.plan.sloty = wynik.plan.sloty.map((s) => s.widelki && s.cwiczenieId !== stareId.get(s.positionId)
+      ? widelkiPoPodmianie(s, s.cwiczenieId ? katalog.poId(s.cwiczenieId) : null) : s);
     const zablokowane = odNowa === true
       ? zapisany.plan.sloty.filter((s) => s.kategoriaSzkieletu && s.cwiczenieId && zHistoria.has(s.positionId)).length
       : 0;
@@ -184,8 +193,9 @@ export async function trasyPlanu(
     // nie patrzy na pozycję (`bojGlownySlotu`), a 🗑 zdejmuje je wszystkie
     // razem z ćwiczeniem.
     const tresc = ({ cwiczenieId, kategoriaSzkieletu, tygodnie, uwaga, bojGlowny, bojSilowy, trybCiezaru,
-      przesunieciePowtorzen, przedRpeRosnacym }: SlotPlanu) => ({ cwiczenieId, kategoriaSzkieletu, tygodnie,
-      uwaga, bojGlowny, bojSilowy, trybCiezaru, przesunieciePowtorzen, przedRpeRosnacym });
+      przesunieciePowtorzen, przedRpeRosnacym, widelki, przedWidelkami }: SlotPlanu) => ({ cwiczenieId, kategoriaSzkieletu, tygodnie,
+      uwaga, bojGlowny, bojSilowy, trybCiezaru, przesunieciePowtorzen, przedRpeRosnacym,
+      widelki, przedWidelkami });
     const trescA = tresc(slot);
     const trescB = tresc(cel);
     Object.assign(slot, trescB);
@@ -272,7 +282,7 @@ export async function trasyPlanu(
    * arkusza liczby policzone, a nie puste komórki.
    */
   if (akcja === "/tygodnie" && req.method === "POST") {
-    const { tryb, zrodlo, positionId, t1 } = await cialo(req);
+    const { tryb, zrodlo, positionId, t1, widelki = null } = await cialo(req);
     if (tryb === "progresja") {
       return json(res, obrazPlanu(magazyn.zapisz({
         ...zapisany, plan: zastosujProgresje(zapisany.plan),
@@ -308,7 +318,20 @@ export async function trasyPlanu(
       if ("blad" in wynik) return blad(res, wynik.blad);
       return json(res, obrazPlanu(magazyn.zapisz({ ...zapisany, plan: wynik })));
     }
-    return blad(res, "Nieznany tryb — „progresja”, „progresja-bojow”, „kopiuj” albo „powtorzenia-od-t1”.");
+    // „W” (26.12.2026) — widełki: `widelki: { od, do, startKg }` włącza albo zmienia, `null` wyłącza.
+    if (tryb === "widelki") {
+      if (widelki !== null && (typeof widelki !== "object" || Array.isArray(widelki))) return blad(res, "Podaj zakres powtórzeń „od–do”.");
+      const wynik = ustawWidelki(zapisany.plan, zapisany.wykonania ?? [], tekst(positionId), widelki);
+      if ("blad" in wynik) return blad(res, wynik.blad);
+      return json(res, obrazPlanu(magazyn.zapisz({ ...zapisany, plan: wynik })));
+    }
+    return blad(res, "Nieznany tryb — „progresja”, „progresja-bojow”, „kopiuj”, „powtorzenia-od-t1” albo „widelki”.");
+  }
+
+  if (akcja === "/widelki-podglad" && req.method === "POST") {
+    const { positionId, widelki } = await cialo(req);
+    const p = podgladWidelek(zapisany.plan, zapisany.wykonania ?? [], tekst(positionId), widelki ?? {});
+    return "blad" in p ? blad(res, p.blad) : json(res, p);
   }
 
   if (akcja === "/moduly" && req.method === "PUT") {
@@ -336,7 +359,16 @@ export async function trasyPlanu(
     const { cwiczenieId, oneRM, kg } = await cialo(req);
     if (!cwiczenieId) return blad(res, "Brakuje ćwiczenia");
     const wykonania = zapisany.wykonania ?? [];
-    const docelowe = Number(kg) ? oneRMNaZmiane(zapisany.plan, wykonania, cwiczenieId, Number(kg)) : Number(oneRM);
+    // Ćwiczenie w widełkach nie liczy ciężaru z 1RM — „+2,5 kg” idzie wprost w najbliższy tydzień.
+    const przesuniety = Number(kg) ? przesunCiezaryWidelek(zapisany.plan, wykonania, cwiczenieId, Number(kg)) : zapisany.plan;
+    const wWidelkach = przesuniety !== zapisany.plan
+      && przesuniety.sloty.some((s, i) => s !== zapisany.plan.sloty[i]);
+    const docelowe = Number(kg) ? oneRMNaZmiane(zapisany.plan, wykonania, cwiczenieId, Number(kg))
+      ?? (wWidelkach ? rozwiaz1RM(cwiczenieId, zapisany.plan.serieMaksymalne) : null) : Number(oneRM);
+    if (wWidelkach) {
+      return json(res, { ...podglad1RM(zapisany.plan, wykonania, cwiczenieId, docelowe ?? 0, przesuniety),
+        czekajaInneZmiany: Boolean(zapisany.wersjaKlienta) });
+    }
     if (!(docelowe! > 0)) return blad(res, Number(kg)
       ? "Tak się nie da — ćwiczenie nie liczy ciężaru z 1RM albo wszystkie tygodnie są już zrobione."
       : "Podaj 1RM w kilogramach.");
@@ -344,11 +376,17 @@ export async function trasyPlanu(
       czekajaInneZmiany: Boolean(zapisany.wersjaKlienta) });
   }
   if (akcja === "/1rm-od-teraz" && req.method === "POST") {
-    const { cwiczenieId, oneRM, zatwierdz } = await cialo(req);
-    if (!cwiczenieId || !(Number(oneRM) > 0) || Number(oneRM) > 1000) return blad(res, "Brakuje ćwiczenia albo 1RM");
+    const { cwiczenieId, oneRM, zatwierdz, kg } = await cialo(req);
+    const teraz1RM = Math.round(rozwiaz1RM(cwiczenieId, zapisany.plan.serieMaksymalne) * 10) / 10;
+    const przesuniety = Number(kg) ? przesunCiezaryWidelek(zapisany.plan, zapisany.wykonania ?? [], cwiczenieId, Number(kg)) : null;
+    const wWidelkach = przesuniety?.sloty.some((s, i) => s !== zapisany.plan.sloty[i]) ?? false;
+    if (!cwiczenieId || (!(Number(oneRM) > 0) && !wWidelkach) || Number(oneRM) > 1000) return blad(res, "Brakuje ćwiczenia albo 1RM");
     const czekalyInne = Boolean(zapisany.wersjaKlienta);
-    const plan = structuredClone(zapisany.plan);
-    plan.serieMaksymalne = noweSerieMaksymalne(plan, zapisany.wykonania ?? [], cwiczenieId, Number(oneRM));
+    const plan = structuredClone(wWidelkach ? przesuniety! : zapisany.plan);
+    // Zmieniają się same ciężary w widełkach — 1RM i jego opis zostają nietknięte.
+    if (!wWidelkach || Number(oneRM) !== teraz1RM) {
+      plan.serieMaksymalne = noweSerieMaksymalne(plan, zapisany.wykonania ?? [], cwiczenieId, Number(oneRM));
+    }
     let wynik = magazyn.zapisz({ ...zapisany, plan });
     const zatwierdzone = Boolean(zatwierdz) && !czekalyInne && Boolean(wynik.wersjaKlienta);
     if (zatwierdzone) wynik = magazyn.zatwierdzZmiany(wynik);

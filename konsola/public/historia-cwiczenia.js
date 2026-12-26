@@ -53,6 +53,13 @@ $("#wybor-cwiczenia-historii").onchange = (e) => { cwiczenieHistorii = e.target.
 function skadCiezar(p) {
   if (!p) return "";
   if (p.nadpisany) return "ciężar wpisany ręcznie";
+  // Widełki (26.12.2026): z wyniku klienta, nie z 1RM.
+  if (p.widelki && !p.widelki.od1RM) {
+    const w = p.widelki;
+    const powod = { gora: `wszystkie serie po ${w.do}`, "pierwsza seria": `pierwsza seria ${w.zPierwszej}`,
+      "za trudne": "drugi raz „za trudne”", trener: "wpis trenera" }[w.powod];
+    return `widełki ${w.od}–${w.do}${w.zTygodnia ? ` · z T${w.zTygodnia}` : ""}${powod ? `: ${powod}` : ""}`;
+  }
   if (p.zrodlo) return `ciężar z T${p.zrodlo.tydzien} (${p.zrodlo.kto === "klient" ? "wybór klienta" : "wpis trenera"})`;
   if (p.ciezar === null || !p.oneRM || !p.procent1RM) return p.ciezarOpis || "";
   const surowy = p.oneRM * (p.procent1RM / 100) * (p.mnoznik ?? 1);
@@ -125,7 +132,7 @@ function rysujHistorieCwiczenia(h) {
         w.append(el("td", "tydzien", `T${t.tydzien}${t.rodzaj ? ` ${t.rodzaj}` : ""}`));
         const plan = el("td", "plan");
         if (t.plan) {
-          plan.append(el("div", "mono", `${t.plan.serie} × ${t.plan.powtorzenia}${t.plan.rpe ? ` @${liczba(t.plan.rpe, 1).replace(",0", "")}` : ""}`
+          plan.append(el("div", "mono", `${t.plan.serie} × ${t.plan.widelki ? `${t.plan.widelki.od}–${t.plan.widelki.do}` : t.plan.powtorzenia}${t.plan.rpe ? ` @${liczba(t.plan.rpe, 1).replace(",0", "")}` : ""}`
             + `${t.plan.ciezar !== null ? ` · ${kgKrotko(t.plan.ciezar)} kg` : ""}`));
           const skad = skadCiezar(t.plan);
           if (skad) plan.append(el("div", "skad-ciezar", skad));
@@ -193,12 +200,16 @@ function panelZmiany1RM(c, cwiczenieId) {
   const zapisz = el("button", "glowny", "Zapisz nowe ciężary");
   zapisz.disabled = true;
   let biezace = null;
+  let zmianaKg = null;   // „+2,5 kg” — przy widełkach idzie wprost w ciężar
   const pokaz = async (cialo) => {
     stan.textContent = "Liczę…";
     try {
       const p = await api(`/api/plany/${c.planId}/1rm-podglad`, { method: "POST", body: { cwiczenieId, ...cialo } });
       biezace = p.oneRM;
-      pole.value = String(p.oneRM);
+      zmianaKg = cialo.kg ?? null;
+      const wWidelkach = p.wiersze.some((w) => w.widelki);
+      const zmianaCiezaru = p.wiersze.some((w) => !w.zrobiony && w.po !== w.przed);
+      if (p.oneRM > 0) pole.value = String(p.oneRM);
       podglad.replaceChildren();
       const tabela = el("table", "tabela-historii-cwiczenia");
       const gl = el("tr");
@@ -215,10 +226,13 @@ function panelZmiany1RM(c, cwiczenieId) {
         tabela.append(r);
       }
       podglad.append(tabela);
-      stan.textContent = `1RM ${kgKrotko(p.oneRMTeraz)} → ${kgKrotko(p.oneRM)} kg. Zrobione tygodnie zostają przy starym 1RM.`
+      stan.textContent = (wWidelkach && p.oneRM === p.oneRMTeraz
+        ? (zmianaCiezaru ? "Ćwiczenie idzie widełkami: nowy ciężar wpisze się w najbliższy niezrobiony tydzień, dalej decyduje wynik klienta. 1RM bez zmian."
+          : "Ćwiczenie idzie widełkami — samo 1RM nie zmienia ciężaru. Użyj „+2,5 kg” albo wpisz ciężar w tabeli planu.")
+        : `1RM ${kgKrotko(p.oneRMTeraz)} → ${kgKrotko(p.oneRM)} kg. Zrobione tygodnie zostają przy starym 1RM.`)
         + (p.czekajaInneZmiany ? " W tym planie czekają już inne Twoje zmiany — tę zatwierdzisz razem z nimi w planie." : "");
       zatwierdzEtykieta.classList.toggle("ukryty", !!p.czekajaInneZmiany || c.status === "szkic");
-      zapisz.disabled = !(p.oneRM > 0) || p.oneRM === p.oneRMTeraz;
+      zapisz.disabled = wWidelkach && p.oneRM === p.oneRMTeraz ? !zmianaCiezaru : !(p.oneRM > 0) || p.oneRM === p.oneRMTeraz;
     } catch (err) {
       stan.textContent = err.message;
       zapisz.disabled = true;
@@ -239,11 +253,11 @@ function panelZmiany1RM(c, cwiczenieId) {
   wpis.append("albo 1RM ", pole, " kg ", pokazPole);
   przyciski.append(wpis);
   zapisz.onclick = async () => {
-    if (!biezace) return;
+    if (!biezace && !zmianaKg) return;
     zapisz.disabled = true;
     try {
       const r = await api(`/api/plany/${c.planId}/1rm-od-teraz`, { method: "POST",
-        body: { cwiczenieId, oneRM: biezace, zatwierdz: zatwierdz.checked } });
+        body: { cwiczenieId, oneRM: biezace, kg: zmianaKg, zatwierdz: zatwierdz.checked } });
       const info = r.zatwierdzone ? "Zapisane — klient widzi nowe ciężary."
         : r.czeka ? "Zapisane — zmiana czeka na zatwierdzenie w planie (klient widzi jeszcze stare ciężary)."
           : "Zapisane.";

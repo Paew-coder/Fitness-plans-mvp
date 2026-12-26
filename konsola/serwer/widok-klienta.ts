@@ -399,6 +399,12 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
             dwuboj: !!s.dwuboj,
             procent: s.dwuboj ? s.procent1RM : null,
             ciezar: s.ciezar,
+            // Widełki (26.12.2026): zakres zamiast jednej liczby, cel i skąd ciężar.
+            // W deloadzie nie — tam jest zwykłe „3 × 8”, lżej.
+            widelki: s.widelki && !t.rodzaj ? {
+              od: s.widelki.od, do: s.widelki.do, srodek: s.widelki.srodek, krok: s.widelki.krok,
+              rodzaj: s.widelki.rodzaj, cel: s.widelki.cel, ostatnio: s.widelki.ostatnio ?? null,
+            } : null,
             // Odczucie też należy do ćwiczenia, nie do miejsca: kopia
             // w parametrach tygodnia zostaje po podmianie przy slocie,
             // a opisuje to, co klient robił wcześniej.

@@ -20,6 +20,7 @@ const plan = (tygodnie: Record<string, any>, cwiczenieId = "EX-0016") =>
 const WPISY = {
   feedback: "za łatwe", ciezarKlienta: 62.5, topSetKlienta: { kg: 90 },
   sygnalCiezaru: "za łatwe", wliczoneW1RM: "za łatwe",
+  wynikWidelek: { cwiczenieId: "EX-0016", serie: [{ ciezar: 60, powtorzenia: 8 }] },
 };
 
 describe("pola klienta", () => {
