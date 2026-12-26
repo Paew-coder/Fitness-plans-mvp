@@ -44,6 +44,25 @@ export function realizacja(zapisany: magazyn.ZapisanyPlan, klient?: magazyn.Klie
       .filter((k) => !k.endsWith("/undefined") && !domkniete.has(k)),
   );
   const tygodnie = tygodnieRealizacji(zapisany.plan, dniWPlanie.size);
+  /*
+   * Który dzień, nie tylko ile (26.12.2026, trener: „żeby było widoczne, które
+   * tygodnie / dni danego planu zostały już zrobione”). Data: zakończenia
+   * treningu, a bez „Zakończ trening” — ostatniego wpisu z tego dnia.
+   */
+  const najpozniej = (lista: { klucz: string; data: string }[]) => {
+    const m = new Map<string, string>();
+    for (const { klucz, data } of lista) if (!m.has(klucz) || m.get(klucz)! < data) m.set(klucz, data);
+    return m;
+  };
+  const datyKonca = najpozniej(ukonczone.map((u) => ({ klucz: kluczDnia(u.tydzien, u.dzien), data: u.data })));
+  const datyWpisow = najpozniej(wykonania.map((w) => ({ klucz: kluczDnia(w.tydzien, dzienWpisu(w)), data: w.data })));
+  const kolejneDni = [...dniWPlanie].sort((a, b) => a - b);
+  const dniTygodnia = (tydzien: number) => (tydzien === TYDZIEN_MAKSOW ? [1] : kolejneDni).map((dzien) => {
+    const k = kluczDnia(tydzien, dzien);
+    return domkniete.has(k) ? { dzien, stan: "zrobiony" as const, data: datyKonca.get(k) ?? null }
+      : rozpoczete.has(k) ? { dzien, stan: "zaczety" as const, data: datyWpisow.get(k) ?? null }
+        : { dzien, stan: null, data: null };
+  });
   const wTygodniu = (zbior: Set<string>, tydzien: number) =>
     [...zbior].filter((k) => k.startsWith(`${tydzien}/`)).length;
 
@@ -69,6 +88,7 @@ export function realizacja(zapisany: magazyn.ZapisanyPlan, klient?: magazyn.Klie
       ...t,
       ukonczonych: wTygodniu(domkniete, t.tydzien),
       rozpoczetych: wTygodniu(rozpoczete, t.tydzien),
+      dni: dniTygodnia(t.tydzien),
     })),
   };
 }

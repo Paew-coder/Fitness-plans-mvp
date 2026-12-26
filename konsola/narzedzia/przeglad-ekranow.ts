@@ -2343,6 +2343,63 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
       `${poResecie.zapisany.wykonania.length} wykonań, start ${poResecie.zapisany.dataStartu}`);
   }
 
+  // ── 19b″. które tygodnie i dni są już zrobione (26.12.2026) ───────
+  // Trener: „żeby w konsoli trenera było też widoczne, które tygodnie / dni
+  // danego planu zostały już zrobione”.
+  {
+    await api("/api/plany", "POST", { klient: "Postęp Ekran", wersja: 1 });
+    const id = (await api("/api/plany")).find((p: any) => p.klient === "Postęp Ekran").id;
+    const o = await api(`/api/plany/${id}`);
+    for (const dzien of [1, 2]) o.zapisany.plan.sloty.find((x: any) => x.dzien === dzien).cwiczenieId = "EX-0011";
+    o.zapisany.plan.serieMaksymalne = [{ cwiczenieId: "EX-0011", ciezar: 100, powtorzenia: 1 }];
+    await api(`/api/plany/${id}`, "PUT", { plan: o.zapisany.plan, dataStartu: null, status: "wysłany", zmieniony: o.zapisany.zmieniony });
+    const token = (await api(`/api/plany/${id}/link`, "POST")).token;
+    const otworz = async () => {
+      await s.goto(ADRES, { waitUntil: "networkidle" });
+      await s.locator("#lista-klientow .pozycja", { hasText: "Postęp Ekran" }).getByRole("button", { name: "Otwórz" }).first().click();
+      await s.waitForSelector("#ekran-klient:not(.ukryty)");
+      await s.locator("#lista-cykli").getByRole("button", { name: "Otwórz" }).first().click();
+      await s.waitForSelector("#ekran-plan:not(.ukryty)");
+      await s.waitForSelector("#dni .dzien");
+    };
+    const tab = (t: number) => s.locator("#taby-tygodni button").nth(t - 1);
+    const kropki = async (t: number) => (await tab(t).locator(".kropka-dnia").evaluateAll((l: any[]) => l.map((k) =>
+      (k.classList.contains("zrobiona") ? "✓" : k.classList.contains("zaczeta") ? "~" : "-")).join("")));
+    await otworz();
+    sprawdz("zanim klient ruszy: przy tygodniach i dniach żadnych oznaczeń",
+      await s.locator("#taby-tygodni .kropka-dnia").count() === 0 && await s.locator("#dni .stan-dnia").count() === 0);
+    for (const dzien of [1, 2]) await api(`/api/klient/${token}/dzien`, "POST", { tydzien: 1, dzien });
+    await api(`/api/klient/${token}/odczucie`, "POST",
+      { positionId: "D2-S01", tydzien: 2, feedback: "OK", ciezarWykonany: 70, powtorzeniaWykonane: 5 });
+    await otworz();
+    sprawdz("przy tygodniach kropka na każdy dzień: T1 cały zrobiony (zielona ramka), T2 zaczęty dzień II, T3 pusty",
+      await kropki(1) === "✓✓" && await kropki(2) === "-~" && await kropki(3) === "--"
+        && await s.locator("#taby-tygodni .tydzien-zrobiony").count() === 1, `${await kropki(1)} ${await kropki(2)} ${await kropki(3)}`);
+    await tab(1).click();
+    const dniT1 = await s.locator("#dni .stan-dnia").allInnerTexts();
+    sprawdz("…T1: przy obu dniach „✓ zrobiony” z datą", dniT1.length === 2 && dniT1.every((t: string) => /^✓ zrobiony \S+ \d\d\.\d\d$/.test(t)), dniT1.join(" | "));
+    await tab(2).click();
+    const dniT2 = await s.locator("#dni .stan-dnia").allInnerTexts();
+    sprawdz("…T2: tylko dzień II „zaczęty”", dniT2.length === 1 && /^zaczęty/.test(dniT2[0]!)
+      && /Dzień II/i.test(await s.locator("#dni .dzien", { has: s.locator(".stan-dnia") }).locator(".tytul").innerText()), dniT2.join(" | "));
+    for (const [nazwa, szer] of [["laptop", 1366], ["iPad", 820], ["telefon", 390]] as const) {
+      await s.setViewportSize({ width: szer, height: 900 });
+      const wystaje = await s.evaluate(() => [...document.querySelectorAll("#taby-tygodni button, .dzien-naglowek > *")]
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).length);
+      sprawdz(`…${nazwa}: tygodnie i nagłówki dni mieszczą się na ekranie`, wystaje === 0, `${wystaje} poza ekranem`);
+      if (process.env.ZRZUTY_POSTEPU) {
+        await tab(1).click();
+        await s.screenshot({ path: join(process.env.ZRZUTY_POSTEPU, `postep-${szer}.png`) });
+      }
+    }
+    await s.setViewportSize({ width: 1500, height: 1000 });
+    await api(`/api/plany/${id}`, "PUT", { status: "zakończony" });
+    await otworz();
+    await tab(3).click();
+    sprawdz("po zakończeniu cyklu niezrobione dni to „pominięty”",
+      (await s.locator("#dni .stan-dnia").allInnerTexts()).join() === "pominięty,pominięty");
+  }
+
   // ── 19c. ćwiczenie na czas — sekundy w wierszu (27.10.2026) ───────
   // Trener: „w ćwiczeniach tego typu powinienem mieć możliwość wpisania
   // konkretnego czasu”. W polu powtórzeń sekundy, z jednostką „s”.

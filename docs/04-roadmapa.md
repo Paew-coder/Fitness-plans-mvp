@@ -1962,6 +1962,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Podgląd odtwarzania kopii (`npm run przywroc`) nie pisze już „nic nie powinno zniknąć”, gdy liczba planów się zgadza: treningi, notatki i analizy dodane po kopii znikną z bazy.
     - Baza w wersji 24: kolumna `cwiczenie` w `analiza_biegu` (dotychczasowe wpisy to bieg). Limity te same co przy biegu: 400 MB na film, usuwanie po roku bez aktywności.
 
+210. **Zrobione tygodnie i dni widać w planie** (26.12.2026). Trener: „dodajmy coś takiego, że w konsoli trenera jest też widoczne, które tygodnie / dni danego planu zostały już zrobione”. Dotąd panel „Realizacja” mówił tylko, ile dni w tygodniu, a nie które.
+    - Pod numerem tygodnia kropka na każdy dzień planu: pełna — zrobiony, w połowie — zaczęty bez „Zakończ trening”, pusta — jeszcze nie. Tydzień zrobiony w całości ma zieloną ramkę. Kropki są też na pasku przyklejonym u góry.
+    - Przy nazwie dnia „✓ zrobiony pn 21.12” albo „zaczęty pn 21.12”. „Pominięty” dopiero po zakończeniu cyklu. Zanim klient ruszy, oznaczeń nie ma.
+    - Kropki w „Realizacji” stoją teraz w kolejności dni, a dymek mówi, który to dzień i kiedy.
+    - Serwer dokłada do `realizacja.tygodnie` listę `dni` (`dzien`, `stan`, `data`); baza i obliczenia bez zmian.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

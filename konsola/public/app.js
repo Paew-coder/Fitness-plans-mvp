@@ -19,7 +19,7 @@ import { pokazModal, zamknijModal } from "./modal.js";
 import { rysujModuly } from "./moduly-planu.js";
 import { rysujPorownanie, rysujPropozycje1RM } from "./porownanie-planu.js";
 import { bojGlowny, liczonyDwuboj, liczonyPauza } from "./przyciski-wiersza.js";
-import { rysujRealizacje } from "./realizacja.js";
+import { oznaczTydzien, rysujRealizacje, znacznikDnia } from "./realizacja.js";
 import { edytorRozgrzewki } from "./rozgrzewka.js";
 import { rysujSerieMax, rysujTydzienMaksow } from "./serie-maksymalne.js";
 import {
@@ -150,6 +150,7 @@ function rysujTaby() {
     // nic to nie robi, ale zostawianie tego przypadkowi nie ma sensu.
     b.type = "button";
     b.onclick = () => { ustawTydzien(t); rysujPlan(); };
+    oznaczTydzien(b, t);
     taby.append(b);
   }
   // Liczba tygodni (22.11.2026) — od 4 do 12, pusto = 6.
@@ -636,6 +637,8 @@ function rysujDniBezFokusu() {
     const blok = el("section", "dzien");
     const naglowek = el("div", "dzien-naglowek");
     naglowek.append(el("span", "tytul", `Dzień ${RZYMSKIE[dzien - 1]}`));
+    const stanDnia = znacznikDnia(tydzien, dzien);
+    if (stanDnia) naglowek.append(stanDnia);
     if (maCwiczenia && podsumowanie) {
       naglowek.append(el("span", "suma",
         `${podsumowanie.serie} serii · ${podsumowanie.powtorzenia} powt. · stres ${liczba(podsumowanie.stresCalkowity)}`));

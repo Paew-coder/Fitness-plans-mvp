@@ -506,6 +506,7 @@ describe("deload i tydzień maksów po cyklu", () => {
     const t8 = dane.realizacja.tygodnie.find((t: any) => t.tydzien === 8);
     assert.deepEqual([t8.ukonczonych, t8.rozpoczetych, t8.zDnia], [1, 0, 1],
       "zapisane boje z różnych dni to jeden, domknięty dzień maksów");
+    assert.deepEqual(t8.dni.map((d: any) => [d.dzien, d.stan]), [[1, "zrobiony"]]);
   });
 
   test("realizacja liczy deload i dzień maksów do zaplanowanych", async () => {

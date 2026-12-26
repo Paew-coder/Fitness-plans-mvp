@@ -141,6 +141,19 @@ label { display: flex; flex-direction: column; gap: .3rem;
 .kropka { color: var(--linia-mocna); letter-spacing: .1em; }
 .kropka.zrobiona { color: var(--dobrze); }
 .kropka.zaczeta { color: var(--dobrze); opacity: .45; }
+/* Zrobione dni pod numerem tygodnia i przy nazwie dnia (26.12.2026). */
+.kropki-tygodnia { display: flex; justify-content: center; gap: 3px; margin-top: .2rem; }
+.kropka-dnia { width: 6px; height: 6px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--tekst-blady); }
+.kropka-dnia.zrobiona { background: var(--dobrze); border-color: var(--dobrze); }
+/* Zaczęty dzień — wypełniona połowa: różni się kształtem, nie tylko kolorem. */
+.kropka-dnia.zaczeta { border-color: var(--dobrze); background: linear-gradient(90deg, var(--dobrze) 50%, transparent 50%); }
+.taby button.tydzien-zrobiony:not(.aktywny) { border-color: var(--dobrze); }
+.taby button.aktywny .kropka-dnia { border-color: #fff; }
+.taby button.aktywny .kropka-dnia.zrobiona { background: #fff; }
+.taby button.aktywny .kropka-dnia.zaczeta { background: linear-gradient(90deg, #fff 50%, transparent 50%); }
+.stan-dnia { font: 600 .74rem var(--sans); color: var(--tekst-blady); white-space: nowrap; }
+.stan-dnia.zrobiony { color: var(--dobrze); }
+.stan-dnia.zaczety { color: var(--uwaga); }
 
 /* ── nagłówek planu ─────────────────────────────────────────────── */
 .naglowek-planu {
@@ -222,7 +235,7 @@ table.sloty.maksy input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
   border-radius: 6px; margin-bottom: 1rem; overflow: hidden;
 }
 .dzien-naglowek {
-  display: flex; align-items: center; gap: .8rem; padding: .6rem .9rem;
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem; padding: .6rem .9rem;
   background: var(--panel); border-bottom: 1px solid var(--linia);
 }
 .dzien-naglowek .tytul { font-family: var(--mono); font-size: .78rem;

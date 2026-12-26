@@ -4,6 +4,7 @@
  */
 import { $, el, liczba, RZYMSKIE } from "./wspolne.js";
 import { obraz } from "./stan.js";
+import { znacznikDnia } from "./realizacja.js";
 import { cwiczenie } from "./katalog-cwiczen.js";
 import { ostatniRoboczy, tNr, TYDZIEN_MAKSOW, wyliczonyTydzienNr } from "./tygodnie-planu.js";
 import { zapiszPozniej } from "./zapis-planu.js";
@@ -36,7 +37,8 @@ export function rysujTydzienMaksow(kontener, t8) {
   const plan = obraz.zapisany.plan;
   const blok = el("section", "dzien maksy");
   const naglowek = el("div", "dzien-naglowek");
-  naglowek.append(el("span", "tytul", "Dzień maksów"),
+  const stanDnia = znacznikDnia(TYDZIEN_MAKSOW, 1);
+  naglowek.append(el("span", "tytul", "Dzień maksów"), ...(stanDnia ? [stanDnia] : []),
     el("span", "suma", "1 × 1 @ RPE 10 · wszystkie boje jednego dnia"));
   blok.append(naglowek);
   blok.append(el("p", "wskazowka opis-po-cyklu",

@@ -74,6 +74,27 @@ describe("zakończenie cyklu — trasy serwera", () => {
     assert.deepEqual([r.ukonczonych, r.zaplanowanych, r.zakonczony], [3, 4, false]);
   });
 
+  test("realizacja mówi, który dzień jest zrobiony, który zaczęty i kiedy", async () => {
+    const id = (await zapytaj("/api/plany", "POST", { klient: "Anna Przykładowa", wersja: 1, tygodni: 4 })).tresc.zapisany.id;
+    const plan = (await zapytaj(`/api/plany/${id}`)).tresc.zapisany.plan;
+    // Dni I i III — numer dnia ma być z planu, nie kolejny.
+    for (const dzien of [1, 3]) plan.sloty.find((s: any) => s.dzien === dzien).cwiczenieId = "EX-0010";
+    plan.serieMaksymalne = [{ cwiczenieId: "EX-0010", ciezar: 100, powtorzenia: 1 }];
+    await zapytaj(`/api/plany/${id}`, "PUT", { plan, dataStartu: null, status: "wysłany" });
+    const link = (await zapytaj(`/api/plany/${id}/link`, "POST")).tresc.token;
+    assert.equal((await zapytaj(`/api/klient/${link}/dzien`, "POST", { dzien: 3, tydzien: 1 })).kod, 200);
+    assert.equal((await zapytaj(`/api/klient/${link}/odczucie`, "POST",
+      { positionId: "D1-S01", tydzien: 2, feedback: "OK", ciezarWykonany: 70, powtorzeniaWykonane: 5 })).kod, 200);
+    const { tygodnie } = (await zapytaj(`/api/plany/${id}`)).tresc.realizacja;
+    const stany = (t: number) => tygodnie[t - 1].dni.map((d: any) => [d.dzien, d.stan]);
+    assert.deepEqual(stany(1), [[1, null], [3, "zrobiony"]]);
+    assert.deepEqual(stany(2), [[1, "zaczety"], [3, null]]);
+    const dzis = new Date().toISOString().slice(0, 10);
+    assert.equal(tygodnie[0].dni[1].data.slice(0, 10), dzis);
+    assert.equal(tygodnie[1].dni[0].data.slice(0, 10), dzis);
+    assert.equal(tygodnie[0].dni[0].data, null);
+  });
+
   test("status „zakończony”: telefon dostaje zakończenie, plan i wpisy zostają; zapis z telefonu dalej możliwy", async () => {
     assert.equal((await zapytaj(`/api/plany/${planId}`, "PUT", { status: "zakończony" })).kod, 200);
     const widok = (await zapytaj(`/api/klient/${token}`)).tresc;
