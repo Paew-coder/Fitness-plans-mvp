@@ -171,6 +171,8 @@ export type StanWidelek = {
   zTygodnia?: Tydzien;
   /** Poprzedni tydzień nie jest jeszcze zrobiony — ciężar może się zmienić. */
   odWyniku?: true;
+  /** Ciężar to jeszcze `startKg` z okienka „W”, a nie policzony z 1RM. */
+  zeStartu?: true;
   /** Ostatni zrobiony trening: ciężar roboczy i wszystkie serie. */
   ostatnio?: { ciezar: number; serie: SeriaZapisana[] };
 };

@@ -2764,6 +2764,110 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     await s.waitForSelector("#ekran-trening:not(.ukryty)");
   }
 
+  // ── 43. widełki: ten sam ciężar, więcej powtórzeń (26.12.2026) ─────
+  // Osobny klient i osobna karta — trening w panelu i z listy, a ciężar
+  // kolejnego tygodnia sprawdzany po stronie serwera.
+  {
+    const idW = (await api("/api/plany", "POST", { klient: "Widełki Telefon", wersja: 1 })).zapisany.id;
+    const planW = (await api(`/api/plany/${idW}`)).zapisany.plan;
+    planW.sloty[0].cwiczenieId = "EX-0016";   // Barbell row — skok 2,5 kg
+    planW.serieMaksymalne = [{ cwiczenieId: "EX-0016", ciezar: 32.5, powtorzenia: 1 }];
+    await api(`/api/plany/${idW}`, "PUT", { plan: planW, dataStartu: null, status: "szkic" });
+    const zWidelkami = await api(`/api/plany/${idW}/tygodnie`, "POST",
+      { tryb: "widelki", positionId: "D1-S01", widelki: { od: 8, do: 12, startKg: 20 } });
+    await api(`/api/plany/${idW}`, "PUT", { plan: zWidelkami.zapisany.plan, dataStartu: null, status: "wysłany" });
+    const { token: tokenW, sciezka: sciezkaW } = await api(`/api/plany/${idW}/link`, "POST");
+    const wT = async (tydzien: number) => {
+      const o = await api(`/api/plany/${idW}`);
+      return { kg: o.wynik.tygodnie[tydzien - 1].sloty[0].ciezar,
+        serie: (o.zapisany.plan.sloty[0].tygodnie[tydzien]?.wynikWidelek?.serie ?? []).map((x: any) => `${x.ciezar}×${x.powtorzenia}`).join(" ") };
+    };
+    const w = await kontekst.newPage();
+    const bledyW = pilnujBledow(w);
+    const otworzDzienW = async (tydzien: number) => {
+      await w.goto(`${adres}${sciezkaW}`, { waitUntil: "networkidle" });
+      const t = w.locator("#tygodnie .tydzien").nth(tydzien - 1);
+      await rozwinTydzien(t);
+      await t.locator(".dzien-kafel").first().click();
+      await w.waitForSelector("#ekran-trening:not(.ukryty)");
+    };
+    const kartaW = w.locator('#cwiczenia [data-position="D1-S01"]');
+    const polaW = w.locator("#panel .panel-pola input");
+    const wPolach = async () => `${await polaW.nth(0).inputValue()}×${await polaW.nth(1).inputValue()}`;
+    const zakonczSerie = async () => { await w.locator("#panel button.glowny").last().click(); await w.waitForTimeout(500); };
+
+    await otworzDzienW(1);
+    await kartaW.locator("details.jak-widelki summary").click();
+    sprawdz("widełki, T1: 8–12 zamiast jednej liczby, od ilu zacząć i „Jak działają widełki?”",
+      (await kartaW.locator(".kolumna-powt .wartosc").innerText()) === "8–12"
+        && /w zapasie\. Zacznij od ok\. 10\.$/.test(await kartaW.locator(".cel-widelek").innerText())
+        && /Gdy zrobisz 12 we wszystkich seriach/.test(await kartaW.locator("details.jak-widelki").innerText()),
+      await kartaW.locator(".cel-widelek").innerText());
+    await api(`/api/klient/${tokenW}/odczucie`, "POST",
+      { positionId: "D1-S01", tydzien: 1, serie: [12, 12, 12].map((powtorzenia) => ({ ciezar: 20, powtorzenia })) });
+
+    await otworzDzienW(2);
+    sprawdz("po 3 × 12: „Nowy ciężar: 22,5 kg (było 20)”",
+      /^Nowy ciężar: 22,5 kg \(było 20\)\. .*co najmniej 8\.$/.test(await kartaW.locator(".cel-widelek").innerText()),
+      await kartaW.locator(".cel-widelek").innerText());
+    await kartaW.locator("button.start").click();
+    await w.waitForSelector("#ekran-seria:not(.ukryty)");
+    const podpowiedzi = [await wPolach()];
+    await polaW.nth(1).fill("9");
+    await w.locator("#panel .ocena-przycisk", { hasText: "Za trudne" }).click();
+    const zapowiedz = await w.locator("#panel .ocena-w-panelu .korekta-serii").innerText();
+    await zakonczSerie();
+    podpowiedzi.push(await wPolach());
+    await w.locator("#panel .ocena-przycisk", { hasText: "Za trudne" }).click();
+    const lzejW = await w.locator("#panel .ocena-w-panelu .korekta-serii").innerText();
+    await w.locator("#panel .ocena-przycisk", { hasText: "Za trudne" }).click();   // zdjęta — seria 3 zostaje na 22,5
+    await zakonczSerie();
+    podpowiedzi.push(await wPolach());
+    sprawdz("panel: „Za trudne” to powtórzenie mniej, a poniżej dołu zakresu — lżej",
+      podpowiedzi.join(" | ") === "22.5×8 | 22.5×8 | 22.5×8" && zapowiedz === "Następna seria: 8 powt. (o 1 mniej)."
+        && lzejW === "Następna seria: 20 kg × 8 (lżej o 2,5 kg).", `${podpowiedzi.join(" | ")} · ${zapowiedz} · ${lzejW}`);
+    await zakonczSerie();
+    const poT2 = await wT(2);
+    sprawdz("…serie zapisane jak wpisane, a T3 zostaje na 22,5 kg",
+      poT2.serie === "22.5×9 22.5×8 22.5×8" && (await wT(3)).kg === 22.5, `${poT2.serie} → ${(await wT(3)).kg} kg`);
+
+    await otworzDzienW(3);
+    await kartaW.locator("button.start").click();
+    await w.waitForSelector("#ekran-seria:not(.ukryty)");
+    await polaW.nth(1).fill("6");
+    await zakonczSerie();
+    const poPierwszej = `${await wPolach()} · ${await w.locator("#panel .korekta-serii").first().innerText()}`;
+    await zakonczSerie();
+    await zakonczSerie();
+    sprawdz("pierwsza seria poniżej 8: następna lżej, z wyjaśnieniem, i lżej w kolejnym tygodniu",
+      poPierwszej === "20×8 · Pierwsza seria wyszła poniżej 8 powt. — teraz lżej: 20 kg." && (await wT(4)).kg === 20,
+      `${poPierwszej} → T4 ${(await wT(4)).kg} kg`);
+
+    // Z listy: kto tylko zatwierdza propozycje, nie dostaje podwyżki — nawet
+    // gdy ostatnio zrobił 3 × 12 („za trudne” wstrzymało wtedy ciężar).
+    await api(`/api/klient/${tokenW}/odczucie`, "POST", { positionId: "D1-S01", tydzien: 3, feedback: "za trudne",
+      serie: [12, 12, 12].map((powtorzenia) => ({ ciezar: 20, powtorzenia })) });
+    await otworzDzienW(4);
+    await kartaW.locator("button.wykonanie-przelacz").click();
+    const wierszeW = kartaW.locator(".wiersz-serii");
+    await wierszeW.nth(0).locator("input").nth(0).fill("20");
+    await wierszeW.nth(0).locator("input").nth(1).fill("12");
+    await wierszeW.nth(0).locator("input").nth(1).blur();
+    await w.waitForTimeout(500);
+    await kartaW.locator("button.wszystkie-tak-samo").click();
+    await w.waitForTimeout(700);
+    const poT4 = await wT(4);
+    sprawdz("lista, „✓ Pozostałe serie tak samo”: ostatnia bez góry zakresu — bez niezapracowanej podwyżki",
+      poT4.serie === "20×12 20×12 20×11" && (await wT(4)).kg === 20 && (await wT(5)).kg === 20, `${poT4.serie} → T5 ${(await wT(5)).kg} kg`);
+    await otworzDzienW(5);
+    sprawdz("zwykły tydzień: „Ostatnio … Dziś spróbuj …” i wszystko mieści się na telefonie",
+      (await kartaW.locator(".cel-widelek").innerText()) === "Ostatnio 12 · 12 · 11. Dziś spróbuj 12 · 12 · 12."
+        && await w.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      await kartaW.locator(".cel-widelek").innerText());
+    sprawdz("widełki na telefonie bez błędów w przeglądarce", bledyW.length === 0, bledyW.slice(0, 2).join(" | "));
+    await w.close();
+  }
+
   /*
    * Audyt, druga połowa: napisy, które tłumacz zostawiłby bez zmian, to mają
    * być wyłącznie nazwy ćwiczeń, linie rozgrzewki od trenera, liczby i skróty.

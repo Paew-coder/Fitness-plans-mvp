@@ -424,7 +424,8 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
       ciezar: lzejszy !== null ? ciezarDeloaduWidelek(lzejszy, cwiczenie.skokKg) : ciezar ?? zStartu,
       ciezarNadpisany: p.ciezarOverride !== undefined,
       stres: stresSlotu({ coeff: cwiczenie.coeff, serie: efektywne, rpe, powtorzenia }),
-      widelki: wzor ? { ...stan, rodzaj: "dalej", powod: undefined, cel: stan.cel.map(() => zakres.od) } : stan,
+      widelki: startKg !== undefined && !wzor && stan.zTygodnia === undefined && !stan.powod ? { ...stan, zeStartu: true }
+        : wzor ? { ...stan, rodzaj: "dalej", powod: undefined, cel: stan.cel.map(() => zakres.od) } : stan,
     };
   };
 

@@ -51,6 +51,14 @@ describe("widełki — podpowiedź serii", () => {
     assert.deepEqual(pola(podpowiedzWidelek(c(), 2, serie, { od: 2, kierunek: -1 })), [18, 8]);
   });
 
+  test("po „za trudne” kolejne serie nie wracają do wyższej liczby z ostatniego treningu", () => {
+    const cw = c({}, { rodzaj: "dalej", ostatnio: o(20, 12, 12, 11) });
+    const serie = [{ ciezar: 20, powtorzenia: 10 }, { ciezar: 20, powtorzenia: 9 }];
+    assert.deepEqual(pola(podpowiedzWidelek(cw, 1, serie.slice(0, 1), { od: 2, kierunek: -1 })), [20, 9]);
+    assert.deepEqual(pola(podpowiedzWidelek(cw, 2, serie, { od: 2, kierunek: -1 })), [20, 9]);
+    assert.deepEqual(pola(podpowiedzWidelek(cw, 2, serie, undefined)), [20, 11], "bez oceny — jak ostatnio");
+  });
+
   test("kto tylko zatwierdza podpowiedzi, nigdy nie dostaje podwyżki", () => {
     const cw = { skokKg: 2, naprzemienne: false };
     for (const serie of [1, 2, 3, 4]) for (const powt of [10, 11, 12, 14]) for (const krok of [1, 2]) {

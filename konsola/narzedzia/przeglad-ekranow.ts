@@ -2400,6 +2400,132 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
       (await s.locator("#dni .stan-dnia").allInnerTexts()).join() === "pominięty,pominięty");
   }
 
+  // ── 19b‴. „W” — widełki (26.12.2026) ──────────────────────────────
+  // Trener: „klient trzyma ten sam ciężar i dokłada powtórzenia” — zakres 8–12
+  // zamiast jednej liczby, a o podwyżce decyduje wynik klienta. Osobny plan.
+  {
+    const idW = (await api("/api/plany", "POST", { klient: "Widełki Ekran", wersja: 1 })).zapisany.id;
+    const planW = (await api(`/api/plany/${idW}`)).zapisany.plan;
+    planW.sloty[0].cwiczenieId = "EX-0016";   // Barbell row — skok 2,5 kg
+    planW.sloty[0].tygodnie = { 1: { serie: 4, rpe: 7 }, 2: { powtorzenia: 9 } };
+    planW.sloty[1].cwiczenieId = "EX-0005";   // Arnold press alternating — naprzemienne
+    planW.serieMaksymalne = [{ cwiczenieId: "EX-0016", ciezar: 32.5, powtorzenia: 1 },
+      { cwiczenieId: "EX-0005", ciezar: 32.5, powtorzenia: 1 }];
+    await api(`/api/plany/${idW}`, "PUT", { plan: planW, dataStartu: null, status: "wysłany" });
+    const token = (await api(`/api/plany/${idW}/link`, "POST")).token;
+    const stanW = async () => await api(`/api/plany/${idW}`);
+    const slotW = async () => (await stanW()).zapisany.plan.sloty[0];
+    const ciezaryW = async () => (await stanW()).wynik.tygodnie.map((t: any) => t.sloty[0].ciezar).join(" · ");
+    const wierszW = s.locator('#dni tr[data-position="D1-S01"]');
+    const okienko = async (gdzie = wierszW) => {
+      const podglad = s.waitForResponse((r: any) => r.url().endsWith("/widelki-podglad"));
+      await gdzie.locator("button.mikro", { hasText: /^W$/ }).click();
+      await podglad;
+      await s.waitForTimeout(100);
+    };
+    const kliknijWOkienku = async (nazwa: string) => {
+      const zapis = s.waitForResponse((r: any) => r.url().endsWith("/tygodnie"));
+      await s.locator("#modal-body").getByRole("button", { name: nazwa, exact: true }).click();
+      await zapis;
+      await s.waitForTimeout(300);
+    };
+    const otworzW = async () => {
+      await s.goto(ADRES, { waitUntil: "networkidle" });
+      await s.locator("#lista-klientow .pozycja", { hasText: "Widełki Ekran" }).getByRole("button", { name: "Otwórz" }).first().click();
+      await s.waitForSelector("#ekran-klient:not(.ukryty)");
+      await s.locator("#lista-cykli").getByRole("button", { name: "Otwórz" }).first().click();
+      await s.waitForSelector("#ekran-plan:not(.ukryty)");
+      await s.waitForSelector("#dni .dzien");
+    };
+    const tabW = async (t: number) => { await s.locator("#taby-tygodni button").nth(t - 1).click(); await s.waitForTimeout(150); };
+
+    await otworzW();
+    const przedW = JSON.stringify(await slotW());
+    await okienko();
+    const proponowane = `${await s.inputValue('[name="widelki-od"]')}–${await s.inputValue('[name="widelki-do"]')}`;
+    await s.fill('[name="widelki-od"]', "8");
+    await s.fill('[name="widelki-start"]', "20");
+    await s.waitForFunction(() => /^Skok/.test(document.querySelector(".widelki-uwaga")?.textContent ?? ""), null, { timeout: 4000 }).catch(() => null);
+    const uwagaW = await s.locator(".widelki-uwaga").innerText();
+    sprawdz("„W”: okienko proponuje 6–10, a przy 8–10 od 20 kg ostrzega o za wąskim zakresie — i nic jeszcze nie zapisuje",
+      proponowane === "6–10" && /^Skok 2,5 kg przy 20,0 kg to dużo: .*np\. \d+–10\.$/.test(uwagaW)
+        && JSON.stringify(await slotW()) === przedW, `${proponowane} · ${uwagaW}`);
+    await s.fill('[name="widelki-do"]', "12");
+    await kliknijWOkienku("Włącz");
+    const wlaczone = await slotW();
+    const przyciskiW = (await wierszW.locator("button.mikro").allInnerTexts()).join("");
+    sprawdz("„Włącz”: 8–12 od 20 kg w całym cyklu, 3 serie na RPE 8; w wierszu zakres zamiast pola, bez G, R, ↗ i ±",
+      JSON.stringify(wlaczone.widelki) === '{"od":8,"do":12,"startKg":20}' && await ciezaryW() === "20 · 20 · 20 · 20 · 20 · 20"
+        && await wierszW.locator(".znacznik-widelki").innerText() === "8–12"
+        && await wierszW.locator("td.zakres-widelek .zakres").innerText() === "8–12"
+        && await wierszW.locator("td.zakres-widelek input").count() === 0 && przyciskiW === "▲▼»TW",
+      `${JSON.stringify(wlaczone.widelki)} · ${await ciezaryW()} · ${przyciskiW}`);
+    await s.keyboard.press("Control+z");
+    await s.waitForTimeout(1200);
+    const cofniete = JSON.stringify(await slotW());
+    await s.locator("#ponow").click();
+    await s.waitForTimeout(1200);
+    sprawdz("⌘Z zdejmuje widełki i oddaje serie, powtórzenia i RPE trenera, „Ponów” je wraca",
+      cofniete === przedW && (await slotW()).widelki?.do === 12, cofniete.slice(-90));
+
+    await api(`/api/plany/${idW}/zatwierdz`, "POST", {});
+    await okienko(s.locator('#dni tr[data-position="D1-S02"]'));
+    await s.fill('[name="widelki-od"]', "10");
+    await s.fill('[name="widelki-do"]', "14");
+    await kliknijWOkienku("Włącz");
+    for (const [tydzien, ciezar, powt] of [[1, 20, [12, 12, 12]], [2, 22.5, [6, 6, 5]]] as const) {
+      await api(`/api/klient/${token}/odczucie`, "POST",
+        { positionId: "D1-S01", tydzien, serie: powt.map((powtorzenia) => ({ ciezar, powtorzenia })), feedback: "za trudne" });
+      // „Za trudne” przy pełnym zakresie wstrzymałoby podwyżkę — w T1 klient je zdejmuje.
+      if (tydzien === 1) await api(`/api/klient/${token}/odczucie`, "POST", { positionId: "D1-S01", tydzien, feedback: null });
+    }
+    await otworzW();
+    const powody: string[] = [];
+    for (const t of [2, 3, 4]) { await tabW(t); powody.push(await wierszW.locator(".powod-widelek").innerText()); }
+    sprawdz("wynik klienta: 3 × 12 podnosi T2, pierwsza seria 6 obniża T3 — z powodem pod ciężarem, dalej „od wyniku”",
+      await ciezaryW() === "20 · 22.5 · 20 · 20 · 20 · 20"
+        && powody.join(" | ") === "↑ T1: 3 × 12 | ↓ T2: pierwsza seria 6 | od wyniku", `${await ciezaryW()} · ${powody.join(" | ")}`);
+
+    await tabW(3);
+    for (const [nazwa, szer] of [["laptop", 1440], ["iPad", 820], ["telefon", 390]] as const) {
+      await s.setViewportSize({ width: szer, height: 900 });
+      await s.waitForTimeout(150);
+      const uciete = await s.evaluate(() => {
+        const karta = document.querySelector("#dni .dzien")!.getBoundingClientRect();
+        return [...document.querySelectorAll('#dni tr:is([data-position="D1-S01"], [data-position="D1-S02"]) :is(input, button, select, .powod-widelek, .jednostka, .stres-calkowity)')]
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > karta.right + 1; })
+          .map((e) => (e.className || e.tagName).toString());
+      });
+      const naPrzycisku = await s.evaluate(() => [...document.querySelectorAll("#dni .znacznik-widelki")].filter((z) => {
+        const a = z.getBoundingClientRect();
+        return [...z.closest("td")!.querySelectorAll("button.mikro")].some((b) => {
+          const r = b.getBoundingClientRect();
+          return a.right > r.left + 1 && a.top < r.bottom - 1 && a.bottom > r.top + 1;
+        });
+      }).length);
+      sprawdz(`…${nazwa}: wiersz z widełkami mieści się w karcie, znacznik nie wchodzi na przyciski`,
+        uciete.length === 0 && naPrzycisku === 0, `${uciete.join(", ") || "czysto"} · ${naPrzycisku}`);
+    }
+    await s.setViewportSize({ width: 1500, height: 1000 });
+
+    // Ciężar trenera w tygodniu wygrywa, a po wyczyszczeniu wraca liczony.
+    const poleW = wierszW.locator("input.pole-ciezaru");
+    await poleW.fill("24"); await poleW.blur(); await zapisano(); await s.waitForTimeout(500);
+    const zWpisem = await ciezaryW();
+    await poleW.fill(""); await poleW.blur(); await s.waitForTimeout(900);
+    sprawdz("ciężar wpisany w T3 wygrywa i idzie dalej; puste pole wraca do liczonego",
+      zWpisem === "20 · 22.5 · 24 · 24 · 24 · 24" && await ciezaryW() === "20 · 22.5 · 20 · 20 · 20 · 20", zWpisem);
+
+    await okienko();
+    await kliknijWOkienku("Wyłącz");
+    const poWylaczeniu = await slotW();
+    sprawdz("„Wyłącz” w trakcie cyklu: T1–T2 zostają z widełkami (tak klient trenował), od T3 plan sprzed „W”",
+      poWylaczeniu.widelki?.doTygodnia === 2 && await wierszW.locator(".znacznik-widelki").count() === 0
+        && (await wierszW.locator("button.mikro").allInnerTexts()).join("").includes("G")
+        && (await stanW()).wynik.tygodnie.map((t: any) => (t.sloty[0].widelki ? "W" : "-")).join("") === "WW----",
+      JSON.stringify(poWylaczeniu.widelki));
+  }
+
   // ── 19c. ćwiczenie na czas — sekundy w wierszu (27.10.2026) ───────
   // Trener: „w ćwiczeniach tego typu powinienem mieć możliwość wpisania
   // konkretnego czasu”. W polu powtórzeń sekundy, z jednostką „s”.

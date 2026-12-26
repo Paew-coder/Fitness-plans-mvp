@@ -550,7 +550,7 @@ const oIle = (t) => t.replace(/^o /, "");
  */
 const WZORY = [
   // Widełki (26.12.2026).
-  [/^naprzemiennie, (\d+–\d+) na stronę$/, "alternating, $1 per side"],
+  [/^naprzemiennie, (\d+–\u2060?\d+) na stronę$/, "alternating, $1 per side"],
   [/^Zrób tyle powtórzeń, żeby zosta(?:ły|ło) Ci (\S+) w zapasie\. Zacznij od ok\. (\d+)\.$/,
     "Do as many reps as leaves you $1 in reserve. Start with about $2."],
   [/^Zrób tyle powtórzeń, ile dasz radę czysto\. Zacznij od ok\. (\d+)\.$/,

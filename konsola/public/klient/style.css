@@ -399,10 +399,11 @@ a.akcja { text-decoration: none; }
   border: 1px solid var(--linia); background: var(--karta-2); color: var(--tekst-slaby);
   border-radius: 9px; padding: .7rem .3rem; font-size: .86rem; font-weight: 600;
 }
-.ocena-przycisk.wybrana { color: #fff; border-color: transparent; }
+/* Napis w kolorze tła strony: ciemny na jasnych barwach (tryb ciemny), jasny na ciemnych. */
+.ocena-przycisk.wybrana { color: var(--tlo); border-color: transparent; }
 .ocena-przycisk.wybrana.ok { background: var(--ok); }
-.ocena-przycisk.wybrana.latwe { background: var(--latwe); color: #1a1300; }
-.ocena-przycisk.wybrana.trudne { background: var(--trudne); color: #2b0f0d; }
+.ocena-przycisk.wybrana.latwe { background: var(--latwe); }
+.ocena-przycisk.wybrana.trudne { background: var(--trudne); }
 
 /* ── oddech i bieg ──────────────────────────────────────────────── */
 .modul-tytul {
@@ -736,7 +737,8 @@ details.uwaga-trenera[open] summary::before { content: "▾ 💬 "; }
 }
 .uwaga-tresc p { margin: 0; line-height: 1.45; color: var(--tekst); overflow-wrap: anywhere; }
 .uwaga-tresc p + p { margin-top: .3rem; }
-.cel-widelek { margin: .6rem 0 0; font-size: 1rem; line-height: 1.4; font-weight: 600; }
+.panel-pola + .drobne { margin-top: .5rem; }
+.cel-widelek { margin: .6rem 0 0; font-size: 1rem; line-height: 1.4; font-weight: 600; text-wrap: balance; }
 details.rpe { margin-top: .6rem; font-size: .85rem; }
 details.rpe summary {
   cursor: pointer; color: var(--akcent); font-weight: 600; list-style: none;

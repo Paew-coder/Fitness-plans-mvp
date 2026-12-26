@@ -27,7 +27,7 @@ const LUZ_PO_PODWYZCE = 2;
  * podpowiada góry zakresu: kto tylko zatwierdza, nie dostanie przez to
  * podwyżki, której nie wypracował.
  */
-export function seriaWidelek(c, poprzednia, i, ocena = 0) {
+export function seriaWidelek(c, poprzednia, i, ocena = 0, poZaTrudnej = false) {
   const w = c.widelki;
   const ostatnio = w.ostatnio;
   const zOstatniego = (kg) => {
@@ -54,7 +54,9 @@ export function seriaWidelek(c, poprzednia, i, ocena = 0) {
   const brakuje = w.od - (powt || w.od);
   const tuzPoPodwyzce = ostatnio && kg > ostatnio.ciezar && brakuje <= LUZ_PO_PODWYZCE;
   if (i === 1 && brakuje > 0 && !tuzPoPodwyzce) return inny(-1, "pierwsza seria");
-  return wynik(kg, zOstatniego(kg) ?? powt ?? w.srodek);
+  // „Za trudne” wcześniej w tym treningu: 10 → 9 i nie z powrotem 11, choć tyle było ostatnio.
+  const bylo = zOstatniego(kg) ?? powt ?? w.srodek;
+  return wynik(kg, poZaTrudnej && powt ? Math.min(bylo, powt) : bylo);
 }
 
 /** Seria `i` od ostatniej wpisanej: kolejne niewpisane idą jedna za drugą, jak podpowiedzi. */
@@ -63,7 +65,8 @@ export function podpowiedzWidelek(c, i, serie, korekta) {
   while (j >= 0 && (pustaSeria(serie[j]) || !serie[j].ciezar)) j--;
   if (j < 0) return seriaWidelek(c, null, i);
   let p = serie[j];
-  for (let n = j + 1; n <= i; n++) p = seriaWidelek(c, p, n, korekta?.od === n + 1 ? korekta.kierunek : 0);
+  for (let n = j + 1; n <= i; n++) p = seriaWidelek(c, p, n, korekta?.od === n + 1 ? korekta.kierunek : 0,
+    korekta?.kierunek < 0 && korekta.od <= n);
   return p;
 }
 

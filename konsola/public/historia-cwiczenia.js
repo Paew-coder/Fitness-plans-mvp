@@ -57,7 +57,7 @@ function skadCiezar(p) {
   if (p.widelki && !p.widelki.od1RM) {
     const w = p.widelki;
     const powod = { gora: `wszystkie serie po ${w.do}`, "pierwsza seria": `pierwsza seria ${w.zPierwszej}`,
-      "za trudne": "drugi raz „za trudne”", trener: "wpis trenera" }[w.powod];
+      "za trudne": "drugi raz „za trudne”", trener: "wpis trenera" }[w.powod] ?? (w.zTygodnia ? null : "ciężar startowy");
     return `widełki ${w.od}–${w.do}${w.zTygodnia ? ` · z T${w.zTygodnia}` : ""}${powod ? `: ${powod}` : ""}`;
   }
   if (p.zrodlo) return `ciężar z T${p.zrodlo.tydzien} (${p.zrodlo.kto === "klient" ? "wybór klienta" : "wpis trenera"})`;

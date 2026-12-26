@@ -405,7 +405,7 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
               od: s.widelki.od, do: s.widelki.do, srodek: s.widelki.srodek, krok: s.widelki.krok,
               rodzaj: s.widelki.rodzaj, cel: s.widelki.cel, ostatnio: s.widelki.ostatnio ?? null,
               // Ciężar startowy wpisał trener — nie „policzone z Twojej serii”.
-              startTrenera: zapisany.plan.sloty.find((x) => x.positionId === s.positionId)?.widelki?.startKg !== undefined,
+              startTrenera: s.widelki.zeStartu === true,
             } : null,
             // Odczucie też należy do ćwiczenia, nie do miejsca: kopia
             // w parametrach tygodnia zostaje po podmianie przy slocie,

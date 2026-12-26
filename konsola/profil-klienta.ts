@@ -487,7 +487,7 @@ export function historiaCwiczenia(plany: readonly ZapisanyPlan[], cwiczenieId: s
             widelki: s.widelki ? { od: s.widelki.od, do: s.widelki.do, powod: s.widelki.powod ?? null,
               zTygodnia: s.widelki.zTygodnia !== undefined ? numerTygodniaNaEkranie(z.plan, s.widelki.zTygodnia) : null,
               zPierwszej: s.widelki.ostatnio?.serie.find((x) => x.ciezar === s.widelki!.ostatnio!.ciezar)?.powtorzenia ?? null,
-              od1RM: !s.ciezarNadpisany && !s.widelki.powod && s.widelki.zTygodnia === undefined } : undefined,
+              od1RM: !s.ciezarNadpisany && !s.widelki.powod && s.widelki.zTygodnia === undefined && !s.widelki.zeStartu } : undefined,
             oneRM: s.oneRM ? Math.round(s.oneRM * 10) / 10 : null, mnoznik: s.mnoznik,
             ciezar: typeof s.ciezar === "number" ? s.ciezar : null,
             ciezarOpis: typeof s.ciezar === "number" ? null : String(s.ciezar ?? ""),

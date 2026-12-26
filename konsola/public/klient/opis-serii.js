@@ -54,7 +54,7 @@ export function kolumnyZadania({
     zakres ? `${zakres.od}–${zakres.do}` : String(powtorzenia ?? "—"), czas ? "s" : null,
     [jednostronne ? "na stronę" : null,
       // Naprzemienne (20.11.2026): liczba łącznie, obok ile na każdą stronę.
-      naprzemienne && zakres ? `naprzemiennie, ${zakres.od / 2}–${zakres.do / 2} na stronę`
+      naprzemienne && zakres ? `naprzemiennie, ${zakres.od / 2}–\u2060${zakres.do / 2} na stronę`
         : naprzemienne && !czas && powtorzenia > 0 ? `naprzemiennie, ${powtorzenia / 2} na stronę` : null,
       dopisekPowtorzen].filter(Boolean).join(" · ") || null);
   blok.append(siatka);
