@@ -12,10 +12,12 @@ import { analizujWideo, MODELE, przejdzFilm, przewin, utworzDetektor, WERSJA_MED
 import { KAT, KATY, katyKlatki, pewny, punktyKlatki, stronaBlizejKamery, ujecieNagrania } from "./geometria.js";
 import { miarySrodkaPowtorzen, pasmoZUstawien, WYNIKI } from "./miary-srodka.js";
 import { chwilaKlatki, katySesji, klatkaDlaCzasu, klatkaWChwili, seria, trajektoria, zakresRuchu } from "./przebieg.js";
-import { katStrony, opisDolu, PROFIL, PROFILE, powtorzeniaProfilu, punktStrony } from "./profile.js";
+import { katStrony, opisDolu, PROFIL, PROFILE, przebiegProfilu, punktStrony } from "./profile.js";
+import { zeSrodkiem } from "./cwiczenia/miary.js";
+import { rysujTabeleMiar, usunSlownikMiar } from "./tabela-powtorzen.js";
 import { kolorPunktu, KOLORY_TRAJEKTORII, punktPodPalcem, rysujKlatke } from "./rysowanie.js";
 import {
-  BladSesji, doCSV, doCSVPowtorzen, doJSON, klatekZSylwetka, klatkaZWyniku, nowaSesja, opisNarzedzia, opisSugestii, skutekSugestii,
+  BladSesji, doCSV, doCSVMiar, doCSVPowtorzen, doJSON, klatekZSylwetka, klatkaZWyniku, nowaSesja, opisNarzedzia, opisSugestii, skutekSugestii,
   sugestieKlatki, ustawSugestie, usunSugestie, zJSON,
 } from "./sesja.js";
 import { GLOWNE_PUNKTY, lustro, nazwaPunktu, punktWidoczny, stronaPunktu, ukryteBezStrony } from "./szkielet.js";
@@ -90,6 +92,8 @@ const stan = {
   maWideo: false,
   wideoUrl: null,
   powtorzenia: [],
+  uwagiPowtorzen: [],             // np. „nie liczę skłonu po sztangę” (cwiczenia/)
+  miejsceZProfilu: false,         // „w dłoniach” ustawione przez ćwiczenie, nie przez trenera
   analiza: null,                  // { przerwij: bool } w trakcie
   wykres: null,
   odtwarzanie: null,              // zegar odtwarzania bez filmu
@@ -145,11 +149,34 @@ function komunikat(tekst, { informacja = false } = {}) {
 
 for (const p of PROFILE) $("#cwiczenie").append(new Option(p.nazwa, p.id));
 for (const m of MODELE) $("#model").append(new Option(m.nazwa, m.id, m.id === "full", m.id === "full"));
-const pokazUjecie = () => { $("#wskazowka-ujecia").textContent = `Ujęcie: ${PROFIL[$("#cwiczenie").value].ujecie}`; };
+const pokazUjecie = () => {
+  const p = PROFIL[$("#cwiczenie").value];
+  $("#wskazowka-ujecia").textContent = `Ujęcie: ${p.ujecie}`;
+  // Kod osoby i warunek (high bar / low bar) to badanie przysiadu — nowe ćwiczenia ich nie mają.
+  document.body.classList.toggle("bez-badania", !!p.tabela);
+  $("#opis-ze-sztanga").textContent = p.tabela ? "Ćwiczenie ze sztangą — przed analizą zaznaczę koniec gryfu"
+    : "Przysiad ze sztangą — przed analizą zaznaczę koniec gryfu";
+};
+/** Miejsce obciążenia bez wyboru trenera: na barkach, a gdy ćwiczenie trzyma ciężar w rękach — w dłoniach. */
+const domyslneMiejsce = () => PROFIL[$("#cwiczenie").value].miejsceObciazenia ?? "barki";
+/** Wpisuje domyślne miejsce i pamięta, że to nie był wybór trenera — przy powrocie do przysiadu wraca na barki. */
+function wpiszDomyslneMiejsce() {
+  $("#miejsce-obciazenia").value = domyslneMiejsce();
+  stan.miejsceZProfilu = domyslneMiejsce() !== "barki";
+}
 $("#cwiczenie").addEventListener("change", () => {
   pokazUjecie();
+  if ($("#miejsce-obciazenia").value === "barki" || stan.miejsceZProfilu) wpiszDomyslneMiejsce();
   if (stan.sesja) {
+    const poprzedni = profil();
+    const domyslne = () => profil().trajektorie.map((rdzen) => punktStrony(rdzen, strona()));
+    // Trajektorie zmieniają się z ćwiczeniem tylko wtedy, gdy trener nie wybrał własnych.
+    const nietkniete = domyslne().join() === [...stan.trajektorie.keys()].join();
     stan.sesja.cwiczenie = $("#cwiczenie").value;
+    if (nietkniete && (poprzedni.tabela || profil().tabela)) {
+      stan.trajektorie = new Map();
+      for (const id of domyslne()) dodajTrajektorie(id);
+    }
     przygotujWyniki({ zachowajKlatke: true });
   }
 });
@@ -665,7 +692,7 @@ function przygotujWyniki({ zachowajKlatke = false } = {}) {
     a.czasAnalizyMs ? `analiza ${liczba(a.czasAnalizyMs / 1000, 1)} s` : null,
   ].filter(Boolean).join(" · ");
   // Punkt sztangi bez sztangi w analizie — obciążenie wraca na barki.
-  if ($("#miejsce-obciazenia").value === "sztanga" && !maSztange(s)) $("#miejsce-obciazenia").value = "barki";
+  if ($("#miejsce-obciazenia").value === "sztanga" && !maSztange(s)) wpiszDomyslneMiejsce();
   $("#tryb-sledzenia-analizy").value = s.sztanga?.tryb ?? $("#tryb-sledzenia").value;
   wpiszBadanie();
   przeliczWyniki();
@@ -682,7 +709,9 @@ const KROTKO = { kolano: "kolano", biodro: "biodro", skokowy: "zgięcie grzb.", 
 function przeliczWyniki() {
   const katy = katyUkladu();
   const p = profil();
-  stan.powtorzenia = powtorzeniaProfilu(p, katy, strona());
+  const przebieg = przebiegProfilu(p, katy, strona(), stan.sesja);
+  stan.powtorzenia = przebieg.powtorzenia;
+  stan.uwagiPowtorzen = przebieg.uwagi;
   const czasy = stan.sesja.klatki.map((k) => k.t);
   const serie = p.wykres.map((grupa, n) => {
     const id = katStrony(grupa, strona());
@@ -1268,6 +1297,8 @@ function rysujPowtorzenia(katy) {
     return;
   }
   const tabela = $("#tabela-powtorzen");
+  usunSlownikMiar($("#tabela-powtorzen"), $("#opis-powtorzen"));
+  if (p.tabela) return rysujPowtorzeniaMiar(p, katy);
   const podsumowanie = p.podsumowanie(stan.sesja, katy, strona(), stan.powtorzenia);
   stan.podsumowanie = podsumowanie;
   const st = (m) => (m ? `${liczba(m.wartosc)}°` : "—");
@@ -1359,6 +1390,21 @@ function rysujPowtorzenia(katy) {
   rysujMiarySrodka(podsumowanie);
 }
 
+/** Ćwiczenia z `cwiczenia/` (26.12.2026): kolumny i opisy z profilu. */
+function rysujPowtorzeniaMiar(p, katy) {
+  // Środek ciężkości tylko z boku — z przodu skala jest między stopami, a nie nad stopą.
+  const srodekWKlatce = stan.srodek && konczynySrodka() !== "obie" ? (i) => stan.srodek.wzgledemGladkie[i] ?? null : null;
+  stan.podsumowanie = zeSrodkiem(p, p.podsumowanie(stan.sesja, katy, strona(), stan.powtorzenia), srodekWKlatce);
+  rysujTabeleMiar({
+    tabela: $("#tabela-powtorzen"), opis: $("#opis-powtorzen"), profil: p, powtorzenia: stan.podsumowanie, zeSrodkiem: !!srodekWKlatce,
+    doKlatki: (i) => { zatrzymaj(); pokazKlatke(i); }, uwagi: stan.uwagiPowtorzen,
+    wstep: `${p.tabela.noga ? "Kąty" : `Strona ${strona() === "L" ? "lewa" : "prawa"}, kąty`} ${stan.uklad === "3d" ? "3D" : "2D"}.`
+      + (stan.ujecie === "przod" ? " Ujęcie z przodu: zgięcia są przybliżone, a odległości przód–tył się nie liczą — nagraj z boku."
+        : stan.ujecie === "skos" ? " Ujęcie skośne — liczby są przybliżone." : ""),
+  });
+  rysujMiarySrodka(stan.podsumowanie);
+}
+
 /* ── środek ciężkości ───────────────────────────────────────────── */
 
 // Trener, 23.10.2026: „dodajmy możliwość analizy środka ciężkości metodą
@@ -1396,7 +1442,8 @@ function wpiszUstawieniaSrodka(u) {
   $("#obciazenie-kg").value = String(u?.obciazenieKg ?? 0);
   // Bez zapisanego miejsca: sztanga, gdy analiza ma jej punkt (trener, 24.10.2026: „domyślne, gdy punkt sztangi istnieje”).
   $("#miejsce-obciazenia").value = MIEJSCA.includes(u?.miejsce) ? u.miejsce
-    : stan.sesja && maSztange(stan.sesja) ? "sztanga" : "barki";
+    : stan.sesja && maSztange(stan.sesja) ? "sztanga" : domyslneMiejsce();
+  stan.miejsceZProfilu = $("#miejsce-obciazenia").value === domyslneMiejsce() && domyslneMiejsce() !== "barki";
   $("#masa-ciala").value = u?.masaCiala ? String(u.masaCiala) : "";
   $("#wygladzanie-srodka").checked = u?.wygladzanie !== false;
   const [od, doP] = pasmoZUstawien(u?.pasmo);
@@ -1726,6 +1773,7 @@ for (const [pole, zdarzenie] of [["#model-srodka", "change"], ["#obciazenie-kg",
   ["#masa-ciala", "input"], ["#wygladzanie-srodka", "change"], ["#pasmo-od", "input"], ["#pasmo-do", "input"],
   ["#perspektywa-wlaczona", "change"], ["#odleglosc-kamery", "input"], ["#dlugosc-gryfu", "input"]]) {
   $(pole).addEventListener(zdarzenie, () => {
+    if (pole === "#miejsce-obciazenia") stan.miejsceZProfilu = false;
     if (!stan.sesja) return;
     przeliczSrodek();
     rysujPowtorzenia(katyUkladu());
@@ -1996,7 +2044,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") ukryjDymek
 function rysujMiarySrodka(podsumowanie) {
   const panel = $("#panel-miar-srodka");
   const s = stan.srodek;
-  const pokaz = !!s && !!profil().powtorzenia && podsumowanie.length > 0;
+  // „Zejście”, „wstawanie” i „najgłębszy punkt” to przysiad — inne ćwiczenia mają środek ciężkości w swojej tabeli powtórzeń.
+  const pokaz = !!s && !!profil().powtorzenia && !profil().tabela && podsumowanie.length > 0;
   panel.classList.toggle("ukryty", !pokaz);
   // CSV powtórzeń także bez środka ciężkości — niesie pozycję w dole (13.11.2026).
   $("#pobierz-csv-powtorzen").classList.toggle("ukryty", !(profil().powtorzenia && podsumowanie.length > 0));
@@ -2175,6 +2224,10 @@ $("#pobierz-csv").addEventListener("click", () => {
 });
 $("#pobierz-csv-powtorzen").addEventListener("click", () => {
   przedZapisem();
+  if (profil().tabela) {
+    pobierz(`\ufeff${doCSVMiar(stan.sesja, profil(), stan.podsumowanie)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
+    return;
+  }
   // Całe podsumowanie — z pozycją w najgłębszym punkcie i jej opisem.
   const powtorzenia = stan.podsumowanie.map((r) => ({ ...r, opisDolu: opisDolu(r) }));
   pobierz(`\ufeff${doCSVPowtorzen(stan.sesja, powtorzenia)}`, nazwaPliku("powtorzenia", "csv"), "text/csv;charset=utf-8");
@@ -2215,12 +2268,12 @@ function rysujZapis() {
   }
   const kod = s.badanie?.kodOsoby ?? "";
   // Kod osoby i warunek — tylko badanie przysiadu; w biegu pól nie ma (12.12.2026).
-  if (!bezPasma() && (!kod || !s.badanie?.warunek)) doSprawdzenia.push("wpisz kod osoby i warunek");
+  if (!bezPasma() && !profil().tabela && (!kod || !s.badanie?.warunek)) doSprawdzenia.push("wpisz kod osoby i warunek");
   // Kod, nie imię — imię i nazwisko nie mają trafić do plików badania.
   const jakImie = /^[\p{Lu}][\p{Ll}]{2,}$/u.test(kod) || /\s/.test(kod);
   $("#nazwa-pliku").replaceChildren(
     `Pliki: ${nazwaPliku("analiza", "json")}, ${nazwaPliku("klatki", "csv")}`
-      + `${stan.podsumowanie.length && stan.srodek ? `, ${nazwaPliku("powtorzenia", "csv")}` : ""}.`,
+      + `${stan.podsumowanie.length && (stan.srodek || profil().tabela) ? `, ${nazwaPliku("powtorzenia", "csv")}` : ""}.`,
     ...(jakImie ? [el("span", "niepewny", " Kod wygląda jak imię — wpisz kod osoby (np. P01), nie imię.")] : []),
     ...(doSprawdzenia.length ? [el("span", "do-sprawdzenia", ` Przed zapisem: ${doSprawdzenia.join(", ")}.`)] : []),
   );
@@ -2450,6 +2503,7 @@ function podsumowanieDoZapisu(nazwa) {
   const s = stan.sesja;
   const katy = katyUkladu();
   return podsumowanieRuchu({
+    profil: profil(),
     powtorzenia: stan.podsumowanie,
     serie: profil().wykres.map((grupa) => {
       const id = katStrony(grupa, strona());

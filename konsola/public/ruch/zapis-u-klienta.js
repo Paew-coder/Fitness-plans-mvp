@@ -12,8 +12,11 @@
  * Zapis należy do FILMU: po wczytaniu innego nagrania „Zapisz” robi nowy
  * wpis, zamiast podmieniać wyniki pod poprzednim filmem.
  */
+import { PROFIL } from "./profile.js";
+
 const $ = (s) => document.querySelector(s);
 const NAZWY = { bieg: "Bieg", przysiad: "Przysiad", ogolny: "Ćwiczenie" };
+const nazwaCwiczenia = (id) => NAZWY[id] ?? PROFIL[id]?.krotko ?? NAZWY.ogolny;
 const liczba = (n) => Number(n).toFixed(1).replace(".", ",");
 
 const odczytaj = async (r, domyslny) => {
@@ -188,7 +191,7 @@ export function ustawZapisUKlienta(e) {
       try {
         const adres = `/api/analizy-biegu/${encodeURIComponent(zAdresu)}`;
         const meta = await odczytaj(await fetch(adres, { cache: "no-store" }), "Nie ma takiej analizy.");
-        const nazwa = meta.wyniki?.nazwa || NAZWY[meta.cwiczenie] || NAZWY.ogolny;
+        const nazwa = meta.wyniki?.nazwa || nazwaCwiczenia(meta.cwiczenie);
         const dzien = new Date(meta.data);
         $("#opis-zapisanego").textContent = `${nazwa}: ${meta.klient ?? "klient"} · ${dzien.toLocaleDateString("pl-PL")}`;
         const r = await fetch(`${adres}/film`, { cache: "no-store" });

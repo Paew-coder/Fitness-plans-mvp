@@ -4,7 +4,12 @@
  * Moduł jest ogólny: kąty, trajektorie i zapis nie zależą od ćwiczenia.
  * Profil wybiera tylko, które kąty idą na wykres, czyje trajektorie rysować,
  * po czym liczyć powtórzenia i co podsumować w każdym z nich. Nowe ćwiczenie
- * (martwy ciąg, wyciskanie…) to nowy wpis tutaj, bez ruszania reszty.
+ * to nowy wpis tutaj, bez ruszania reszty.
+ *
+ * Ćwiczenia z `cwiczenia/` (26.12.2026) mają własne liczenie powtórzeń
+ * (`powtorzenia.wykryj`) i `tabela` — deklarację miar, z której czyta ekran,
+ * zapis u klienta, profil klienta i CSV (`cwiczenia/miary.js`). Przysiad zostaje
+ * przy swojej tabeli i swoim zapisie — liczy na nie badanie trenera.
  *
  * Grupy kątów i punktów są bez strony („kolano”, „hip”) — stronę dobiera
  * ekran: tę bliżej kamery albo wskazaną przez trenera.
@@ -12,6 +17,10 @@
 import { punktyWUkladzie, ujecie } from "./geometria.js";
 import { maksimum, seria, wykryjPowtorzenia, wymiarySesji } from "./przebieg.js";
 import { PROG_WIDOCZNOSCI, rozwiazywacz } from "./szkielet.js";
+import { MARTWY_CIAG } from "./cwiczenia/martwy-ciag.js";
+import { RDL } from "./cwiczenia/rdl.js";
+import { WYKROKI } from "./cwiczenia/wykroki.js";
+import { WYCISKANIE } from "./cwiczenia/wyciskanie.js";
 
 export const PROFILE = [
   {
@@ -24,6 +33,10 @@ export const PROFILE = [
     powtorzenia: { grupa: "kolano", minAmplituda: 30 },
     podsumowanie: podsumowaniePrzysiadu,
   },
+  MARTWY_CIAG,
+  RDL,
+  WYKROKI,
+  WYCISKANIE,
   {
     // Bieg na bieżni (05.12.2026) — wyniki biegu liczy `bieg.js`, ekran `bieg-ekran.js`.
     id: "bieg",
@@ -62,15 +75,23 @@ export function punktStrony(rdzen, strona) {
 
 /**
  * Powtórzenia według profilu: sygnał z grupy kątów po wskazanej stronie,
- * a gdy ta strona jest niepewna w danej klatce — z drugiej.
+ * a gdy ta strona jest niepewna w danej klatce — z drugiej. Ćwiczenia
+ * z własnym liczeniem potrzebują też sesji (położenie dłoni, przednia noga).
  */
-export function powtorzeniaProfilu(profil, katy, strona) {
+export function powtorzeniaProfilu(profil, katy, strona, sesja = null) {
   if (!profil.powtorzenia) return [];
+  if (profil.powtorzenia.wykryj) return przebiegProfilu(profil, katy, strona, sesja).powtorzenia;
   const { grupa, minAmplituda } = profil.powtorzenia;
   const tej = seria(katy, katStrony(grupa, strona));
   const drugiej = seria(katy, katStrony(grupa, strona === "L" ? "P" : "L"));
   const sygnal = tej.map((v, i) => v ?? drugiej[i]);
   return wykryjPowtorzenia(sygnal, { minAmplituda });
+}
+
+/** Powtórzenia razem z uwagami do nich („nie liczę skłonu po sztangę…”). */
+export function przebiegProfilu(profil, katy, strona, sesja) {
+  return profil.powtorzenia?.wykryj ? profil.powtorzenia.wykryj(sesja, katy, strona)
+    : { powtorzenia: powtorzeniaProfilu(profil, katy, strona), uwagi: [] };
 }
 
 /**

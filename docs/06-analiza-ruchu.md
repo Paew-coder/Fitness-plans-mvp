@@ -167,6 +167,25 @@ poniżej równoległej), rozstaw kolan do stóp (tylko z przodu; < 1 = kolana do
 środka). Kąt „Zgięcie grzbietowe stopy” nazywa się teraz „Zgięcie grzbietowe
 stawu skokowego”.
 
+### Inne ćwiczenia (26.12.2026)
+
+Martwy ciąg, RDL, wykroki i wyciskanie nad głowę — po jednym pliku w `public/ruch/cwiczenia/`.
+Profil ma pole `tabela`: chwile powtórzenia, kolumny, miary całego powtórzenia, czasy, główne miary i ograniczenia.
+Z niego czytają tabela (`tabela-powtorzen.js`), CSV (`doCSVMiar`), zapis u klienta i karta w jego profilu —
+nowe ćwiczenie to nowy plik i wpis w `PROFILE` oraz `CWICZENIA_ANALIZY`. Przysiad, bieg i „Inne ćwiczenie”
+nie mają `tabela` i idą starą drogą (te same liczby, CSV i zapis).
+
+| ćwiczenie | co wyznacza powtórzenie | uwagi |
+|---|---|---|
+| Martwy ciąg | zgięcie biodra, od dołu do góry | ustawienie się przed serią się nie liczy; ostatnie podniesienie bez opuszczania liczy się z uwagą, a wstanie po odłożeniu sztangi (dłonie gdzie indziej niż przy podnoszeniu) nie |
+| RDL | zgięcie biodra, od stania w dół | od 3 skłonów: pierwszy lub ostatni z dużo mocniej zgiętymi kolanami to podniesienie albo odłożenie sztangi — pominięty z uwagą |
+| Wykroki | bardziej wyprostowane z dwóch kolan | noga z przodu z położenia stóp względem kierunku, w którym osoba patrzy, osobno w każdym powtórzeniu |
+| Wyciskanie nad głowę | wysokość dłoni nad barkiem (w długościach ręki) | nie zgięcie łokcia: przy rękach opuszczonych i nad głową jest takie samo |
+
+Żadne nie ocenia zaokrąglenia pleców — model nie ma punktów na kręgosłupie. Program podaje wartości, bez norm i ocen.
+Tabela zejście–wstawanie środka ciężkości (`miary-srodka.js`) jest tylko dla przysiadu; przy nowych ćwiczeniach
+środek ciężkości to kolumna w tabeli powtórzeń.
+
 ## 5a. Punkty na obrazie (23.10.2026)
 
 Trener: „chciałbym móc obserwować tylko punkty po prawej stronie bez lewej”.
@@ -539,10 +558,10 @@ Punkt sztangi i perspektywa — w 5c („Ograniczenia”).
 1. **Zapis przy kliencie** — zrobiony 25.12.2026 (punkt 209) jako film
    i podsumowanie. Pełna sesja (klatki, ręczne poprawki) dalej tylko w pliku.
 2. **Podgląd na żywo** przy nagrywaniu — szkielet na obrazie z kamery.
-3. **Kolejne profile**: martwy ciąg, wyciskanie, wykroki — wpisy w `PROFILE`.
+3. **Kolejne profile** — martwy ciąg, RDL, wykroki i wyciskanie nad głowę zrobione 26.12.2026 (rozdział 5).
 4. **Warstwa AI**: wejście — kąty, trajektorie i podsumowanie powtórzeń (liczby,
   nie film); wyjście — sugestie w istniejącym kształcie (`autor: "ai"`,
   punkt, klatka, x/y, notatka) i ich skutek liczony tym samym `skutekSugestii`.
   Tak jak przy planach: AI proponuje, trener zatwierdza, liczby liczy kod.
 
-> **Stan na 25.12.2026:** punkt 1 zrobiony tylko dla biegu (razem z filmem, punkt 165 roadmapy); przysiad dalej wymaga pobrania pliku. Profil biegu doszedł, a martwego ciągu, wyciskania i wykroków nie ma. Podgląd na żywo i AI: niezrobione.
+> **Stan na 25.12.2026:** punkt 1 zrobiony tylko dla biegu (razem z filmem, punkt 165 roadmapy); przysiad dalej wymaga pobrania pliku. Profil biegu doszedł, a 26.12.2026 martwy ciąg, RDL, wykroki i wyciskanie nad głowę. Podgląd na żywo i AI: niezrobione.

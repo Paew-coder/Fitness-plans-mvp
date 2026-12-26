@@ -3,9 +3,11 @@
  * Wydzielone z `app.js` (25.12.2026).
  */
 import { $, api, dataKrotko, el, liczba, odmiana } from "./wspolne.js";
-import { klasaGlebokosci } from "./ruch/profile.js";
+import { miaryProfilu, NAZWA_NOGI, nazwaMiary, sredniaMiary, wartoscMiary } from "./ruch/cwiczenia/miary.js";
+import { klasaGlebokosci, PROFIL } from "./ruch/profile.js";
 
 const RODZAJ = { bieg: "Bieg", przysiad: "Przysiad", ogolny: "Ćwiczenie" };
+const nazwaRodzaju = (id) => RODZAJ[id] ?? PROFIL[id]?.krotko ?? RODZAJ.ogolny;
 const jest = (v) => v !== null && v !== undefined;
 const katPoziomu = (v) => (Math.abs(v) < 0.5 ? "0°" : `${liczba(Math.abs(v), 0)}° ${v > 0 ? "pod" : "nad"} poziomem`);
 
@@ -73,8 +75,53 @@ function wynikiRuchu(w) {
     czesci.push(szczegoly);
   }
   if (w.strona) {
-    czesci.push(el("p", "wskazowka", `Strona ${w.strona === "P" ? "prawa" : "lewa"}, kąty ${w.uklad === "3d" ? "3D (model)" : "2D (obraz)"}${w.ujecie === "przod" ? ", ujęcie z przodu" : w.ujecie === "skos" ? ", ujęcie skośne" : ""}.`));
+    czesci.push(opisStrony(w));
   }
+  return czesci;
+}
+
+/** Zdanie o stronie, układzie i ujęciu pod wynikami. */
+const opisStrony = (w, zeStrona = true) => el("p", "wskazowka", `${zeStrona ? `Strona ${w.strona === "P" ? "prawa" : "lewa"}, kąty` : "Kąty z przedniej nogi,"} ${w.uklad === "3d" ? "3D (model)" : "2D (obraz)"}${w.ujecie === "przod" ? ", ujęcie z przodu" : w.ujecie === "skos" ? ", ujęcie skośne" : ""}.`);
+
+/**
+ * Martwy ciąg, RDL, wykroki, wyciskanie (26.12.2026): miary z profilu
+ * ćwiczenia. Na karcie najważniejsze (`tabela.glowne`), reszta — po otwarciu
+ * w analizie. Przy zmianie nóg każda noga osobno, bo o porównanie chodzi.
+ */
+function wynikiMiar(w, profil) {
+  const powt = w.powtorzenia ?? [];
+  const t = el("table", "tabela-dziennika");
+  const wiersz = (etykieta, wartosc) => {
+    const r = el("tr");
+    r.append(el("td", "", etykieta), el("td", "mono", wartosc));
+    t.append(r);
+  };
+  const nogi = ["L", "P"].filter((n) => powt.some((r) => r.noga === n));
+  const miary = miaryProfilu(profil).filter((m) => profil.tabela.glowne.includes(m.klucz) && w.miary.includes(m.klucz))
+    .sort((a, b) => profil.tabela.glowne.indexOf(a.klucz) - profil.tabela.glowne.indexOf(b.klucz));
+  const wartosc = (r, m) => r.wartosci[w.miary.indexOf(m.klucz)];
+  const zNogami = (f) => (nogi.length > 1
+    ? nogi.map((n) => `${NAZWA_NOGI[n]}: ${f(powt.filter((r) => r.noga === n)) ?? "—"}`).join(" / ") : f(powt));
+  if (nogi.length === 1) wiersz("Przednia noga", NAZWA_NOGI[nogi[0]]);
+  if (nogi.length > 1) wiersz("Powtórzenia na nogę", nogi.map((n) => `${NAZWA_NOGI[n]} ${powt.filter((r) => r.noga === n).length}`).join(" / "));
+  for (const m of miary) wiersz(nazwaMiary(m), zNogami((lista) => sredniaMiary(m, lista.map((r) => wartosc(r, m)))));
+  const czasy = profil.tabela.czasy.map((c, i) => [c.nazwa, sredniaIZakres(powt.map((r) => r.czasy[i]), " s", 1)]).filter(([, v]) => v);
+  if (czasy.length) wiersz(`Czas: ${czasy.map(([n]) => n).join(" / ")}`, czasy.map(([, v]) => v).join(" / "));
+  const czesci = [];
+  if (powt.length) czesci.push(t);
+  else czesci.push(el("p", "wskazowka", profil.tabela.puste));
+  if (powt.length > 1) {
+    const szczegoly = el("details", "powtorzenia-analizy");
+    const lista = el("ol");
+    for (const r of powt) {
+      lista.append(el("li", "", [r.noga ? `${NAZWA_NOGI[r.noga]} noga` : null,
+        ...miary.filter((m) => jest(wartosc(r, m))).map((m) => `${m.krotko} ${wartoscMiary(m, wartosc(r, m))}`),
+        r.bezPowrotu ? "bez opuszczania na filmie" : null].filter(Boolean).join(" · ") || "—"));
+    }
+    szczegoly.append(el("summary", "", w.liczbaPowtorzen > powt.length ? `Powtórzenia (pierwsze ${powt.length} z ${w.liczbaPowtorzen})` : `Powtórzenia (${powt.length})`), lista);
+    czesci.push(szczegoly);
+  }
+  czesci.push(opisStrony(w, !nogi.length));
   return czesci;
 }
 
@@ -107,12 +154,12 @@ export function rysujAnalizy(lista, klientId) {
     const k = el("div", "nagranie-trenera analiza-biegu");
     const bieg = a.cwiczenie === "bieg";
     const kg = w.ustawienia?.srodek?.obciazenieKg;
-    k.append(el("span", "nazwa-1rm", `${w.nazwa || (RODZAJ[a.cwiczenie] ?? RODZAJ.ogolny)} · ${dataKrotko(a.data)}`),
+    k.append(el("span", "nazwa-1rm", `${w.nazwa || nazwaRodzaju(a.cwiczenie)} · ${dataKrotko(a.data)}`),
       el("span", "zrodlo-1rm", [kg > 0 ? `${liczba(kg, Number.isInteger(kg) ? 0 : 1)} kg` : null,
         w.liczbaPowtorzen ? `${w.liczbaPowtorzen} ${odmiana(w.liczbaPowtorzen, ["powtórzenie", "powtórzenia", "powtórzeń"])}` : null, w.predkoscKmh ? `${liczba(w.predkoscKmh, 1)} km/h` : null, w.krokow ? `${w.krokow} kroków` : null,
         `${liczba(a.rozmiar / 1048576, 1)} MB`].filter(Boolean).join(" · ")));
     if (a.wyniki && !bieg) {
-      k.append(...wynikiRuchu(w));
+      k.append(...(PROFIL[a.cwiczenie]?.tabela && w.miary ? wynikiMiar(w, PROFIL[a.cwiczenie]) : wynikiRuchu(w)));
     } else if (a.wyniki) {
       const t = el("table", "tabela-dziennika");
       const wiersz = (etykieta, wartosc) => { const r = el("tr"); r.append(el("td", "", etykieta), el("td", "mono", wartosc)); t.append(r); };

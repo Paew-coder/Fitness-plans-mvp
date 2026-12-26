@@ -14,7 +14,7 @@ export async function trasyBiegu(
    * Analiza biegu (05.12.2026): film z bieżni przy kliencie — istniejącym
    * (`?klientId=`) albo nowym (`?nowyKlient=Imię Nazwisko`). Ciało to film.
    * Potem `PUT` z wynikami (podsumowanie z przeglądarki) i notatką.
-   * `?cwiczenie=przysiad|ogolny` (25.12.2026); bez niego — bieg, jak dotąd.
+   * `?cwiczenie=` (25.12.2026; lista w `analizy-biegu.ts`); bez niego — bieg, jak dotąd.
    */
   if (sciezka === "/api/analizy-biegu" && req.method === "POST") {
     const cwiczenie = url.searchParams.get("cwiczenie") ?? "bieg";

@@ -30,6 +30,7 @@ import { doliczBledy, pilnujBledow, podsumuj, sprawdz, wczytajPlaywrighta, zSerw
 import { doJSON, klatkaZWyniku, nowaSesja, zJSON } from "../public/ruch/sesja.js";
 import { INDEKS, LANDMARKI } from "../public/ruch/szkielet.js";
 import { sztucznyBieg } from "./sztuczny-bieg.ts";
+import { sztuczneNagranie, typowyFilm } from "./sztuczne-cwiczenia.ts";
 
 const WERSJA = "0.10.35";
 const PAMIEC = join(homedir(), ".cache", "craftmyplan", `mediapipe-${WERSJA}`);
@@ -492,6 +493,130 @@ async function zapisDwochOsob(przegladarka: any, adres: string,
     sprawdz("zapisany bieg: płeć, model i „Klatki” wracają", await s.inputValue("#plec-biegacza") === "deleva-k"
       && await s.inputValue("#model") === "lite" && await s.inputValue("#gestosc") === "30");
   } finally {
+    await kontekst.close();
+  }
+}
+
+/**
+ * Martwy ciąg, RDL, wykroki, wyciskanie nad głowę (26.12.2026): wczytana
+ * sztuczna analiza → powtórzenia i tabela z profilu, bez pól badania przysiadu,
+ * trzy szerokości ekranu, CSV, zapis u klienta i jego karta w profilu.
+ */
+async function inneCwiczenia(przegladarka: any, adres: string): Promise<void> {
+  console.log("\n  Martwy ciąg, RDL, wykroki, wyciskanie");
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
+  await podmienZrodla(kontekst, adres);
+  const s = await kontekst.newPage();
+  const bledy = pilnujBledow(s);
+  const plik = (id: string) => {
+    const sciezka = join(robocze, `${id}.json`);
+    writeFileSync(sciezka, doJSON(sztuczneNagranie(id, typowyFilm(id, 4), { widocznoscP: id === "wykroki" ? 0.7 : 0.4, szum: 2 })));
+    return sciezka;
+  };
+  const tabela = async () => (await s.innerText("#tabela-powtorzen")).replace(/\s+/g, " ");
+  const wystaje = () => s.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const OCZEKIWANE: [string, RegExp[]][] = [
+    ["martwy-ciag", [/na starcie \(sztanga na ziemi\)/, /sztanga na wysokości kolan/, /na górze \(wyprost\)/, /w górę 1,\d\d s · na górze/, /tor dłoni przód–tył/]],
+    ["rdl", [/w staniu/, /w najniższym punkcie/, /zakres ruchu w biodrze: 10\d°/]],
+    ["wykroki", [/Powtórzenie 1 · z przodu lewa noga/, /Powtórzenie 2 · z przodu prawa noga/, /za palcami/]],
+    ["wyciskanie-nad-glowe", [/przy barkach/, /zgięcie łokcia/, /największe odchylenie tułowia w tył: \d°/]],
+  ];
+  try {
+    await s.goto(`${adres}/ruch/`);
+    await s.waitForFunction(() => (document.querySelector("#cwiczenie") as HTMLSelectElement).options.length > 0);
+    sprawdz("na liście ćwiczeń: przysiad domyślnie, cztery nowe, bieg i „Inne ćwiczenie”",
+      await s.inputValue("#cwiczenie") === "przysiad" && await s.locator("#cwiczenie option").count() === 7);
+    for (const [id, wzory] of OCZEKIWANE) {
+      await s.setViewportSize({ width: 1366, height: 900 });
+      await s.setInputFiles("#plik-analizy", plik(id));
+      await s.waitForFunction((c: string) => (window as any).__analizaRuchu.sesja()?.cwiczenie === c, id);
+      const t = await tabela();
+      const opis = (await s.textContent("#opis-powtorzen"))!;
+      sprawdz(`${id}: 4 powtórzenia i tabela z tego ćwiczenia`, (await stanEkranu(s)).powtorzenia === 4
+        && await s.locator("#tabela-powtorzen .wiersz-powtorzenia").count() === 4 && wzory.every((w) => w.test(t)), t.slice(0, 420));
+      sprawdz("…bez przysiadowych „w dół/w najgłębszym punkcie”, tabeli zejście–wstawanie i pól badania; granice pomiaru opisane",
+        !/najgłębszym/.test(t + opis) && !(await s.isVisible("#panel-miar-srodka")) && !(await s.isVisible("#kod-osoby"))
+          && !/kod osoby/.test((await s.textContent("#nazwa-pliku"))!) && (/kręgosłup|zasłonięta|lędźwiach/.test(opis)), opis.slice(0, 160));
+      await s.locator("#tabela-powtorzen .wiersz-dol").nth(1).click();
+      const { biezaca } = await stanEkranu(s);
+      sprawdz("…wiersz przenosi do swojej klatki", biezaca > 20, `klatka ${biezaca + 1}`);
+      for (const [nazwa, szer, wys] of [["telefon", 390, 844], ["iPad", 820, 1180], ["laptop", 1366, 900]] as const) {
+        await s.setViewportSize({ width: szer, height: wys });
+        await s.waitForTimeout(100);
+        // Także sama tabela: wszystkie kolumny widać bez przesuwania palcem.
+        const tabelaWystaje = await s.evaluate(() => { const p = document.querySelector("#tabela-powtorzen")!.parentElement!; return p.scrollWidth - p.clientWidth; });
+        sprawdz(`…${nazwa}: bez przewijania w bok — strona i tabela`, await wystaje() <= 0 && tabelaWystaje <= 0, `${await wystaje()} i ${tabelaWystaje} px`);
+        await s.locator("#panel-powtorzen").scrollIntoViewIfNeeded();
+        await zrzut(s, `ruch-${id}-${nazwa}`, "#panel-powtorzen");
+      }
+    }
+
+    // Środek ciężkości w tabeli, miejsce obciążenia, zmiana ćwiczenia po analizie.
+    await s.selectOption("#model-srodka", "deleva-m");
+    sprawdz("wyciskanie: ciężar domyślnie w dłoniach, środek ciężkości w tabeli powtórzeń",
+      await s.inputValue("#miejsce-obciazenia") === "dlonie" && /środek ciężkości nad stopą/.test(await tabela()) && !(await s.isVisible("#panel-miar-srodka")));
+    await zrzut(s, "ruch-wyciskanie-srodek", "#panel-powtorzen");
+    await s.setViewportSize({ width: 390, height: 844 });
+    sprawdz("…telefon: tabela z kolumną środka ciężkości też się mieści",
+      await s.evaluate(() => { const p = document.querySelector("#tabela-powtorzen")!.parentElement!; return p.scrollWidth - p.clientWidth; }) <= 0);
+    await zrzut(s, "ruch-wyciskanie-srodek-telefon", "#panel-powtorzen");
+    await s.setViewportSize({ width: 1366, height: 900 });
+    await s.setInputFiles("#plik-analizy", plik("martwy-ciag"));
+    await s.waitForFunction(() => (window as any).__analizaRuchu.sesja()?.cwiczenie === "martwy-ciag");
+    const przed = (await stanEkranu(s)).trajektorie.join();
+    await s.selectOption("#cwiczenie", "przysiad");
+    const naPrzysiad = await stanEkranu(s);
+    sprawdz("zmiana na przysiad po analizie: przelicza, wraca tabela przysiadu, pola badania, trajektorie i ciężar na barkach",
+      /w najgłębszym punkcie/.test(await tabela()) && await s.isVisible("#kod-osoby") && await s.inputValue("#miejsce-obciazenia") === "barki"
+        && przed === "left_wrist,left_hip,left_shoulder" && naPrzysiad.trajektorie.join() === "left_hip,left_knee,left_shoulder"
+        && await s.locator(".slownik-miar").count() === 0, naPrzysiad.trajektorie.join());
+    await s.selectOption("#cwiczenie", "martwy-ciag");
+    sprawdz("…i z powrotem: 4 powtórzenia martwego ciągu, ciężar w dłoniach",
+      (await stanEkranu(s)).powtorzenia === 4 && /sztanga na ziemi/.test(await tabela()) && await s.inputValue("#miejsce-obciazenia") === "dlonie");
+
+    const [pobrany] = await Promise.all([s.waitForEvent("download"), s.click("#pobierz-csv-powtorzen")]);
+    const csv = readFileSync(await pobrany.path(), "utf-8").replace(/^\ufeff/, "").trim().split("\r\n");
+    sprawdz("CSV powtórzeń: 4 wiersze z kolumnami martwego ciągu",
+      csv.length === 5 && /biodro_start_st;tulow_start_st/.test(csv[0]!) && /;martwy-ciag;1;/.test(csv[1]!), pobrany.suggestedFilename());
+
+    const film = join(robocze, "cwiczenia.webm");
+    if (!filmZeSztanga(film)) return console.log("  (bez ffmpeg — pomijam zapis u klienta)");
+    // Zapis u klienta i karta w jego profilu — wykroki na zmianę i martwy ciąg.
+    for (const id of ["wykroki", "martwy-ciag"]) {
+      await s.setInputFiles("#plik-analizy", plik(id));
+      await s.waitForFunction((c: string) => (window as any).__analizaRuchu.sesja()?.cwiczenie === c, id);
+      await s.setInputFiles("#plik-dolacz", film);
+      await s.waitForFunction(() => (window as any).__analizaRuchu.stan().maWideo);
+      const klient = s.locator("#klient-zapisu option", { hasText: "Dorota Zmyślona" });
+      if (await klient.count()) await s.selectOption("#klient-zapisu", { label: "Dorota Zmyślona" });
+      else {
+        await s.selectOption("#klient-zapisu", "__nowy");
+        await s.fill("#nowy-klient", "Dorota Zmyślona");
+      }
+      await s.click("#zapisz-u-klienta");
+      await s.waitForSelector("#stan-zapisu a", { timeout: 15_000 });
+    }
+    await s.click("#stan-zapisu a");
+    await s.waitForSelector("#analizy-biegu .analiza-biegu");
+    const karta = (n: string) => s.locator("#analizy-biegu .analiza-biegu").filter({ hasText: n });
+    const [ciag, wykroki] = [await karta("Martwy ciąg").innerText(), await karta("Wykroki").innerText()];
+    sprawdz("profil klienta: martwy ciąg z miarami z profilu ćwiczenia",
+      /4 powtórzenia/.test(ciag) && /Zgięcie biodra na starcie/.test(ciag) && /Czas: w górę \/ na górze \/ w dół/.test(ciag), ciag.replace(/\s+/g, " ").slice(0, 300));
+    sprawdz("profil klienta: wykroki — lewa i prawa noga osobno",
+      /lewa 2 \/ prawa 2/.test(wykroki) && /lewa: .*prawa: /.test(wykroki), wykroki.replace(/\s+/g, " ").slice(0, 300));
+    await s.locator("#analizy-biegu details").first().evaluate((d: any) => { d.open = true; });
+    for (const [nazwa, szer] of [["telefon", 390], ["iPad", 820], ["laptop", 1366]] as const) {
+      await s.setViewportSize({ width: szer, height: 900 });
+      sprawdz(`…${nazwa}: bez przewijania w bok`, await wystaje() <= 0, `${await wystaje()} px`);
+      await zrzut(s, `ruch-profil-cwiczenia-${nazwa}`, "#panel-analizy-ruchu");
+    }
+    await karta("Martwy ciąg").locator("a", { hasText: "Otwórz w analizie ruchu" }).click();
+    await s.waitForSelector("#analizuj-zapisane:not([disabled])", { timeout: 15_000 });
+    sprawdz("zapisany martwy ciąg otwiera się jako martwy ciąg",
+      /^Martwy ciąg: Dorota Zmyślona/.test((await s.textContent("#opis-zapisanego"))!) && await s.inputValue("#cwiczenie") === "martwy-ciag");
+  } finally {
+    console.log(`  błędów w przeglądarce: ${bledy.length ? bledy.join(" | ") : "brak"}`);
+    doliczBledy(bledy.length);
     await kontekst.close();
   }
 }
@@ -1779,6 +1904,8 @@ await zSerwerem(4231, async ({ adres }) => {
       sprawdz("wejście z profilu: klient od razu wybrany", await s.inputValue("#klient-zapisu") === k1.klient.id);
       await zapisDwochOsob(przegladarka, adres, { filmy, przysiad: plikHigh, zepsuty: smiec, klientO });
     }
+
+    await inneCwiczenia(przegladarka, adres);
 
     // ── nagranie kamerą ───────────────────────────────────────────
     console.log("\n  Nagranie kamerą");

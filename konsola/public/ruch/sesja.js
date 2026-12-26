@@ -33,6 +33,7 @@
 import { KATY, katyKlatki, punktyKlatki } from "./geometria.js";
 import { klasaGlebokosci } from "./profile.js";
 import { GLOWNE_PUNKTY, LANDMARKI, LICZBA_LANDMARKOW, nazwaPunktu } from "./szkielet.js";
+import { miaryProfilu } from "./cwiczenia/miary.js";
 import { miarySrodkaPowtorzen, pasmoZUstawien, WYNIKI } from "./miary-srodka.js";
 import {
   fpsZKlatek, MODELE_SRODKA, odciecieDlaFps, perspektywaZUstawien, POPRAWKA_DWOCH_PRZEJSC, srodekSesji, wzgledemStop,
@@ -346,6 +347,28 @@ export function doCSVPowtorzen(sesja, powtorzenia) {
       }
     }
   }
+  return [naglowek.join(";"), ...wiersze].join("\r\n") + "\r\n";
+}
+
+/**
+ * CSV powtórzeń ćwiczeń z zadeklarowanymi miarami (26.12.2026: martwy ciąg,
+ * RDL, wykroki, wyciskanie): jeden wiersz = powtórzenie, kolumny z profilu.
+ * Wartości z tego samego podsumowania, co tabela na ekranie. Przysiad ma swój
+ * układ (`doCSVPowtorzen`) — bez zmian, liczy na niego badanie.
+ */
+export function doCSVMiar(sesja, profil, powtorzenia) {
+  const { chwile, czasy, noga } = profil.tabela;
+  const miary = miaryProfilu(profil);
+  const parametry = kolumnyParametrow(sesja);
+  const t = (i) => liczbaCSV(sesja.klatki[i]?.t, 1);
+  const nazwaCzasu = { wGore: "w_gore", wDol: "w_dol", naGorze: "na_gorze", naDole: "w_dole" };
+  const naglowek = ["plik_filmu", "cwiczenie", "powtorzenie", ...(noga ? ["przednia_noga"] : []),
+    "klatka_poczatek", "klatka_koniec", "t_poczatek_ms", "t_koniec_ms", "czas_ruchu_s", ...czasy.map((c) => `czas_${nazwaCzasu[c.id]}_s`),
+    ...chwile.map((ch) => `klatka_${ch.id}`), ...miary.map((m) => m.csv), "uwaga", ...parametry.map(([n]) => n)];
+  const wiersze = powtorzenia.map((r) => [tekstCSV(sesja.wideo.nazwa), profil.id, r.numer, ...(noga ? [r.noga ?? ""] : []),
+    r.poczatek, r.koniec, t(r.poczatek), t(r.koniec), liczbaCSV(r.czas, 2), ...czasy.map((c) => liczbaCSV(r.czasy[c.id], 2)),
+    ...chwile.map((ch) => r.klatki[ch.id] ?? ""), ...miary.map((m) => liczbaCSV(r.wartosci[m.klucz], Math.max(1, (m.miejsc ?? 0) + 1))),
+    tekstCSV(r.uwaga), ...parametry.map(([, v]) => v)].join(";"));
   return [naglowek.join(";"), ...wiersze].join("\r\n") + "\r\n";
 }
 

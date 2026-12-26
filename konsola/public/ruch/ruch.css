@@ -257,6 +257,17 @@ table.tabela tr.wybrany td { background: var(--akcent-tlo); }
 #tabela-powtorzen tr.wiersz-dol td.rodzaj-wiersza { color: var(--tekst); font-weight: 600; }
 /* Pozycja w dole jednym zdaniem (13.11.2026) — zawija się, nie rozpycha tabeli. */
 #tabela-powtorzen tr.wiersz-opis-dolu td { text-align: left; font-family: var(--sans); font-size: .8rem; color: var(--tekst-slaby); white-space: normal; }
+/* Martwy ciąg, wykroki itd. na telefonie (26.12.2026): nazwa chwili nad liczbami, więc wszystkie kolumny mieszczą się bez przewijania. */
+@media (max-width: 600px) {
+  #tabela-powtorzen.z-miar { display: block; }
+  #tabela-powtorzen.z-miar tr { display: grid; grid-template-columns: repeat(var(--kolumn), minmax(0, 1fr)); align-items: end; }
+  #tabela-powtorzen.z-miar th:first-child { display: none; }
+  #tabela-powtorzen.z-miar th { padding: .3rem .15rem; font-size: .66rem; hyphens: auto; overflow-wrap: anywhere; }
+  #tabela-powtorzen.z-miar td { white-space: normal; }
+  #tabela-powtorzen.z-miar td.liczba { padding: .1rem .15rem .35rem; }
+  #tabela-powtorzen.z-miar td[colspan], #tabela-powtorzen.z-miar td.rodzaj-wiersza { grid-column: 1 / -1; }
+  #tabela-powtorzen.z-miar td.rodzaj-wiersza { border-bottom: 0; padding-bottom: 0; }
+}
 /* Tabela miar środka ciężkości i sztangi w powtórzeniach (24.10.2026) — jak tabela powtórzeń. */
 #tabela-miar-srodka th { font-family: var(--sans); text-transform: none; letter-spacing: normal; font-size: .74rem; }
 #tabela-miar-srodka th.liczba { white-space: normal; vertical-align: bottom; max-width: 7rem; line-height: 1.25; }
@@ -404,6 +415,8 @@ table.tabela-biegu-strony .kroki-strony { display: block; font-size: .7rem; font
 
 /* Bieg bez sztangi (12.12.2026) — zaznaczanie końca gryfu tylko przy przysiadzie. */
 body.tryb-bieg .tylko-sztanga, body.tryb-bieg .tylko-przysiad { display: none !important; }
+/* Martwy ciąg, wykroki, wyciskanie (26.12.2026): sztanga zostaje, pola badania przysiadu nie. */
+body.bez-badania .tylko-przysiad { display: none !important; }
 
 /* Widełki norm pod tabelą lewa/prawa (13.12.2026). */
 .widelki-biegu { display: flex; flex-direction: column; gap: .35rem; margin: .5rem 0 .3rem; padding: .5rem .65rem;

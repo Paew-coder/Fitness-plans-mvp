@@ -31,7 +31,7 @@ export const ANALIZA_BIEGU_MB = liczbaZEnv("ANALIZA_BIEGU_MB", 400);
 export const ANALIZY_PO_DNIACH = liczbaZEnv("ANALIZY_PO_DNIACH", 365);
 export const NOTATKA_ANALIZY_MAKS = 2000;
 /** Te same identyfikatory co w `public/ruch/profile.js`. */
-export const CWICZENIA_ANALIZY = ["bieg", "przysiad", "ogolny"] as const;
+export const CWICZENIA_ANALIZY = ["bieg", "przysiad", "ogolny", "martwy-ciag", "rdl", "wykroki", "wyciskanie-nad-glowe"] as const;
 export type CwiczenieAnalizy = (typeof CWICZENIA_ANALIZY)[number];
 export const toCwiczenieAnalizy = (c: unknown): c is CwiczenieAnalizy =>
   (CWICZENIA_ANALIZY as readonly unknown[]).includes(c);

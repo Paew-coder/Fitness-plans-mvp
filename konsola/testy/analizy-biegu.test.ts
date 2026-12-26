@@ -110,6 +110,20 @@ describe("analizy biegu — trasy serwera", () => {
     assert.equal((await zapytaj(adresAnalizy, "DELETE")).kod, 200);
   });
 
+  test("martwy ciąg, RDL, wykroki, wyciskanie: rodzaj i miary powtórzeń zapisane i oddane bez zmian", async () => {
+    for (const cwiczenie of ["martwy-ciag", "rdl", "wykroki", "wyciskanie-nad-glowe"]) {
+      const r = await film(`nowyKlient=Olga%20Przyk%C5%82adowa%20${cwiczenie}&cwiczenie=${cwiczenie}`);
+      assert.equal(r.kod, 200, JSON.stringify(r.tresc));
+      assert.equal(r.tresc.cwiczenie, cwiczenie);
+      const wyniki = { liczbaPowtorzen: 1, miary: ["dol_kolano", "zakres"], powtorzenia: [{ numer: 1, noga: "P", czasy: [1, null, 0.8], wartosci: [95.5, null] }] };
+      await zapytaj(`/api/analizy-biegu/${r.tresc.id}`, "PUT", { wyniki });
+      const po = (await zapytaj(`/api/analizy-biegu/${r.tresc.id}`)).tresc;
+      assert.equal(po.cwiczenie, cwiczenie);
+      assert.deepEqual(po.wyniki, wyniki);
+      await zapytaj(`/api/analizy-biegu/${r.tresc.id}`, "DELETE");
+    }
+  });
+
   test("usunięcie analizy — plik znika; usunięcie klienta — reszta też", async () => {
     const pliki = () => readdirSync(join(NAGRANIA, "1")).filter((p) => p.startsWith("b-"));
     assert.equal(pliki().length, 2);
