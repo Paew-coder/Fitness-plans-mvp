@@ -15,7 +15,7 @@
  * ukrytej domyślności — to była właśnie ta pułapka, przez którą arkusz pokazywał
  * kiedyś inne ciężary niż konsola.
  */
-import type { ParametryTygodnia, Plan, SlotPlanu } from "./plan.ts";
+import { POLA_KLIENTA, type ParametryTygodnia, type Plan, type SlotPlanu } from "./plan.ts";
 import { tygodnieRobocze } from "./tygodnie.ts";
 import { PROGRESJE_Z_TABELI, type Tydzien } from "./typy.ts";
 import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
@@ -39,20 +39,15 @@ export {
  * a nie do szkieletu planu.
  */
 /**
- * To, co należy do konkretnego tygodnia, a nie do szkieletu: ocena klienta,
- * ciężar wpisany przez trenera i ciężar wybrany przez klienta. Progresja
- * i kopiowanie tygodni tego nie ruszają — do 26.09 gubiły wybór klienta.
+ * To, co należy do konkretnego tygodnia, a nie do szkieletu: ciężar wpisany
+ * przez trenera i wszystko, co wpisał klient. Progresja i kopiowanie tygodni
+ * tego nie ruszają — do 26.09 gubiły wybór klienta, a do 29.12.2026 sygnał
+ * z ciężaru: jedna cięższa seria w T1 po „»” podnosiła ciężar w każdym
+ * tygodniu, a po „wpisz progresję” nie podnosiła wcale. Stąd jedna lista.
  */
-function wlasneTygodnia(p: ParametryTygodnia | undefined): ParametryTygodnia {
-  const { feedback, ciezarOverride, ciezarKlienta, topSetKlienta, wynikWidelek } = p ?? {};
-  return {
-    ...(feedback !== undefined ? { feedback } : {}),
-    ...(ciezarOverride !== undefined ? { ciezarOverride } : {}),
-    ...(ciezarKlienta !== undefined ? { ciezarKlienta } : {}),
-    ...(topSetKlienta !== undefined ? { topSetKlienta } : {}),
-    ...(wynikWidelek !== undefined ? { wynikWidelek } : {}),
-  };
-}
+const WLASNE_TYGODNIA: ReadonlySet<string> = new Set(["ciezarOverride", ...POLA_KLIENTA]);
+const czescTygodnia = (p: ParametryTygodnia | undefined, wlasne: boolean): ParametryTygodnia =>
+  Object.fromEntries(Object.entries(p ?? {}).filter(([k, v]) => v !== undefined && WLASNE_TYGODNIA.has(k) === wlasne));
 
 export function zastosujProgresje(
   plan: Plan,
@@ -86,7 +81,7 @@ export function zastosujProgresje(
         if (wWidelkach(slot, t, cwiczenie, plan)) continue;
         tygodnie[t] = {
           ...parametrySzablonuTygodnia(slot, t, cwiczenie, plan.czescPlanu),
-          ...wlasneTygodnia(tygodnie[t]),
+          ...czescTygodnia(tygodnie[t], true),
         };
       }
       return { ...slot, tygodnie };
@@ -114,14 +109,12 @@ export function skopiujTydzien(plan: Plan, zrodlo: Tydzien, positionId?: string)
       if (!slot.cwiczenieId) return { ...slot };
       if (positionId !== undefined && slot.positionId !== positionId) return { ...slot };
 
-      const wzorzec = slot.tygodnie?.[zrodlo] ?? {};
-      const { feedback: _f, ciezarOverride: _c, ciezarKlienta: _k, topSetKlienta: _t,
-        wynikWidelek: _w, ...doSkopiowania } = wzorzec;
+      const doSkopiowania = czescTygodnia(slot.tygodnie?.[zrodlo], false);
 
       const tygodnie: SlotPlanu["tygodnie"] = { ...(slot.tygodnie ?? {}) };
       for (const t of tygodnieRobocze(plan)) {
         if (t === zrodlo) continue;
-        tygodnie[t] = { ...doSkopiowania, ...wlasneTygodnia(tygodnie[t]) };
+        tygodnie[t] = { ...doSkopiowania, ...czescTygodnia(tygodnie[t], true) };
       }
       return { ...slot, tygodnie };
     }),

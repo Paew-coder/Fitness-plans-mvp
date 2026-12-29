@@ -23,12 +23,11 @@
  * Czysta logika, bez bazy — testy w `testy/wersja-robocza.test.ts`.
  */
 import type { Plan } from "../silnik/src/plan.ts";
-import { numerTygodniaNaEkranie } from "../silnik/src/plan.ts";
+import { numerTygodniaNaEkranie, POLA_KLIENTA } from "../silnik/src/plan.ts";
 import { kolejnosc } from "../silnik/src/tygodnie.ts";
 
-/** Pola, które w tygodniu slotu wpisuje klient, nie trener. */
-// Sygnał z ciężaru i „wliczone w 1RM” (18.12.2026) — z serii klienta, jak ocena.
-export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM", "wynikWidelek"] as const;
+/** Pola, które w tygodniu slotu wpisuje klient, nie trener — lista jest w silniku (`plan.ts`). */
+export { POLA_KLIENTA };
 
 /** Mapa pozycji: positionId w planie trenera → positionId tej samej treści u klienta. */
 export type MapaPozycji = Record<string, string>;

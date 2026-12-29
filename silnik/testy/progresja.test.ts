@@ -9,7 +9,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import type { Plan } from "../src/plan.ts";
-import { przeliczPlan } from "../src/plan.ts";
+import { POLA_KLIENTA, przeliczPlan } from "../src/plan.ts";
 import { BOJE } from "../src/szablon-boju.ts";
 import { katalog } from "../src/katalog.ts";
 
@@ -221,6 +221,49 @@ describe("progresja — kopiowanie tygodnia", () => {
     assert.equal(s.tygodnie![3]!.serie, 4, "a szkielet i tak się nadpisuje");
     assert.equal(s.tygodnie![1]!.feedback, "za łatwe", "źródłowy tydzień bez zmian");
   });
+});
+
+/*
+ * 29.12.2026: jedna cięższa seria w T1 po „»” podnosiła ciężar w każdym tygodniu
+ * (87,5 zamiast 80 w T6), a po „wpisz progresję” nie podnosiła wcale.
+ */
+describe("wpisy klienta należą do swojego tygodnia", () => {
+  const WPISY = {
+    feedback: "za łatwe", ciezarKlienta: { kg: 60, cwiczenieId: "EX-0016" }, topSetKlienta: { kg: 90 },
+    sygnalCiezaru: "za łatwe", wliczoneW1RM: "za łatwe",
+    wynikWidelek: { cwiczenieId: "EX-0016", serie: [{ ciezar: 60, powtorzenia: 8 }] },
+  } as const;
+
+  test("żaden nie jedzie z „»” do innych tygodni i żaden nie ginie", () => {
+    assert.deepEqual(Object.keys(WPISY).sort(), [...POLA_KLIENTA].sort(), "nowe pole klienta — dopisz je tutaj");
+    const plan = planTestowy();
+    plan.sloty[1]!.tygodnie = { 1: { serie: 4, ...WPISY }, 3: { serie: 2, ...WPISY } } as never;
+    const zT1 = slot(skopiujTydzien(plan, 1, "D1-S02"), "D1-S02").tygodnie!;
+    assert.deepEqual([zT1[1], zT1[2], zT1[3]], [{ serie: 4, ...WPISY }, { serie: 4 }, { serie: 4, ...WPISY }]);
+    const zT2 = slot(skopiujTydzien(plan, 2, "D1-S02"), "D1-S02").tygodnie!;
+    assert.deepEqual([zT2[1], zT2[3]], [WPISY, WPISY], "z pustego tygodnia: wpisy zostają");
+    const poProgresji = slot(zastosujProgresje(plan), "D1-S02").tygodnie!;
+    for (const t of [1, 3] as const) for (const [k, v] of Object.entries(WPISY)) {
+      assert.deepEqual((poProgresji[t] as Record<string, unknown>)[k], v, `T${t}: ${k}`);
+    }
+  });
+
+  for (const [nazwa, wpis] of [
+    ["cięższa seria", { sygnalCiezaru: "za łatwe" }], ["lżejsza seria", { sygnalCiezaru: "za trudne" }],
+    ["ocena wliczona już w 1RM", { feedback: "za łatwe", wliczoneW1RM: "za łatwe" }],
+  ] as const) {
+    test(`${nazwa} w T1: ciężary po „»” i po „wpisz progresję” takie same jak bez nich`, () => {
+      const plan = planTestowy();
+      plan.sloty[1]!.tygodnie = { 1: { ...wpis } };
+      plan.serieMaksymalne = [{ cwiczenieId: WIOSLOWANIE.id, ciezar: 100, powtorzenia: 1 }];
+      const kg = (p: Plan) => przeliczPlan(p).tygodnie.map((t) => t.sloty.find((s) => s.positionId === "D1-S02")!.ciezar);
+      const wzor = kg(plan);
+      assert.ok(wzor.every((x) => typeof x === "number"), String(wzor));
+      assert.deepEqual(kg(zastosujProgresje(plan)), wzor);
+      assert.deepEqual(kg(skopiujTydzien(plan, 1, "D1-S02")), wzor);
+      assert.deepEqual(kg(skopiujTydzien(plan, 2, "D1-S02")), wzor);
+    });
+  }
 });
 
 describe("plan, którego trener nie wypełnił", () => {

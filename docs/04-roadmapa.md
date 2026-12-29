@@ -2005,6 +2005,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - **Czego nie robi:** nie zmienia 1RM w środku cyklu i nie zgaduje przyszłych podwyżek. Nie działa przy dwuboju, masie ciała, czasie, dystansie, asyście, gumie i ręcznym ustawieniu.
     - Rozdział dla trenera: [`instrukcja-trenera.pdf`](instrukcja-trenera.pdf), z `npm run instrukcja -- trener`. Osobny plik, bo strona `/instrukcja` jest dla klientów.
 
+215. **„»” i „wpisz progresję” nie zmieniają już ciężarów klienta** (29.12.2026). Gdy klient wziął w T1 inny ciężar niż w planie, plan zapamiętuje to przy T1 (`sygnalCiezaru`, `wliczoneW1RM`, punkt z 18.12). Kopiowanie tygodnia rozniosło ten znak na cały cykl: jedna cięższa seria dawała w T6 87,5 kg zamiast 80, jedna lżejsza 65 zamiast 72,5. „Wpisz progresję” go kasowało: korekta znikała albo liczyła się drugi raz (87,5 zamiast 85). Przyczyna: silnik miał własną, niepełną listę wpisów klienta. Teraz lista jest jedna (`POLA_KLIENTA` w `silnik/src/plan.ts`), a serwer bierze ją stamtąd. Plany, w których błąd już zaszedł, nie zmieniają się same — patrz `05-do-zrobienia.md`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

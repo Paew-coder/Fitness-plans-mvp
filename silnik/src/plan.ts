@@ -121,6 +121,13 @@ export type ParametryTygodnia = {
 };
 
 /**
+ * Pola, które w tygodniu slotu wpisuje klient (albo serwer z jego serii), nie
+ * trener. Należą do zrobionego treningu: kopiowanie tygodnia i progresja ich nie
+ * przenoszą ani nie kasują, nowy cykl i reset zaczynają bez nich.
+ */
+export const POLA_KLIENTA = ["feedback", "ciezarKlienta", "topSetKlienta", "sygnalCiezaru", "wliczoneW1RM", "wynikWidelek"] as const satisfies readonly (keyof ParametryTygodnia)[];
+
+/**
  * Odczucie tygodnia do mnożnika (18.12.2026): ocena klienta, a bez niej sygnał
  * z ciężaru — jedno albo drugie, nigdy oba (większy ciężar w ostatniej serii
  * i „za łatwe” to jedna informacja, nie dwie). Gdy ten sam kierunek już

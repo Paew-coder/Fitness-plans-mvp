@@ -96,6 +96,20 @@ describe("sygnał z ciężaru — trasy serwera", () => {
     assert.equal((await slot(planId, 1)).ciezar, P, "1RM bez zmian — w większości serii ciężar z planu");
   });
 
+  test("„»” i „wpisz progresję” po treningu nie zmieniają ciężarów klienta (29.12.2026)", async () => {
+    const ciezary = async (id: string) => (await zapytaj(`/api/plany/${id}`)).tresc.wynik.tygodnie.map((t: any) => t.sloty[0].ciezar);
+    for (const roznica of [5, -5]) {
+      const { planId, token } = await nowyPlan("EX-0016");
+      const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
+      await zapisz(token, [[P, R], [P, R], [P + roznica, R]]);
+      const wzor = await ciezary(planId);
+      for (const cialo of [{ tryb: "kopiuj", zrodlo: 1, positionId: "D1-S01" }, { tryb: "kopiuj", zrodlo: 2, positionId: "D1-S01" }, { tryb: "progresja" }]) {
+        assert.equal((await zapytaj(`/api/plany/${planId}/tygodnie`, "POST", cialo)).kod, 200);
+        assert.deepEqual(await ciezary(planId), wzor, `${roznica} kg, ${JSON.stringify(cialo)}`);
+      }
+    }
+  });
+
   test("cięższa seria i „za łatwe” — jeden wzrost, nie dwa", async () => {
     const { planId, token } = await nowyPlan();
     const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
