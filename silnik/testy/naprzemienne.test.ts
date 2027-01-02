@@ -57,13 +57,38 @@ test("„±” od 12 w T1: 12 · 14 · 16, nie 14 dwa tygodnie z rzędu (trener,
   for (const t of przeliczPlan(p).tygodnie) assert.equal(typeof t.sloty[0]!.ciezar, "number", `T${t.tydzien}`);
 });
 
-test("z ciężarem bez „±” też po jednym na stronę; masa ciała bez zmian", () => {
+test("z ciężarem bez „±” też po jednym na stronę", () => {
   assert.deepEqual(powt(plan(ARNOLD_ALT)), [10, 12, 14, 10, 12, 14]);
-  assert.deepEqual(powt(plan(LUNGE_ALT)), [8, 10, 10, 12, 12, 14]);
   const nieparzyste = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 13);
   assert.ok(!("blad" in nieparzyste) && powt(nieparzyste).join() === "14,16,18,14,16,18");
   const zaDuzo = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 18);
   assert.ok("blad" in zaDuzo && /18 · 20 · 22/.test(zaDuzo.blad), JSON.stringify(zaDuzo));
+});
+
+test("masa ciała: po jednym na stronę co tydzień, przez cały cykl (trener, 02.01.2027)", () => {
+  assert.deepEqual(powt(plan(LUNGE_ALT)), [8, 10, 12, 14, 16, 18]);
+  const p = powtorzeniaOdT1(plan(LUNGE_ALT), "D1-S04", 12);
+  assert.ok(!("blad" in p), JSON.stringify(p));
+  assert.deepEqual(powt(p), [12, 14, 16, 18, 20, 22]);
+});
+
+test("każde naprzemienne z bazy rośnie z tygodnia na tydzień w bloku, przy każdym „±”", () => {
+  const naprzemienne = katalog.wszystkie.filter((c) => c.naprzemienne && c.progresja !== "czas");
+  assert.ok(naprzemienne.length > 100, String(naprzemienne.length));
+  for (const c of naprzemienne) {
+    for (const t1 of [null, 6, 9, 12]) {
+      const p = powtorzeniaOdT1(plan(c.id), "D1-S04", t1);
+      assert.ok(!("blad" in p), `${c.nazwa}: ${JSON.stringify(p)}`);
+      const [a, b, d, e, f, g] = powt(p) as [number, number, number, number, number, number];
+      assert.ok(b === a + 2 && d === b + 2 && f === e + 2 && g === f + 2, `${c.nazwa} od ${t1}: ${powt(p)}`);
+    }
+  }
+});
+
+test("granice: masa ciała do 40 łącznie, czyli po 20 na stronę", () => {
+  const p = powtorzeniaOdT1(plan(LUNGE_ALT), "D1-S04", 30);
+  assert.ok(!("blad" in p) && powt(p).at(-1) === 40, JSON.stringify(p));
+  assert.ok("blad" in powtorzeniaOdT1(plan(LUNGE_ALT), "D1-S04", 32));
 });
 
 test("ocena przy masie ciała zmienia o 2 (po jednym na stronę)", () => {

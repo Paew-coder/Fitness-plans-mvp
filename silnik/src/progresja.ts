@@ -20,10 +20,10 @@ import { tygodnieRobocze } from "./tygodnie.ts";
 import { PROGRESJE_Z_TABELI, type Tydzien } from "./typy.ts";
 import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
 import { bojGlownySlotu, dwubojSlotu, parametrySzablonuTygodnia, pauzaSlotu } from "./szablon-boju.ts";
-import { POWT_MAX_BEZ_TABELI, powtorzeniaAkcesorium, progresjaNaStrone } from "./powtorzenia.ts";
-import { CZAS_MAKS_S, naCzas } from "./czas.ts";
+import { granicaPowtorzen, powtorzeniaAkcesorium, progresjaNaStrone } from "./powtorzenia.ts";
+import { naCzas } from "./czas.ts";
 import { wWidelkach } from "./widelki.ts";
-import { POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
+import { POWT_MIN } from "./rpe.ts";
 
 export {
   PROGRESJA_BOJU, SERIE_AKCESORIUM, RPE_AKCESORIUM,
@@ -175,12 +175,12 @@ export function powtorzeniaOdT1(
     if (!Number.isInteger(t1)) return { blad: "Wpisz liczbę całkowitą." };
     przesuniecie = t1 - automat[0]!;
     const po = automat.map((x) => x + przesuniecie);
-    const maks = czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX_PLANU;
+    const maks = granicaPowtorzen({ czas, bezTabeli, naStrone: progresjaNaStrone(cwiczenie) });
     if (Math.min(...po) < POWT_MIN || Math.max(...po) > maks) {
       return { blad: czas ? `Od ${POWT_MIN} do ${maks} s w każdym tygodniu — wyszłoby ${po.join(" · ")}.`
         : bezTabeli
         ? `Od ${POWT_MIN} do ${maks} powtórzeń w każdym tygodniu — wyszłoby ${po.join(" · ")}.`
-        : `Przy ćwiczeniu z ciężarem najwięcej to ${POWT_MAX_PLANU} powtórzeń w tygodniu — `
+        : `Przy ćwiczeniu z ciężarem najwięcej to ${maks} powtórzeń w tygodniu — `
           + `wyszłoby ${po.join(" · ")}.` };
     }
   }

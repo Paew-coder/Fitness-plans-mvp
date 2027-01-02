@@ -1,8 +1,8 @@
-import { PROGRESJE_Z_TABELI, type Coeff, type CzescPlanu, type Progresja, type Tydzien } from "./typy.ts";
+import { type Coeff, type CzescPlanu, type Progresja, type Tydzien } from "./typy.ts";
 import { numerRoboczy } from "./tygodnie.ts";
 import { ogranicz } from "./pomocnicze.ts";
 import { POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
-import { CZAS_MAKS_S } from "./czas.ts";
+import { CZAS_MAKS_S, naCzas } from "./czas.ts";
 
 /**
  * Górna granica automatu bez tabeli %1RM (masa ciała, czas, guma…). Przy
@@ -10,6 +10,12 @@ import { CZAS_MAKS_S } from "./czas.ts";
  * liczbą od czapy (19.10.2026: „10–15 → wpiszę 12 → ma iść 12–17”).
  */
 export const POWT_MAX_BEZ_TABELI = 30;
+/** To samo przy naprzemiennych — liczba jest łączna, więc to po 20 na stronę. */
+export const POWT_MAX_NA_STRONY = 40;
+
+/** Najwięcej, co automat i „±” dadzą w tygodniu (przy czasie — sekundy). */
+export const granicaPowtorzen = (o: { czas?: boolean; bezTabeli?: boolean; naStrone?: boolean }): number =>
+  o.czas ? CZAS_MAKS_S : !o.bezTabeli ? POWT_MAX_PLANU : o.naStrone ? POWT_MAX_NA_STRONY : POWT_MAX_BEZ_TABELI;
 
 /**
  * Przesunięcie powtórzeń w obrębie bloku. Blok pierwszy to T1–T3, drugi T4–T6 —
@@ -57,7 +63,7 @@ export function offsetCyklu(tydzien: number): number {
  * baza z coeff, plus przesunięcie tygodnia w bloku (przy masie ciała — w całym
  * cyklu, `offsetCyklu`), plus korekta z odczuć (tylko dla progresji
  * bezciężarowych), plus przesunięcie trenera („±”, 19.10.2026) — obcięte do
- * 1–20 (`POWT_MAX_PLANU`), a bez tabeli %1RM do `POWT_MAX_BEZ_TABELI`.
+ * 1–20 (`POWT_MAX_PLANU`), a bez tabeli %1RM wyżej (`granicaPowtorzen`).
  */
 export function powtorzeniaAkcesorium(args: {
   coeff: Coeff;
@@ -71,9 +77,9 @@ export function powtorzeniaAkcesorium(args: {
   /** Ciężar nie idzie z tabeli %1RM — powtórzeń może być więcej niż 20. */
   bezTabeli?: boolean;
   /**
-   * Naprzemienne z ciężarem (02.01.2027): progresja idzie o jedno powtórzenie na
-   * stronę, czyli o 2 łącznie — 12 · 14 · 16. Po jednym łącznie dawało po
-   * zaokrągleniu 12 · 14 · 14, czyli T3 bez postępu.
+   * Naprzemienne (02.01.2027): progresja idzie o jedno powtórzenie na stronę,
+   * czyli o 2 łącznie — 12 · 14 · 16. Po jednym łącznie dawało po zaokrągleniu
+   * 12 · 14 · 14, czyli T3 bez postępu.
    */
   naStrone?: boolean;
   /** Ćwiczenie na czas (27.10.2026): liczba to sekundy, górna granica `CZAS_MAKS_S`. */
@@ -84,7 +90,7 @@ export function powtorzeniaAkcesorium(args: {
   const baza = powtorzeniaBazowe(coeff, czesc);
   const przesuniecie = (przezCalyCykl ? offsetCyklu(tydzien) : offsetTygodnia(tydzien)) * (naStrone ? 2 : 1);
   return ogranicz(baza + przesuniecie + korekta + przesuniecieTrenera, POWT_MIN,
-    czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX_PLANU);
+    granicaPowtorzen({ czas, bezTabeli, naStrone }));
 }
 
 /**
@@ -97,6 +103,11 @@ export function parzystePowtorzenia(powtorzenia: number): number {
   return powtorzenia % 2 === 0 ? powtorzenia : powtorzenia + 1;
 }
 
-/** Czy progresja powtórzeń idzie po jednym na stronę (`naStrone`): naprzemienne z ciężarem z tabeli. */
+/**
+ * Czy progresja idzie po jednym na stronę (`naStrone`): każde naprzemienne
+ * poza ćwiczeniami na czas. Najpierw tylko przy ciężarze — trener przy Goblet
+ * Cossack Squat (masa ciała): „w T3 znowu nie zmienił się na 16 z 14 w T2,
+ * popraw wszędzie ten błąd”.
+ */
 export const progresjaNaStrone = (c: { naprzemienne?: boolean; progresja: Progresja }): boolean =>
-  !!c.naprzemienne && PROGRESJE_Z_TABELI.includes(c.progresja);
+  !!c.naprzemienne && !naCzas(c.progresja);

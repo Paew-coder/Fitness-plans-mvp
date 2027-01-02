@@ -2036,6 +2036,11 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - „Wszystko od nowa”: wylosowane inne ćwiczenie też bez uwagi i opcji, ale TOP SET zostaje — należy do pozycji w szablonie.
     - Widełki: dotąd po zmianie ćwiczenia zakres zostawał; teraz „W” też się wyłącza. Jedna reguła dla konsoli i serwera: `konsola/public/reset-cwiczenia.js`.
 
+223. **Każde naprzemienne rośnie po jednym powtórzeniu na stronę** (02.01.2027). Trener przy Goblet Cossack Squat z masą ciała (12 w T1): „w T3 znowu nie zmienił się na 16 z 14 w T2, popraw wszędzie ten błąd”. Punkt 219 objął tylko ćwiczenia z ciężarem.
+    - Masa ciała: 12 · 14 · 16 · 18 · 20 · 22 przez cały cykl (dotąd 12 · 14 · 14 · 16 · 16 · 18), czyli 6 → 11 na stronę — tyle samo kroków, co przy zwykłym ćwiczeniu z masą ciała. Guma, asysta i „ręczne ustawienie”: 10 · 12 · 14 w każdym bloku. Na czas bez zmian (sekundy).
+    - Bez tabeli %1RM najwyżej 40 łącznie (20 na stronę), dotąd 30. Zmienia też trwające plany.
+    - Porównanie ze starym silnikiem na całej bazie: różnią się tylko naprzemienne. Nowy test przechodzi po wszystkich naprzemiennych z bazy.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.
