@@ -33,6 +33,9 @@ CraftMyPlan — plany treningowe siłowe dla klientów trenera.
 - Zmiana w aplikacji klienta (`konsola/public/klient/`):
   - podbij numer `CACHE` w `konsola/public/klient/sw.js` (np. `trening-v116` → `trening-v117`), inaczej telefony nie dostaną nowej wersji;
   - każdy nowy polski napis dodaj też po angielsku w `konsola/public/klient/angielski.js` (tablica `SLOWNIK`, a dla tekstów z liczbami — `WZORY`).
+  - jeśli zmiana jest widoczna dla klienta, zaktualizuj instrukcję i film (prośba trenera, 02.01.2027): teksty w
+    `konsola/public/instrukcja/index.html` i `en/index.html`, plansze w `konsola/narzedzia/instrukcja.ts`, potem
+    `npm run instrukcja` i `npm run instrukcja -- en`.
 - Wszystko ma działać na laptopie, iPadzie i telefonie, bez przewijania w bok.
 - Dopisz punkt do `docs/04-roadmapa.md` (kolejny numer, data, co i dlaczego) — tuż przed linią
   „**Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**”.

@@ -53,7 +53,8 @@ const PDF_TRENERA = join(KONSOLA, "..", "docs", "instrukcja-trenera.pdf");
 const WYJSCIE = join(KONSOLA, "public", "instrukcja", ...(EN ? ["en"] : []));
 const EKRANY = join(WYJSCIE, "ekrany");
 const ROBOCZY = mkdtempSync(join(tmpdir(), "instrukcja-"));
-const PORT = 4193;
+/** Każda wersja na swoim porcie — polską i angielską można robić jednocześnie. */
+const PORT = EN ? 4194 : TRENER ? 4195 : 4193;
 
 /** iPhone: podpowiedź o ekranie głównym mówi wtedy o ikonie udostępniania. */
 const TELEFON = {
@@ -96,13 +97,16 @@ async function zasiej({ api }: Srodowisko): Promise<string> {
   const zProgresja = (await api(`/api/plany/${id}`)).zapisany.plan;
   await api(`/api/plany/${id}`, "PUT", { plan: zProgresja, dataStartu: null, status: "wysłany" });
   if (EN) await api(`/api/plany/${id}/jezyk`, "PUT", { jezyk: "en" });
+  // Nagrania włącza trener osobno przy każdym kliencie — na zrzucie notatki mają być widoczne.
+  const { klientId } = (await api(`/api/plany/${id}`)).zapisany;
+  await api(`/api/klienci/${klientId}/nagrania`, "PUT", { wlaczone: true });
   return (await api(`/api/plany/${id}/link`, "POST")).sciezka;
 }
 
 /** Napisy przycisków, w które przegląd klika — w języku planu. */
 const PRZYCISKI = EN
-  ? { pominPrzerwe: "Skip rest", calyDzien: "Whole day as a list" }
-  : { pominPrzerwe: "Pomiń przerwę", calyDzien: "Cały dzień na liście" };
+  ? { pominPrzerwe: "Skip rest", wlaczPrzerwy: "Turn on rest timer", calyDzien: "Whole day as a list" }
+  : { pominPrzerwe: "Pomiń przerwę", wlaczPrzerwy: "Włącz licznik przerw", calyDzien: "Cały dzień na liście" };
 
 // ── znaczniki na zrzutach ─────────────────────────────────────────────
 const KOLOR = "#FFC857";
@@ -163,6 +167,10 @@ async function zrobZrzuty(przegladarka: any, srodowisko: Srodowisko): Promise<vo
   // instrukcji zbędna (link do siebie samej); zrzuty pokazują plan.
   await kontekst.addInitScript((klucz: string) => localStorage.setItem(klucz, "usunieta"),
     `instrukcja-${sciezka.split("/")[2]}`);
+  // Przeglądarka bez ekranu ma powiadomienia zablokowane — u klienta przed pytaniem jest „default”.
+  await kontekst.addInitScript(() => {
+    if ("Notification" in window) Object.defineProperty(Notification, "permission", { get: () => "default" });
+  });
   const s = await kontekst.newPage();
   await s.goto(`${srodowisko.adres}${sciezka}`, { waitUntil: "networkidle" });
   if (EN) await s.waitForFunction(() => document.documentElement.lang === "en", null, { timeout: 10000 });
@@ -185,6 +193,11 @@ async function zrobZrzuty(przegladarka: any, srodowisko: Srodowisko): Promise<vo
   await ustaw(s.locator("#baner-instalacji"), 120);
   await zaznacz(s, s.locator("#baner-instalacji"), "ramka");
   await zrzut(s, "instalacja");
+
+  // Serie maksymalne nad „Więcej” (02.01.2027).
+  await ustaw(s.locator("#pokaz-pomiary"), 330);
+  await zaznacz(s, s.locator("#pokaz-pomiary"), "ramka");
+  await zrzut(s, "maksy-glowna");
 
   // Lista dnia. „Jak trenować” zwijamy — na zrzucie mają być ćwiczenia.
   await s.evaluate(() => window.scrollTo(0, 0));
@@ -231,25 +244,24 @@ async function zrobZrzuty(przegladarka: any, srodowisko: Srodowisko): Promise<vo
   await zaznacz(s, karta.locator(".wykonanie-pola input").nth(1), "ramka");
   await zrzut(s, "dobor");
 
-  // Ocena na liście: A1 „OK”.
-  const a1 = s.locator('#cwiczenia [data-position="D1-S01"]');
-  await a1.locator(".oceny button", { hasText: "OK" }).click();
-  await s.waitForTimeout(400);
-  await ustaw(a1.locator(".oceny"), 330);
-  await zaznacz(s, a1.locator(".oceny"), "ramka");
-  await zrzut(s, "ocena");
-
   // Prowadzenie seria po serii.
   await s.evaluate(() => window.scrollTo(0, 0));
   await s.click("#prowadz");
   await s.waitForSelector("#ekran-seria:not(.ukryty)");
   await s.waitForTimeout(400);
   await zrzut(s, "prowadzenie");
-  const pola = s.locator("#panel input");
+  const pola = s.locator("#panel input:visible");  // pole pliku nagrania jest ukryte
   await ustaw(pola.first(), 300);
   await zaznacz(s, pola.first(), "ramka");
   await zaznacz(s, s.locator("#panel button.glowny").first(), "dotyk");
   await zrzut(s, "prowadzenie-dotyk");
+  // Licznik przerw jest domyślnie wyłączony (24.12.2026) — włącza się go pod serią.
+  const wlaczPrzerwy = s.locator("#panel button", { hasText: PRZYCISKI.wlaczPrzerwy });
+  await ustaw(wlaczPrzerwy, 430);
+  await zaznacz(s, wlaczPrzerwy, "dotyk");
+  await zrzut(s, "licznik");
+  await wlaczPrzerwy.click();
+  await s.waitForTimeout(300);
   await s.locator("#panel button.glowny").first().click();
   await s.waitForTimeout(1300);
   await zaznacz(s, s.locator("#panel button", { hasText: PRZYCISKI.pominPrzerwe }), "dotyk");
@@ -260,6 +272,27 @@ async function zrobZrzuty(przegladarka: any, srodowisko: Srodowisko): Promise<vo
   await s.waitForTimeout(300);
   await s.locator("#panel", { hasText: PRZYCISKI.calyDzien }).getByText(PRZYCISKI.calyDzien).click();
   await s.waitForSelector("#ekran-trening:not(.ukryty)");
+  // Ocena na liście: A1 „OK”. Po prowadzeniu, bo ocenione ćwiczenie jest
+  // w nim odhaczone i prowadzenie zaczęłoby się od superserii, bez przerwy.
+  const a1 = s.locator('#cwiczenia [data-position="D1-S01"]');
+  await a1.locator(".oceny button", { hasText: "OK" }).click();
+  await s.waitForTimeout(400);
+  await ustaw(a1.locator(".oceny"), 330);
+  await zaznacz(s, a1.locator(".oceny"), "ramka");
+  await zrzut(s, "ocena");
+
+  // Notatka i nagranie dla trenera — zapisana notatka, przycisk nagrania pod nią.
+  const notatka = a1.locator("details.notatka-klienta");
+  await notatka.locator("summary").click();
+  await notatka.locator(".pole-notatki").fill(EN ? "Right knee felt a bit stiff on the last set." : "Przy ostatniej serii lekko ciągnęło prawe kolano.");
+  await notatka.locator(".rzad-notatki button").click();
+  await s.waitForTimeout(600);
+  await s.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await ustaw(notatka, 200);
+  await zaznacz(s, notatka, "ramka");
+  await zrzut(s, "notatka");
+  await notatka.locator("summary").click();
+
   // Przycisk stoi na samym dole strony — bez zapasu pod spodem nie da się
   // go przewinąć na wysokość, którą widać w ramce telefonu na planszy.
   await s.addStyleTag({ content: "body { padding-bottom: 60vh !important; }" });
@@ -267,6 +300,8 @@ async function zrobZrzuty(przegladarka: any, srodowisko: Srodowisko): Promise<vo
   await zaznacz(s, s.locator("#zakoncz"), "dotyk");
   await zrzut(s, "zakoncz");
   await s.click("#zakoncz");
+  // „Zapisać pozostałe serie?” (24.12.2026) — blade propozycje z „dobierz”.
+  await s.locator(".okienko button.glowny").click();
   await s.waitForTimeout(800);
   await s.addStyleTag({ content: "body { padding-bottom: calc(2rem + env(safe-area-inset-bottom)) !important; }" });
   if (await s.locator("#ekran-trening").isVisible()) await s.click("#wroc-z-treningu");
@@ -289,7 +324,7 @@ type Plansza = { tytul: string; tresc: string; ekran: string };
 
 const PLANSZE_PL: Plansza[] = [
   { tytul: "Twój plan treningowy w telefonie",
-    tresc: "Minuta o tym, jak otworzyć plan, zrobić trening i dać trenerowi znać, jak poszło.",
+    tresc: "Krótko o tym, jak otworzyć plan, zrobić trening i dać trenerowi znać, jak poszło.",
     ekran: "glowna" },
   { tytul: "Otwórz link od trenera",
     tresc: "To Twój plan na cały cykl. Na górze zawsze czeka następny trening — dotknij, żeby zacząć.",
@@ -300,6 +335,9 @@ const PLANSZE_PL: Plansza[] = [
   { tytul: "Skąd wziąć ciężary?",
     tresc: "Zacznij od razu i dobierz ciężar według RPE — albo zrób najpierw serie maksymalne.",
     ekran: "ciezary" },
+  { tytul: "Serie maksymalne pod ręką",
+    tresc: "Karta pod tygodniami cyklu. Wpisz albo popraw swoje maksy w dowolnej chwili — z nich liczą się ciężary.",
+    ekran: "maksy-glowna" },
   { tytul: "Co to jest RPE?",
     tresc: "Ile powtórzeń zostaje w zapasie. RPE 8 to seria, po której dwa czyste powtórzenia byłyby jeszcze możliwe.",
     ekran: "rpe" },
@@ -315,11 +353,17 @@ const PLANSZE_PL: Plansza[] = [
   { tytul: "Oceń ćwiczenie",
     tresc: "Za trudne — będzie lżej. Za łatwe — ciężej. Ćwiczenia bez oceny zapiszą się jako OK.",
     ekran: "ocena" },
+  { tytul: "Notatka i nagranie dla trenera",
+    tresc: "Napisz kilka słów przy ćwiczeniu. Jeśli trener włączył nagrania, dodasz też krótki film.",
+    ekran: "notatka" },
   { tytul: "Albo: seria po serii",
     tresc: "„▶ Prowadź mnie” pokazuje jedną serię naraz: ciężar, powtórzenia i rozgrzewkę.",
     ekran: "prowadzenie-dotyk" },
-  { tytul: "Przerwa liczy się sama",
-    tresc: "Odpocznij. Przerwę możesz pominąć albo wydłużyć o 30 sekund.",
+  { tytul: "Licznik przerw — jeśli chcesz",
+    tresc: "Na początku jest wyłączony. Dotknij „⏱ Włącz licznik przerw” pod serią.",
+    ekran: "licznik" },
+  { tytul: "Przerwa odlicza się po serii",
+    tresc: "Możesz ją pominąć albo wydłużyć o 30 sekund. Licznik w każdej chwili wyłączysz.",
     ekran: "przerwa" },
   { tytul: "Na koniec: Zakończ trening",
     tresc: "Wszystko zapisuje się od razu — także bez zasięgu. Wyśle się, gdy wróci sieć.",
@@ -332,7 +376,7 @@ const PLANSZE_PL: Plansza[] = [
 /** Te same plansze po angielsku — do filmu i PDF-u w `instrukcja/en/`. */
 const PLANSZE_EN: Plansza[] = [
   { tytul: "Your training plan on your phone",
-    tresc: "One minute on how to open your plan, do a workout and let your coach know how it went.",
+    tresc: "A quick look at how to open your plan, do a workout and let your coach know how it went.",
     ekran: "glowna" },
   { tytul: "Open the link from your coach",
     tresc: "This is your plan for the whole cycle. Your next workout is always waiting at the top — tap it to start.",
@@ -343,6 +387,9 @@ const PLANSZE_EN: Plansza[] = [
   { tytul: "Where your weights come from",
     tresc: "Start right away and choose the weight by RPE — or do max sets first.",
     ekran: "ciezary" },
+  { tytul: "Max sets close at hand",
+    tresc: "The card below the weeks of your cycle. Enter or correct your maxes anytime — your weights come from them.",
+    ekran: "maksy-glowna" },
   { tytul: "What is RPE?",
     tresc: "How many reps you have left in reserve. RPE 8 is a set after which two more clean reps would still be possible.",
     ekran: "rpe" },
@@ -358,11 +405,17 @@ const PLANSZE_EN: Plansza[] = [
   { tytul: "Rate the exercise",
     tresc: "Too hard — it gets lighter. Too easy — heavier. Exercises without a rating are saved as OK.",
     ekran: "ocena" },
+  { tytul: "A note or video for your coach",
+    tresc: "Write a few words at any exercise. If your coach turned videos on, you can add a short one too.",
+    ekran: "notatka" },
   { tytul: "Or: set by set",
     tresc: "“▶ Guide me” shows one set at a time: weight, reps and warm-up.",
     ekran: "prowadzenie-dotyk" },
-  { tytul: "Rest is timed for you",
-    tresc: "Take your rest. You can skip it or add 30 seconds.",
+  { tytul: "Rest timer — if you want it",
+    tresc: "It's off at first. Tap “⏱ Turn on rest timer” under the set.",
+    ekran: "licznik" },
+  { tytul: "Rest counts down after a set",
+    tresc: "You can skip it or add 30 seconds. Turn the timer off whenever you like.",
     ekran: "przerwa" },
   { tytul: "At the end: Finish workout",
     tresc: "Everything saves right away — even without signal. It syncs when you're back online.",
@@ -461,7 +514,7 @@ function zrobFilm(plansze: string[]): void {
 }
 
 /** Zrzuty, które pokazuje strona `/instrukcja` (reszta jest tylko na planszach). */
-const NA_STRONE = ["glowna", "instalacja", "ciezary", "maksy", "rpe", "superseria", "ocena",
+const NA_STRONE = ["glowna", "instalacja", "ciezary", "maksy-glowna", "maksy", "rpe", "superseria", "ocena", "notatka",
   "dobor", "prowadzenie", "przerwa", "zakoncz", "koniec"];
 
 /** Zrzuty na stronę: szerokość 780 px (ostre na telefonie), WebP. */

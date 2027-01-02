@@ -20,6 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { podmienTeksty, sprawdzTlumaczenia } from "../plan-po-angielsku.ts";
+import { poAngielsku } from "../public/klient/angielski.js";
 import { usunKatalog, zatrzymaj } from "./pomoc.ts";
 
 const KONSOLA = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -258,4 +259,10 @@ describe("plan po angielsku — funkcje", () => {
     assert.ok("blad" in sprawdzTlumaczenia(["a"]));
     assert.deepEqual(sprawdzTlumaczenia(undefined), {});
   });
+});
+
+test("telefon po angielsku: następna seria na ekranie przerwy i karta serii maksymalnych", () => {
+  assert.equal(poAngielsku("Dalej: A1. Barbell back squat · seria 2 z 6"), "Next: A1. Barbell back squat · set 2 of 6");
+  assert.equal(poAngielsku("🏋️ Serie maksymalne"), "🏋️ Max sets");
+  assert.equal(poAngielsku("12 do ustalenia"), "12 to set");
 });

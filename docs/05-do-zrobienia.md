@@ -55,7 +55,6 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 - „Podmień od początku” zostawia przy nowym ćwiczeniu sygnał ciężaru z poprzedniego.
 - Dwa komunikaty w telefonie mówią o tygodniach 1–6, choć plan może mieć 12.
 - `narzedzia/sprawdz-kolko.ts` woła nieistniejącą już trasę eksportu.
-- `npm run instrukcja` (instrukcja dla klientów) zatrzymuje się na zrzucie przerwy: licznik przerw jest teraz domyślnie wyłączony. Opublikowana instrukcja działa, ale nadal mówi „Przerwa liczy się sama”. Wersja dla trenera (`-- trener`) działa.
 
 **Większe kroki, świadomie odłożone**
 

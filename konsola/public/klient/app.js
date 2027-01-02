@@ -552,6 +552,8 @@ function rysuj({ pomiary = true } = {}) {
   // „brakuje w 6 ćwiczeniach” łamało się na telefonie w pół frazy.
   // Rozwinięty mówi to samo pełnym zdaniem niżej.
   $("#pomiary-licznik").textContent = `${brakuje.length} do ustalenia`;
+  $("#maksy-licznik").textContent = `${brakuje.length} do ustalenia`;
+  $("#maksy-licznik").classList.toggle("ukryty", brakuje.length === 0);
   $("#pomiary-tresc").textContent = brakuje.length === 1
     ? "W jednym ćwiczeniu nie znam jeszcze Twojego ciężaru. Wybierz, jak go ustalić."
     : `W ${brakuje.length} ćwiczeniach nie znam jeszcze Twoich ciężarów. `

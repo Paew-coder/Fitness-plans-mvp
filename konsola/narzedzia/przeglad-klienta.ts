@@ -426,6 +426,19 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
   await s.locator("#info-instalacja > summary").click();
 
   // ── 9. seria maksymalna z telefonu ────────────────────────────────
+  // Trener, 02.01.2027: „bardziej wyszczególnić / dać wyżej, nad »Więcej«”.
+  const kartaMaksow = await s.evaluate(() => {
+    const y = (e: Element | null | undefined) => e!.getBoundingClientRect().top;
+    const wiecej = [...document.querySelectorAll("#ekran-tygodnie .sekcja-tytul")].find((e) => e.textContent === "Więcej");
+    return { nadWiecej: y(document.querySelector("#pokaz-pomiary")) < y(wiecej),
+      podTygodniami: y(document.querySelector("#pokaz-pomiary")) > y(document.querySelector("#tygodnie")),
+      licznik: document.querySelector("#maksy-licznik:not(.ukryty)")?.textContent ?? "" };
+  });
+  const bezMaksu = (await widok()).doZmierzenia.filter((p: any) => !p.oneRM && !p.bezSerii).length;
+  sprawdz("„Serie maksymalne” pod tygodniami, nad „Więcej”, z liczbą brakujących ciężarów",
+    kartaMaksow.nadWiecej && kartaMaksow.podTygodniami
+      && kartaMaksow.licznik === (bezMaksu > 0 ? `${bezMaksu} do ustalenia` : ""),
+    JSON.stringify({ ...kartaMaksow, bezMaksu }));
   await s.click("#pokaz-pomiary");
   await s.waitForSelector("#ekran-pomiary:not(.ukryty)");
   const pomiar = s.locator("#pomiary .pomiar").first().locator("input");

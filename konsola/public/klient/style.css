@@ -255,6 +255,12 @@ details.baner:not([open]) > .baner-naglowek::after { color: var(--tekst-blady); 
   font-size: 1.4rem; color: var(--tekst-blady);
 }
 a.akcja { text-decoration: none; }
+/* Serie maksymalne nad „Więcej” (02.01.2027) — wyróżnione, z nich liczą się ciężary. */
+.akcja-maksy { margin: 1.1rem 0; background: var(--akcent-tlo); border-color: var(--akcent); }
+.akcja-maksy .akcja-tytul { font-size: 1.05rem; font-weight: 700; }
+.akcja-maksy .akcja-opis { color: var(--tekst-slaby); }
+.akcja-maksy .baner-licznik { margin: .35rem 0 0; color: var(--akcent); font-weight: 600; }
+.akcja-maksy::after { color: var(--akcent); }
 /* Informacje na stałe w „Więcej” (19.10.2026) — karta jak akcja, rozwijana
    w miejscu: te same treści co karty na górze, które klient może usunąć. */
 .akcja-info {

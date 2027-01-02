@@ -88,7 +88,7 @@
       <button id="instrukcja-usun" class="baner-x" type="button"
         aria-label="Usuń podpowiedź o instrukcji" title="Usuń">✕</button>
     </summary>
-    <p>Pierwszy raz? Minutowy film i instrukcja krok po kroku: jak zrobić trening,
+    <p>Pierwszy raz? Krótki film i instrukcja krok po kroku: jak zrobić trening,
        wpisać ciężar i ocenić ćwiczenie.</p>
     <div class="akcje-baneru">
       <a id="instrukcja-otworz" class="glowny" href="/instrukcja">▶ Obejrzyj instrukcję</a>
@@ -142,6 +142,13 @@
 
   <h2 class="sekcja-tytul">Tygodnie cyklu</h2>
   <div id="tygodnie"></div>
+  <!-- Serie maksymalne (02.01.2027). Trener: „możemy bardziej wyszczególnić / dać
+       wyżej, nad »Więcej«”. Zaraz pod tygodniami, z liczbą brakujących ciężarów. -->
+  <button id="pokaz-pomiary" class="akcja akcja-maksy">
+    <span class="akcja-tytul">🏋️ Serie maksymalne</span>
+    <span class="akcja-opis">Twoje maksy — wpisz albo popraw</span>
+    <span id="maksy-licznik" class="baner-licznik ukryty"></span>
+  </button>
   <!-- Klient sam kończy cykl (23.11.2026) — zawsze z pytaniem o potwierdzenie. -->
   <div id="koniec-cyklu-klienta" class="koniec-cyklu-klienta ukryty">
     <p class="drobne">Nie zrobisz już pozostałych treningów?</p>
@@ -149,10 +156,6 @@
   </div>
 
   <h2 class="sekcja-tytul">Więcej</h2>
-  <button id="pokaz-pomiary" class="akcja">
-    <span class="akcja-tytul">Serie maksymalne</span>
-    <span class="akcja-opis">Twoje maksy — wpisz albo popraw</span>
-  </button>
   <button id="pokaz-moduly" class="akcja ukryty">
     <span class="akcja-tytul">Oddech i bieg</span>
     <span class="akcja-opis">Rozpiska od trenera poza siłownią</span>

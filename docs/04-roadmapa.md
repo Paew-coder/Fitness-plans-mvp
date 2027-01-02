@@ -2024,6 +2024,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 
 220. **Losowanie ćwiczeń: plyometria tylko w kategorii „Plyometria”** (02.01.2027). Trener: „żeby »do pustych« / »wszystko od nowa« wrzucało tylko ćwiczenia plyometryczne, jeżeli jest tam kategoria plyometryczne, a nie jakaś inna”. Box jump i 7 innych z bazy stoi też w „Lower push”, „Lower pull” albo „Upper push horizontal”, więc trafiały w zwykłe pozycje. Ręczny wybór z listy bez zmian.
 
+221. **Telefon: „Serie maksymalne” wyżej i wyróżnione; instrukcja i film odświeżone** (02.01.2027). Trener: „serie maksymalne możemy bardziej wyszczególnić / dać wyżej, nad »Więcej« … jeżeli wprowadzamy zmiany, których wcześniej nie było, to musimy też aktualizować instrukcję”.
+    - Karta 🏋️ stoi zaraz pod tygodniami cyklu, w kolorze akcentu, z liczbą ćwiczeń bez ciężaru („12 do ustalenia”).
+    - Instrukcja (strona, film, PDF; po polsku i angielsku) mówiła jeszcze „przerwa liczy się sama”. Teraz: licznik przerw włącza się pod serią. Doszły: karta serii maksymalnych, notatka i nagranie dla trenera, kończenie treningu z prowadzenia, pytanie „Zapisać pozostałe serie?”. Film ma 16 plansz i trwa 1 min 46 s.
+    - `npm run instrukcja` znów działa (zatrzymywała się na wyłączonym liczniku przerw). Zasada o aktualizowaniu instrukcji dopisana do `AGENTS.md`.
+    - Przy okazji: w planie po angielsku na ekranie przerwy było „Dalej: … set 2 of 6” — teraz „Next:”. SW `trening-v121`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

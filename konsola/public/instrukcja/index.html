@@ -7,7 +7,7 @@
   <title>Jak korzystać z aplikacji — CraftMyPlan</title>
   <meta name="description" content="Krótka instrukcja aplikacji treningowej: jak otworzyć plan, zrobić trening i dać trenerowi znać, jak poszło.">
   <meta property="og:title" content="Jak korzystać z aplikacji treningowej">
-  <meta property="og:description" content="Minuta o tym, jak otworzyć plan, zrobić trening i dać trenerowi znać, jak poszło.">
+  <meta property="og:description" content="Krótko o tym, jak otworzyć plan, zrobić trening i dać trenerowi znać, jak poszło.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%8B%EF%B8%8F%3C/text%3E%3C/svg%3E">
   <!--
     Instrukcja dla klienta (18.10.2026). Trener: „czy jesteś w stanie
@@ -111,6 +111,9 @@
       .krok { grid-template-columns: 1fr auto; }
       .krok .zrzuty { grid-column: 2; grid-row: 1; }
       .zrzuty.dwa figure img { width: 210px; }
+      /* Trzy zrzuty: dwa w rzędzie i jeden pod nimi — w jednym rzędzie ściskały tekst. */
+      .krok .zrzuty.dwa { max-width: 450px; align-content: flex-start; }
+      .zrzuty.dwa figure { width: 210px; }
     }
     .przycisk {
       display: inline-block; padding: .05rem .5rem; border-radius: 7px; border: 1px solid var(--linia);
@@ -230,11 +233,13 @@
       lżejszy, niż zakłada plan, i podniesie ciężary na kolejne serie i tygodnie — od razu widać
       to w bladych podpowiedziach kolejnych serii (np. 32,5 kg × 8 po 30 kg × 10). Liczy się, żeby
       seria skończyła się z takim zapasem, jak w planie (RPE).</p>
-    <p>Serie maksymalne znajdziesz też zawsze na dole strony głównej, w sekcji „Więcej”.</p>
+    <p>Karta <span class="przycisk">🏋️ Serie maksymalne</span> jest zawsze na stronie głównej, pod
+      tygodniami cyklu. Możesz tam w dowolnej chwili wpisać albo poprawić swoje maksy.</p>
   </div>
   <div class="zrzuty dwa">
     <figure><img src="/instrukcja/ekrany/ciezary.webp" alt="Karta Skąd wziąć ciężary z dwiema drogami" width="780" height="1688" loading="lazy"><figcaption>Dwie drogi do ciężarów</figcaption></figure>
-    <figure><img src="/instrukcja/ekrany/maksy.webp" alt="Ekran serii maksymalnych" width="780" height="1688" loading="lazy"><figcaption>Serie maksymalne</figcaption></figure>
+    <figure><img src="/instrukcja/ekrany/maksy-glowna.webp" alt="Karta Serie maksymalne na stronie głównej, pod tygodniami cyklu" width="780" height="1688" loading="lazy"><figcaption>Karta na stronie głównej</figcaption></figure>
+    <figure><img src="/instrukcja/ekrany/maksy.webp" alt="Ekran serii maksymalnych" width="780" height="1688" loading="lazy"><figcaption>Wpisywanie maksów</figcaption></figure>
   </div>
 </section>
 
@@ -297,10 +302,14 @@
       (przykład obok: w planie 8, zrobione 10).
       Blade liczby w kolejnych wierszach to podpowiedź z poprzedniej serii — po serii dotknij
       <span class="przycisk">✓</span> albo popraw.</p>
+    <p><strong>Chcesz coś przekazać trenerowi?</strong> Przy każdym ćwiczeniu jest „Twoja notatka”:
+      możesz tam napisać kilka słów. Jeśli trener włączył Ci nagrania, przyciskiem
+      <span class="przycisk">🎥 Dodaj nagranie</span> dołączysz krótki film. Gdy trener odpowie, zobaczysz to na górze strony głównej.</p>
   </div>
   <div class="zrzuty dwa">
     <figure><img src="/instrukcja/ekrany/ocena.webp" alt="Przyciski oceny: Za trudne, OK, Za łatwe" width="780" height="1688" loading="lazy"><figcaption>Ocena ćwiczenia</figcaption></figure>
     <figure><img src="/instrukcja/ekrany/dobor.webp" alt="Dobrany ciężar: w planie 8 powtórzeń przy RPE 8, wpisane 30 kg razy 10" width="780" height="1688" loading="lazy"><figcaption>W planie 8 — wpisane 10</figcaption></figure>
+    <figure><img src="/instrukcja/ekrany/notatka.webp" alt="Notatka do ćwiczenia i przycisk Dodaj nagranie" width="780" height="1688" loading="lazy"><figcaption>Notatka i nagranie</figcaption></figure>
   </div>
 </section>
 
@@ -314,15 +323,17 @@
       <li>Inny ciężar albo inna liczba powtórzeń? Popraw liczby na ekranie.</li>
       <li>Za ciężko albo za lekko? Dotknij <strong class="trudne">Za trudne</strong> albo
         <strong class="latwe">Za łatwe</strong>. Jeśli było OK — nic nie klikaj.</li>
-      <li>Potem <span class="przycisk">Zakończ serię</span> — przerwa odlicza się sama. Możesz ją
-        pominąć albo dodać 30 sekund.</li>
+      <li>Potem <span class="przycisk">Zakończ serię</span> i od razu widzisz następną.</li>
+      <li>Chcesz, żeby telefon odliczał przerwy? Dotknij
+        <span class="przycisk">⏱ Włącz licznik przerw</span> pod serią. Przerwę możesz pominąć albo
+        wydłużyć o 30 sekund, a licznik w każdej chwili wyłączyć — tu albo w „Więcej”.</li>
       <li>Przyciski A1, B1… u góry przenoszą do dowolnego ćwiczenia, a „Cały dzień na liście”
         wraca do listy.</li>
     </ul>
   </div>
   <div class="zrzuty dwa">
     <figure><img src="/instrukcja/ekrany/prowadzenie.webp" alt="Prowadzenie: jedna seria na ekranie" width="780" height="1688" loading="lazy"><figcaption>Seria</figcaption></figure>
-    <figure><img src="/instrukcja/ekrany/przerwa.webp" alt="Przerwa z odliczaniem" width="780" height="1688" loading="lazy"><figcaption>Przerwa</figcaption></figure>
+    <figure><img src="/instrukcja/ekrany/przerwa.webp" alt="Przerwa z odliczaniem" width="780" height="1688" loading="lazy"><figcaption>Przerwa z włączonym licznikiem</figcaption></figure>
   </div>
 </section>
 
@@ -330,8 +341,10 @@
   <div>
     <span class="numer">8</span>
     <h2>Zakończ trening</h2>
-    <p>Na dole listy dotknij <span class="przycisk">Zakończ trening</span>. Pasek postępu na stronie
+    <p>Na dole listy albo pod serią w prowadzeniu dotknij <span class="przycisk">Zakończ trening</span>. Pasek postępu na stronie
       głównej przesunie się, a na górze pojawi się kolejny trening.</p>
+    <p>Jeśli zostały serie z bladymi liczbami, aplikacja zapyta, czy je zapisać. Dotknij
+      <span class="przycisk">Zapisz i zakończ</span>, gdy właśnie tyle zrobiłeś / zrobiłaś.</p>
     <p>Na siłowni bez zasięgu? Aplikacja działa dalej. U góry zobaczysz pasek „Offline — zapiszę,
       gdy wróci zasięg”, a wpisy wyślą się same, kiedy telefon złapie sieć.</p>
   </div>
