@@ -566,7 +566,7 @@ details.rampa:not([open]) { padding-top: .45rem; padding-bottom: .45rem; }
 .komunikat-pelny h1 { font-size: 1.2rem; margin: 0; }
 /* Po zakończeniu cyklu na stronie głównej zostaje komunikat i „Nowe od trenera”. */
 #ekran-tygodnie.cykl-zakonczony > :not(#cykl-zakonczony):not(#nowe-od-trenera) { display: none; }
-#cykl-zakonczony { min-height: 75vh; }
+#cykl-zakonczony { min-height: calc(75vh - var(--pasek-stanu, 0px)); }
 #cykl-zakonczony.ukryty { display: none; }
 .komunikat-pelny p { margin: 0; color: var(--tekst-slaby, #666); max-width: 22rem; }
 

@@ -2045,6 +2045,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Zamiast listy treningów: „Cześć Jan! Ten cykl jest już zakończony, a trener przygotowuje Twój kolejny plan. Ten link zostaje ten sam…” i „Za Tobą 9 z 10 treningów”. Tak samo, gdy cykl kończy trener w konsoli. Dotąd zostawała lista z treningami „pominięty” i banerem (punkty 143–144).
     - Zostaje tylko karta „Nowe od trenera”, gdy trener odpowie na ostatnie nagranie albo notatkę. Zaległe zapisy z telefonu dalej dochodzą. Status „wysłany” przywraca plan.
     - „Zakończ cykl” jest teraz także po zrobieniu wszystkich treningów („Masz już wszystko wpisane?”). Sam ostatni trening planu nie chowa — klient może jeszcze coś poprawić. Okienko z pytaniem mówi, że treningów nie będzie widać.
+    - Klient widzi teraz zawsze najnowszy cykl (`aktywnyPlan`). Dotąd, gdy poprzedni cykl został „wysłany”, po zakończeniu nowego telefon wracał do starego planu.
+    - Trening otwarty z odpowiedzi trenera w zakończonym cyklu jest bez „Zakończ trening” i „Prowadź mnie”.
     - Konsola: pytanie przy kończeniu cyklu i przy „👁 Otwórz plan” mówi, co klient zobaczy. Instrukcja klienta (PL i EN): odpowiedź na „Kiedy zobaczę kolejny plan?”. SW `trening-v122`.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**

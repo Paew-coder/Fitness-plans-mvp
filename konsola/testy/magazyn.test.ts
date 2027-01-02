@@ -460,6 +460,14 @@ describe("magazyn — cykl cofnięty do szkicu", () => {
       "telefon dostał plan sprzed sześciu tygodni jako dzisiejszy trening");
   });
 
+  test("zakończony nowy cykl nie cofa klienta do starego, który został „wysłany”", () => {
+    const drugi = magazyn.wczytaj(TRENER, magazyn.nowyId(KLIENT, 2))!;
+    magazyn.zapisz({ ...drugi, status: "zakończony" });
+    assert.equal(magazyn.wczytaj(TRENER, magazyn.nowyId(KLIENT, 1))!.status, "wysłany");
+    const aktywny = magazyn.aktywnyPlan(TRENER, klientId());
+    assert.deepEqual([aktywny?.wersja, aktywny?.status], [2, "zakończony"]);
+  });
+
   test("po ponownym wysłaniu wraca ten sam cykl, z zapisami klienta", () => {
     const drugi = magazyn.wczytaj(TRENER, magazyn.nowyId(KLIENT, 2))!;
     magazyn.zapisz({ ...drugi, status: "wysłany" });

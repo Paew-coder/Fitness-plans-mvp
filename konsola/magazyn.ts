@@ -445,7 +445,9 @@ export function planyKlienta(trenerId: number, klientId: string, widok: Widok = 
 /**
  * Plan, który klient widzi po otwarciu swojego linku.
  *
- * Najnowszy wysłany; gdy takiego nie ma — najnowszy zakończony. Szkiców klient
+ * Najnowszy cykl, wysłany albo zakończony. Do 02.01.2027 wysłany miał
+ * pierwszeństwo: gdy stary cykl został „wysłany”, po zakończeniu nowego telefon
+ * wracał do starego planu, zamiast powiedzieć, że cykl jest zakończony. Szkiców klient
  * nie widzi nigdy: plan w trakcie układania to nie jest coś, po czym można
  * trenować, a link jest stały i działa cały czas.
  */
@@ -477,7 +479,7 @@ export function aktywnyPlan(trenerId: number, klientId: string, widok: Widok = "
   const w = baza().prepare(`
     ${WYBOR_PLANU}
      WHERE p.trener_id = ? AND p.klient_id = ? AND p.status IN ('wysłany', 'zakończony')
-     ORDER BY CASE p.status WHEN 'wysłany' THEN 0 ELSE 1 END, p.wersja DESC
+     ORDER BY p.wersja DESC
      LIMIT 1
   `).get(trenerId, klientId) as WierszPlanu | undefined;
   return w ? zWiersza(w, widok) : null;

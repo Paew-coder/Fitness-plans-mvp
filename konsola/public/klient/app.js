@@ -1126,12 +1126,14 @@ function rysujTrening() {
 
   $("#zakoncz").textContent = d.ukonczony ? "Trening zakończony ✓" : "Zakończ trening";
   $("#zakoncz").disabled = d.ukonczony;
+  // W zakończonym cyklu trening otwiera się tylko z odpowiedzi trenera — do obejrzenia.
+  $("#zakoncz").classList.toggle("ukryty", !!widok.zakonczony);
 
   // Wejście w prowadzenie. Po domkniętym treningu nie ma dokąd prowadzić,
   // a w środku zaczętego przycisk musi mówić „wróć", nie „zacznij" — inaczej
   // wygląda jak propozycja rozpoczęcia wszystkiego od nowa.
   // Przycisk mówi, dokąd wraca — lista pokazuje to samo przy ćwiczeniu.
-  $("#prowadz").classList.toggle("ukryty", d.ukonczony);
+  $("#prowadz").classList.toggle("ukryty", d.ukonczony || !!widok.zakonczony);
   $("#prowadz").textContent = !stan
     ? "▶ Prowadź mnie seria po serii"
     : stan.tu
