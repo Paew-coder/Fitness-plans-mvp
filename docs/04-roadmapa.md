@@ -2049,6 +2049,11 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Trening otwarty z odpowiedzi trenera w zakończonym cyklu jest bez „Zakończ trening” i „Prowadź mnie”.
     - Konsola: pytanie przy kończeniu cyklu i przy „👁 Otwórz plan” mówi, co klient zobaczy. Instrukcja klienta (PL i EN): odpowiedź na „Kiedy zobaczę kolejny plan?”. SW `trening-v122`.
 
+225. **Próba powrotu z pobranych kopii** (02.01.2027). Trener: „sprawdź, czy baza i nagrania pobierają się w takiej formie, że na wypadek awarii będziesz wiedział dokładnie, jak je wykorzystać i identycznie odtworzyć aplikację”.
+    - Na zmyślonych danych, na kontenerach jak na serwerze: konsola z filmami (HEVC, przerobione na H.264) → pobranie obu plików → skasowanie serwera → nowy, pusty → polecenia z README. Konsola, linki klientów i filmy identyczne.
+    - Test `odtworzenie-z-kopii` wypełnia teraz każdą tabelę (analizy, własne ćwiczenia, poprawki, tłumaczenia, zmiany do zatwierdzenia, powiadomienia) i nie przejdzie, gdy dojdzie nowa tabela, której nie obejmuje.
+    - README: co gdzie leży w kopiach i czego w nich nie ma (`.env`, DNS). Aplikacja bez zmian.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

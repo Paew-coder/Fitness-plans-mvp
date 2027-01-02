@@ -1041,6 +1041,23 @@ listy klientów jest pasek **„💾 Kopia na Twoim komputerze”**:
 
 Pliki zapisz u siebie i najlepiej także w chmurze (np. Google Drive).
 
+**Co gdzie jest.** Te dwa pliki to komplet tylko razem: film w paczce nazywa się
+numerem (`nagrania/1/<numer>.mp4`), a czyj jest, z którego planu, ćwiczenia
+i tygodnia, wie baza (tabele `nagranie`, `odpowiedz_nagrania`, `analiza_biegu`,
+kolumna `plik`). Opis każdej tabeli: `baza/schemat.sql`. Starszą bazę nowszy kod
+sam doprowadza do bieżącego kształtu przy starcie.
+
+**Czego w nich nie ma** i skąd to wziąć:
+
+- program — z GitHuba (gałąź, z której aktualizuje się serwer);
+- plik `.env` z serwera: domena, e-mail do certyfikatu, klucz asystenta AI
+  (nowy z panelu Anthropic), dane administratora na stronie prywatności, zmienione
+  limity nagrań — trzeba wpisać od nowa (`WDROZENIE.md`);
+- kierowanie domeny na nowy serwer (DNS). Domena musi zostać ta sama — od niej
+  zależą linki klientów, ikony na telefonach i powiadomienia;
+- to, co doszło po pobraniu. Gdy baza i nagrania są z różnych dni, plany działają,
+  a brakujący film pokazuje się jako „nie ma”.
+
 **Odtworzenie całej aplikacji z pobranych plików** (na serwerze, w
 `~/Fitness-plans-mvp/konsola`, oba pliki w tym katalogu). Na nowym serwerze
 najpierw zwykłe wdrożenie z `docker compose up -d` — pusta konsola zakłada
@@ -1071,7 +1088,8 @@ i pisze o tym w logu. Odłożonych filmów nie ma w „Pobierz nagrania”.
 A gdy konsola wystartuje bez plików nagrań, uznaje filmy za nie do odczytania i nie
 przerobi już tych z Androida na format, który pokazuje Chrome. Rozpakowany
 katalog `nagrania/` po wszystkim skasuj z serwera. Całą drogę przechodzi test
-`testy/odtworzenie-z-kopii.test.ts`.
+`testy/odtworzenie-z-kopii.test.ts` — z każdą tabelą bazy. 02.01.2027 przećwiczone
+też na prawdziwych kontenerach, poleceniami z tej instrukcji.
 
 ## Odporność serwera
 

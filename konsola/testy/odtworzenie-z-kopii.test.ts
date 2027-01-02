@@ -26,6 +26,7 @@ const NOWE = join(KATALOG, "nowy-serwer", "dane");
 const HASLO = "zmyslone-haslo-do-testu";
 const FILM = randomBytes(300_000);
 const ODPOWIEDZ = randomBytes(5_000);
+const FILM_ANALIZY = randomBytes(40_000);
 
 type Konsola = { proces: ChildProcess; adres: string; ciastko: string };
 const uruchomione: ChildProcess[] = [];
@@ -34,7 +35,8 @@ function srodowisko(dane: string, port: number): NodeJS.ProcessEnv {
   // Nagrania obok bazy, jak na serwerze. Bez przeróbki filmów — te są zmyślone.
   const { ANTHROPIC_API_KEY: _a, NAGRANIA_CRAFTMYPLAN: _n, ...env } = process.env;
   return { ...env, PORT: String(port), BAZA_CRAFTMYPLAN: join(dane, "craftmyplan.db"),
-    KOPIE_CRAFTMYPLAN: join(dane, "kopie"), NAGRANIA_BEZ_KONWERSJI: "1" };
+    KOPIE_CRAFTMYPLAN: join(dane, "kopie"), NAGRANIA_BEZ_KONWERSJI: "1",
+    POWIADOMIENIA_OPOZNIENIE_S: "3600" };   // telefon w teście jest zmyślony — nic ma nie wychodzić
 }
 async function wolnyPort(): Promise<number> {
   const s = createServer();
@@ -92,15 +94,43 @@ const calaBaza = (dane: string) => zBazy(dane, (d) => {
 
 const plany: { id: string; token: string; nagranie: string; odpowiedz: string }[] = [];
 let stara: Konsola;
+let analiza = "";
 
 /** Wszystko, co widać: konsola trenera, link klienta i pliki nagrań. */
 async function obraz(k: Konsola) {
-  const w: Record<string, unknown> = { klienci: await api(k, "/api/klienci"), lista: await api(k, "/api/plany") };
+  const w: Record<string, unknown> = { klienci: await api(k, "/api/klienci"), lista: await api(k, "/api/plany"),
+    cwiczenia: await api(k, "/api/cwiczenia"), wlasne: await api(k, "/api/cwiczenia-wlasne"), analiza: await api(k, `/api/analizy-biegu/${analiza}`),
+    uwaga: await api(k, "/api/uwaga"), odKlientow: await api(k, "/api/od-klientow") };
   for (const p of plany) {
     w[p.id] = await api(k, `/api/plany/${p.id}`);
     w[`link ${p.id}`] = await api({ ...k, ciastko: "" }, `/api/klient/${p.token}`);
   }
   return w;
+}
+
+/** Reszta tego, co może być w bazie: każda tabela ma mieć choć jeden wiersz (02.01.2027). */
+async function wypelnijReszte(): Promise<void> {
+  const { id, token, nagranie } = plany[0]!;
+  const link = `/api/klient/${token}`;
+  const wlasne = await api(stara, "/api/cwiczenia-wlasne", "POST",
+    { nazwa: "Zmyślone własne", kategoria: "Core", part: "c", coeff: 0.5, progresja: "czas" });
+  const { nazwa, kategoria, part, coeff, progresja } = (await api(stara, "/api/cwiczenia")).find((c: any) => c.id === "EX-0011");
+  await api(stara, "/api/cwiczenia/EX-0011", "PUT", { nazwa: `${nazwa} — poprawione`, kategoria, part, coeff, progresja });
+  // Zmiana w wysłanym planie czeka na zatwierdzenie: baza trzyma wersję trenera i klienta.
+  const { plan } = (await api(stara, `/api/plany/${id}`)).zapisany;
+  plan.sloty[1].cwiczenieId = wlasne.id;
+  plan.sloty[1].uwagi = "komentarz trenera";
+  await api(stara, `/api/plany/${id}`, "PUT", { plan, dataStartu: null, status: "wysłany" });
+  await api(stara, `/api/plany/${id}/jezyk`, "PUT", { jezyk: "en", tlumaczenia: { "komentarz trenera": "coach note" } });
+  await api(stara, `/api/nagrania/${nagranie}`, "PUT", { komentarz: "kolana na zewnątrz", ocena: "do poprawy" });
+  await api(stara, "/api/notatki", "PUT", { planId: id, positionId: plan.sloty[0].positionId, tydzien: 1, odpowiedz: "odpowiedź trenera" });
+  const a = await api(stara, `/api/analizy-biegu?nowyKlient=${encodeURIComponent("Ewa Bez Planu")}&cwiczenie=przysiad`, "POST", FILM_ANALIZY, "video/mp4");
+  analiza = a.id;
+  await api(stara, `/api/analizy-biegu/${analiza}`, "PUT", { wyniki: { zmyslone: 1 }, notatka: "notatka do analizy" });
+  await api(stara, `${link}/waga`, "POST", { planId: id, kg: 81, idZapisu: "zapis-z-telefonu-1" });
+  await api(stara, `${link}/powiadomienia`);
+  await api(stara, `${link}/powiadomienia`, "POST", { subskrypcja: { endpoint: "https://fcm.googleapis.com/fcm/send/zmyslony",
+    keys: { p256dh: Buffer.concat([Buffer.from([4]), randomBytes(64)]).toString("base64url"), auth: randomBytes(16).toString("base64url") } } });
 }
 
 before(async () => {
@@ -128,6 +158,7 @@ before(async () => {
     const odpowiedz = (await api(stara, `/api/plany/${id}`)).odKlienta.nagrania[0].odpowiedzi[0].id as string;
     plany.push({ id, token, nagranie, odpowiedz });
   }
+  await wypelnijReszte();
   // Na serwerze konsola ma hasło — więc i tu, żeby pobieranie szło przez logowanie.
   zBazy(STARE, (d) => d.prepare("UPDATE trener SET hash_hasla = ?").run(zahaszuj(HASLO)));
   await zaloguj(stara);
@@ -154,6 +185,10 @@ test("z pobranej bazy i nagrań wstaje cała aplikacja: plany, linki, serie, fil
   const przed = await obraz(stara);
   const bazaPrzed = calaBaza(STARE);
   await zatrzymaj(stara.proces);   // stary serwer znika
+  // Nowa tabela bez danych w tym teście to coś, czego powrotu nikt nie sprawdził.
+  assert.deepEqual(Object.keys(bazaPrzed).filter((t) => !bazaPrzed[t]!.length), [], "tabele bez ani jednego wiersza");
+  const czeka = bazaPrzed.plan!.map((w) => JSON.parse(w)).find((w) => w.id === plany[0]!.id);
+  assert.ok(czeka.plan_klienta_json && czeka.zmiany_od, "zmiany czekają na zatwierdzenie");
 
   // 2. Odtworzenie w pustym katalogu, kolejność z README: baza, nagrania, start.
   assert.ok(!existsSync(NOWE));
@@ -186,9 +221,10 @@ test("z pobranej bazy i nagrań wstaje cała aplikacja: plany, linki, serie, fil
     assert.ok((await bajty(link, `/api/klient/${p.token}/nagranie?id=${p.nagranie}`)).equals(FILM));
     assert.ok((await bajty(link, `/api/klient/${p.token}/odpowiedz?id=${p.odpowiedz}`)).equals(ODPOWIEDZ));
   }
+  assert.ok((await bajty(nowa, `/api/analizy-biegu/${analiza}/film`)).equals(FILM_ANALIZY));
   const pliki = (dane: string) => readdirSync(join(dane, "nagrania", "1")).sort();
   assert.deepEqual(pliki(NOWE), pliki(STARE));
-  assert.equal(pliki(NOWE).length, 4);
+  assert.equal(pliki(NOWE).length, 5);
 
   // 4. Odtworzona konsola nie tylko pokazuje, ale i przyjmuje dalsze zapisy.
   const waga = await zapytaj({ ...nowa, ciastko: "" }, `/api/klient/${plany[0]!.token}/waga`, "POST", { planId: plany[0]!.id, kg: 80 });
