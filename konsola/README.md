@@ -37,7 +37,8 @@ z obciążeniem), **B** — złożone (0,75), **C–E** — akcesoria (0,5 i mni
 w kategorii bez takiego ćwiczenia najbliższy współczynnik. To samo ćwiczenie
 nigdy dwa razy w dniu; bój na A może wrócić w innym dniu, akcesoria nie
 powtarzają się w planie, dopóki kategoria ma inne. Pomija ćwiczenia „DO
-WERYFIKACJI”. *do pustych* — tylko pozycje bez ćwiczenia, Twoje wybory
+WERYFIKACJI”. Ćwiczenia plyometryczne (Box jump itp.) wstawia tylko tam, gdzie
+kategoria to „Plyometria”, choć są też np. w Lower push (od 02.01.2027). *do pustych* — tylko pozycje bez ćwiczenia, Twoje wybory
 zostają; *wszystko od nowa* — po pytaniu losuje wszystkie, poza pozycjami,
 przy których klient już coś zapisał. Losowanie według reguły, nie AI; serii,
 powtórzeń, RPE i ciężarów nie dotyka. Silnik: `dobor-cwiczen.ts`, serwer:

@@ -12,6 +12,7 @@ import { zastosujSzablon } from "../src/szablony-planow.ts";
 import { dobierzCwiczenia, kandydaci, KLASYCZNE_BOJE } from "../src/dobor-cwiczen.ts";
 import { katalog } from "../src/katalog.ts";
 import type { Plan } from "../src/plan.ts";
+import { KATEGORIA_PLYOMETRII, wKategorii } from "../src/typy.ts";
 
 const LP = ["A1.", "B1.", "B2.", "C1.", "C2.", "D1.", "D2.", "E1.", "E2.", "", "", ""];
 function pustyPlan(): Plan {
@@ -115,5 +116,34 @@ describe("dobór ćwiczeń", () => {
     assert.ok(kandydaci(upH, "A1.").every((c) => c.coeff === 0.75));
     // Bicep ma same 0,25 — B dostaje 0,25.
     assert.ok(kandydaci(katalog.wKategorii("Bicep"), "B1.").every((c) => c.coeff === 0.25));
+  });
+
+  // Trener, 02.01.2027: plyometryczne tylko tam, gdzie kategoria to „Plyometria”,
+  // mimo że są też w innych (Box jump — „Lower push”).
+  test("plyometria losowana tylko do kategorii „Plyometria” i nic innego do niej", () => {
+    const plyo = (id: string | null) => wKategorii(cw(id)!, KATEGORIA_PLYOMETRII);
+    const szkielet = pustyPlan();
+    const inne = ["Lower push", "Lower pull", "Upper push horizontal"] as const;
+    szkielet.sloty.forEach((s, i) => {
+      if (s.lp) s.kategoriaSzkieletu = i % 4 === 3 ? KATEGORIA_PLYOMETRII : inne[i % 3]!;
+    });
+    let plan = szkielet;
+    for (let z = 1; z <= 60; z++) {
+      // Na zmianę: puste pozycje i „od nowa” na wypełnionym planie.
+      const w = dobierzCwiczenia(z % 2 ? szkielet : plan, { odNowa: z % 2 === 0, los: ziarno(z) });
+      plan = w.plan;
+      assert.deepEqual(w.bezKandydata, []);
+      for (const s of plan.sloty.filter((x) => x.kategoriaSzkieletu)) {
+        assert.equal(plyo(s.cwiczenieId), s.kategoriaSzkieletu === KATEGORIA_PLYOMETRII,
+          `${s.positionId} ${s.kategoriaSzkieletu}: ${cw(s.cwiczenieId)!.nazwa}`);
+      }
+    }
+  });
+
+  test("Box jump wybrany przez trenera w „Lower push” zostaje przy „do pustych”", () => {
+    const p = pustyPlan();
+    for (const s of p.sloty.slice(0, 5)) s.kategoriaSzkieletu = "Lower push";
+    p.sloty[3]!.cwiczenieId = "EX-0036";
+    assert.equal(dobierzCwiczenia(p, { los: ziarno(1) }).plan.sloty[3]!.cwiczenieId, "EX-0036");
   });
 });

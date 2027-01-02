@@ -2022,6 +2022,8 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Masa ciała bez zmian (10 · 12 · 12 · 14 · 14 · 16): tam powtórzenia rosną przez cały cykl i po 2 tygodniowo doszłyby do 20.
     - Zmienia też trwające plany z takim ćwiczeniem. Powtórzenia naprzemiennych idą do pliku Excel wprost — jego formuła liczyła nieparzyste.
 
+220. **Losowanie ćwiczeń: plyometria tylko w kategorii „Plyometria”** (02.01.2027). Trener: „żeby »do pustych« / »wszystko od nowa« wrzucało tylko ćwiczenia plyometryczne, jeżeli jest tam kategoria plyometryczne, a nie jakaś inna”. Box jump i 7 innych z bazy stoi też w „Lower push”, „Lower pull” albo „Upper push horizontal”, więc trafiały w zwykłe pozycje. Ręczny wybór z listy bez zmian.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

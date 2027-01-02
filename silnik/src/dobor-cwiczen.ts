@@ -27,11 +27,16 @@
  * trenera, żeby do planu nie trafiały przypadkowe warianty; w planie trener
  * wstawia je ręcznie.
  *
+ * **Plyometria tylko w „Plyometria”** (trener, 02.01.2027): skoki i rzuty są
+ * zapisane też w kategorii głównej (Box jump w „Lower push”), ale losowanie
+ * wstawia je tylko w pozycje z kategorią „Plyometria”. Ręcznie trener dalej
+ * może je wybrać wszędzie, a już wybranych „do pustych” nie rusza.
+ *
  * To nie jest AI: losowanie wśród ćwiczeń spełniających regułę. Serii,
  * powtórzeń, RPE i ciężarów nie dotyka — te liczy silnik jak zawsze.
  */
 import type { Plan, SlotPlanu } from "./plan.ts";
-import type { Coeff, Cwiczenie } from "./typy.ts";
+import { KATEGORIA_PLYOMETRII, wKategorii, type Coeff, type Cwiczenie } from "./typy.ts";
 import { katalog as katalogDomyslny, type Katalog } from "./katalog.ts";
 
 /** Lista `Ej` z Base44 w nazwach z BAZY — tylko te z coeff 1,0. */
@@ -116,7 +121,8 @@ export function dobierzCwiczenia(
   for (const s of sloty) {
     if (!doLosowania(s)) continue;
     const zKategorii = katalog.wKategorii(s.kategoriaSzkieletu)
-      .filter((c) => !c.biblioteka && !c.wlasne && !c.uwagi?.startsWith("DO WERYFIKACJI"));
+      .filter((c) => !c.biblioteka && !c.wlasne && !c.uwagi?.startsWith("DO WERYFIKACJI"))
+      .filter((c) => s.kategoriaSzkieletu === KATEGORIA_PLYOMETRII || !wKategorii(c, KATEGORIA_PLYOMETRII));
     const dzis = wDniu.get(s.dzien) ?? new Set<string>();
     // Nigdy dwa razy w jednym dniu. Bój na A może wrócić w innym dniu;
     // reszta najpierw spośród jeszcze niewybranych.
