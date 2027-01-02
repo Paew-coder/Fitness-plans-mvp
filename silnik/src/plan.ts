@@ -15,7 +15,7 @@ import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
 import { obliczCiezar, obliczCiezarTopSetu, procentZTabeli, SKOK_MINIMALNY, tydzienBazowyBloku } from "./ciezar.ts";
 import { mround } from "./pomocnicze.ts";
 import { korektaPowtorzen, mnoznikNaTydzien } from "./adaptacja.ts";
-import { parzystePowtorzenia, powtorzeniaAkcesorium } from "./powtorzenia.ts";
+import { parzystePowtorzenia, powtorzeniaAkcesorium, progresjaNaStrone } from "./powtorzenia.ts";
 import {
   bojGlownySlotu, czescBoju, DELOAD_DWUBOJU, DWUBOJ, dwubojSlotu, parametrySzablonuTygodnia, pauzaSlotu,
   procentTopSetuDwuboju, type RodzajPauzy,
@@ -538,13 +538,14 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
         czas,
         // Masa ciała: T1–T6 bez restartu w T4 (trener, 10.10.2026).
         przezCalyCykl: cwiczenie.progresja === "masa ciała",
+        naStrone: progresjaNaStrone(cwiczenie),
         przesuniecieTrenera: slot.przesunieciePowtorzen,
         bezTabeli: !PROGRESJE_Z_TABELI.includes(cwiczenie.progresja),
       });
     // Deload bierze czas z T6 — już po ocenach.
     const powtorzeniaPoOcenie = czas && !wzor ? czasPoOcenie(powtorzeniaPlanu, korekta) : powtorzeniaPlanu;
     const powtorzenia = naprzemienne
-      ? parzystePowtorzenia(powtorzeniaPoOcenie, PROGRESJE_Z_TABELI.includes(cwiczenie.progresja))
+      ? parzystePowtorzenia(powtorzeniaPoOcenie)
       : powtorzeniaPoOcenie;
     // Dwubój: procent z planu albo wpisany przez trenera; RPE tylko jako
     // odpowiednik do stresu — wpisane RPE nic tu nie zmienia.

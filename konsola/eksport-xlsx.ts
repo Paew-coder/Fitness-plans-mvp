@@ -141,6 +141,8 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
           || pozycjaBoju(slot.lp)
           || cwiczenie.progresja === "masa ciała"
           || Boolean(slot.przesunieciePowtorzen)
+          // Naprzemienne (02.01.2027): arkusz nie zaokrągla do parzystych i dokłada po 1, nie po 1 na stronę.
+          || Boolean(obliczony?.cwiczenie?.naprzemienne)
           // Widełki (26.12.2026): arkusz ich nie zna — środek zakresu i ciężar wprost.
           || Boolean(obliczony?.widelki)
           ? (obliczony?.powtorzenia ?? p.powtorzenia ?? null)

@@ -588,7 +588,7 @@ export function rysujSlot(slot, pusty) {
     // Naprzemienne (20.11.2026): liczba łącznie, zawsze parzysta — obok ile na stronę.
     komorkaPowt.classList.add("naprzemienne");
     komorkaPowt.title = "Naprzemienne: powtórzenia łącznie na obie strony, zawsze parzyste — "
-      + "nieparzysta liczba (wpisana albo z progresji) idzie w górę, 13 → 14.";
+      + "nieparzysta liczba idzie w górę, 13 → 14. Z ciężarem progresja dokłada po 1 na stronę: 12 · 14 · 16.";
     komorkaPowt.append(el("span", "jednostka", `${wyliczony.powtorzenia / 2}/str.`));
   }
   wiersz.append(komorkaPowt);

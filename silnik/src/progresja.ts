@@ -20,7 +20,7 @@ import { tygodnieRobocze } from "./tygodnie.ts";
 import { PROGRESJE_Z_TABELI, type Tydzien } from "./typy.ts";
 import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
 import { bojGlownySlotu, dwubojSlotu, parametrySzablonuTygodnia, pauzaSlotu } from "./szablon-boju.ts";
-import { POWT_MAX_BEZ_TABELI, powtorzeniaAkcesorium } from "./powtorzenia.ts";
+import { POWT_MAX_BEZ_TABELI, powtorzeniaAkcesorium, progresjaNaStrone } from "./powtorzenia.ts";
 import { CZAS_MAKS_S, naCzas } from "./czas.ts";
 import { wWidelkach } from "./widelki.ts";
 import { POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
@@ -168,7 +168,7 @@ export function powtorzeniaOdT1(
   const robocze = tygodnieRobocze(plan);
   const automat = robocze.map((t) => powtorzeniaAkcesorium({
     coeff: cwiczenie.coeff, czesc: plan.czescPlanu, tydzien: t,
-    przezCalyCykl: cwiczenie.progresja === "masa ciała", bezTabeli, czas,
+    przezCalyCykl: cwiczenie.progresja === "masa ciała", naStrone: progresjaNaStrone(cwiczenie), bezTabeli, czas,
   }));
   let przesuniecie = 0;
   if (t1 !== null) {

@@ -15,7 +15,7 @@
 >
 > | Temat | Numery punktów |
 > |---|---|
-> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140, 214, 216, 217 |
+> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140, 214, 216, 217, 219 |
 > | Ciężary, 1RM, oceny klienta | 8, 12, 15–18, 26, 28, 39, 41, 44, 45, 48, 59, 61, 74, 84–86, 98, 132, 133, 186–188, 190 |
 > | TOP SET i rozgrzewka | 5, 6, 25, 34, 40, 47, 133, 136 |
 > | Dwubój olimpijski | 65, 66, 71, 81, 187 |
@@ -2015,6 +2015,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
 217. **Podmiana ćwiczenia zostaje po „»” i „wpisz progresję”** (02.01.2027, za zgodą trenera). Podmiana „od T5” i jej 1RM należą teraz do tygodnia, tak jak wpisy klienta. Dotąd „wpisz progresję” i „»” z wcześniejszego tygodnia ją zdejmowały, a „»” z T5 wstawiało nowe ćwiczenie także w zrobione T1–T4. „Wpisz progresję” daje każdemu tygodniowi liczby ćwiczenia, które w nim stoi. Pytanie przed kliknięciem mówi, że podmiany zostają.
 
 218. **Plany zepsute przez kopiowanie same się naprawiają** (02.01.2027, za zgodą trenera; ciąg dalszy punktu 215). Jednorazowa migracja bazy (wersja 25, z kopią zrobioną tuż przed nią) zdejmuje `sygnalCiezaru` i `wliczoneW1RM` z tygodni, w których klient nie wpisał żadnego ciężaru — w planie trenera i w wersji klienta. Ciężary w tych planach wracają do prawidłowych. Każdy zapis planu pilnuje tego samego, bo konsola otwarta na starej wersji mogłaby znak oddać (`konsola/sygnaly.ts`). Znaku skasowanego wcześniej przez „wpisz progresję” nie da się odtworzyć.
+
+219. **Naprzemienne z ciężarem rosną po jednym powtórzeniu na stronę** (02.01.2027). Trener: „w B2 powinno się zmienić w 3 tygodniu na 16 powtórzeń automatycznie z progresji”. Progresja dokładała 1 powtórzenie łącznie, więc 12 · 13 · 14 po zaokrągleniu do parzystych dawało 12 · 14 · 14 i T3 bez postępu.
+    - Teraz dokłada 2 łącznie: 12 · 14 · 16, a bez „±” np. 10 · 12 · 14. Z „±” najwyżej 16 w T1 (16 · 18 · 20). Deload bierze powtórzenia z ostatniego tygodnia, jak dotąd.
+    - 15 idzie na 16, nie na 14 — reguła „w dół” była z czasów granicy 15 (punkt 216).
+    - Masa ciała bez zmian (10 · 12 · 12 · 14 · 14 · 16): tam powtórzenia rosną przez cały cykl i po 2 tygodniowo doszłyby do 20.
+    - Zmienia też trwające plany z takim ćwiczeniem. Powtórzenia naprzemiennych idą do pliku Excel wprost — jego formuła liczyła nieparzyste.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 

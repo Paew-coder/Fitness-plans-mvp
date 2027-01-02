@@ -1,7 +1,7 @@
-import type { Coeff, CzescPlanu, Tydzien } from "./typy.ts";
+import { PROGRESJE_Z_TABELI, type Coeff, type CzescPlanu, type Progresja, type Tydzien } from "./typy.ts";
 import { numerRoboczy } from "./tygodnie.ts";
 import { ogranicz } from "./pomocnicze.ts";
-import { POWT_MAX, POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
+import { POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
 import { CZAS_MAKS_S } from "./czas.ts";
 
 /**
@@ -70,26 +70,33 @@ export function powtorzeniaAkcesorium(args: {
   przesuniecieTrenera?: number;
   /** Ciężar nie idzie z tabeli %1RM — powtórzeń może być więcej niż 20. */
   bezTabeli?: boolean;
+  /**
+   * Naprzemienne z ciężarem (02.01.2027): progresja idzie o jedno powtórzenie na
+   * stronę, czyli o 2 łącznie — 12 · 14 · 16. Po jednym łącznie dawało po
+   * zaokrągleniu 12 · 14 · 14, czyli T3 bez postępu.
+   */
+  naStrone?: boolean;
   /** Ćwiczenie na czas (27.10.2026): liczba to sekundy, górna granica `CZAS_MAKS_S`. */
   czas?: boolean;
 }): number {
   const { coeff, czesc, tydzien, korekta = 0, przezCalyCykl = false,
-    przesuniecieTrenera = 0, bezTabeli = false, czas = false } = args;
+    przesuniecieTrenera = 0, bezTabeli = false, czas = false, naStrone = false } = args;
   const baza = powtorzeniaBazowe(coeff, czesc);
-  const przesuniecie = przezCalyCykl ? offsetCyklu(tydzien) : offsetTygodnia(tydzien);
+  const przesuniecie = (przezCalyCykl ? offsetCyklu(tydzien) : offsetTygodnia(tydzien)) * (naStrone ? 2 : 1);
   return ogranicz(baza + przesuniecie + korekta + przesuniecieTrenera, POWT_MIN,
     czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX_PLANU);
 }
 
 /**
  * Powtórzenia ćwiczenia naprzemiennego (20.11.2026) — łącznie na obie strony,
- * więc parzyste. Nieparzyste w górę (13 → 14: progresja nie cofa się ani
- * o tydzień, decyzja trenera). Przy ciężarze z tabeli (`zTabeli`) 15 idzie w dół,
- * na 14: tak liczyły plany, gdy 15 było granicą, i ich ciężary mają się nie
- * zmienić. Powyżej 15 już w górę (17 → 18), do `POWT_MAX_PLANU`.
+ * więc parzyste. Nieparzyste zawsze w górę (13 → 14, 15 → 16): progresja nie
+ * cofa się ani o tydzień, decyzja trenera. Do 02.01.2027 przy ciężarze 15 szło
+ * w dół, na 14, bo tabela %1RM kończyła się na 15.
  */
-export function parzystePowtorzenia(powtorzenia: number, zTabeli = false): number {
-  if (powtorzenia % 2 === 0) return powtorzenia;
-  const maks = !zTabeli ? Infinity : powtorzenia <= POWT_MAX ? POWT_MAX : POWT_MAX_PLANU;
-  return powtorzenia + 1 <= maks ? powtorzenia + 1 : powtorzenia - 1;
+export function parzystePowtorzenia(powtorzenia: number): number {
+  return powtorzenia % 2 === 0 ? powtorzenia : powtorzenia + 1;
 }
+
+/** Czy progresja powtórzeń idzie po jednym na stronę (`naStrone`): naprzemienne z ciężarem z tabeli. */
+export const progresjaNaStrone = (c: { naprzemienne?: boolean; progresja: Progresja }): boolean =>
+  !!c.naprzemienne && PROGRESJE_Z_TABELI.includes(c.progresja);

@@ -24,10 +24,9 @@ const plan = (cwiczenieId: string, tygodnie = {}): Plan => ({
 const ARNOLD_ALT = "EX-2268";  // Seated Alt. Arnold Press — kg
 const powt = (p: Plan) => przeliczPlan(p).tygodnie.map((t) => t.sloty[0]!.powtorzenia);
 
-test("parzyste: nieparzyste w górę, ponad tabelę — w dół", () => {
+test("parzyste: nieparzyste zawsze w górę", () => {
   assert.deepEqual([12, 13, 14, 15].map((n) => parzystePowtorzenia(n)), [12, 14, 14, 16]);
-  // Przy ciężarze z tabeli 15 zostaje 14, jak w planach sprzed 02.01.2027; wyżej już w górę.
-  assert.deepEqual([13, 15, 16, 17, 19].map((n) => parzystePowtorzenia(n, true)), [14, 14, 16, 18, 20]);
+  assert.deepEqual([16, 17, 19].map((n) => parzystePowtorzenia(n)), [16, 18, 20]);
 });
 
 test("z nazwy: naprzemienne, a nie jednostronne", () => {
@@ -46,9 +45,25 @@ test("progresja i wpis trenera — same parzyste; nieparzyste w górę", () => {
 test("16 w T1 — po 8 na stronę, z ciężarem w każdym tygodniu (trener, 02.01.2027)", () => {
   const p = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 16);
   assert.ok(!("blad" in p), JSON.stringify(p));
-  assert.deepEqual(powt(p), [16, 18, 18, 16, 18, 18]);
+  assert.deepEqual(powt(p), [16, 18, 20, 16, 18, 20]);
   for (const t of przeliczPlan(p).tygodnie) assert.equal(typeof t.sloty[0]!.ciezar, "number", `T${t.tydzien}: ${t.sloty[0]!.ciezar}`);
-  assert.deepEqual(powt(plan(ARNOLD_ALT, { 3: { powtorzenia: 16 } })), [10, 12, 16, 10, 12, 12], "wpisane w jednym tygodniu");
+  assert.deepEqual(powt(plan(ARNOLD_ALT, { 3: { powtorzenia: 16 } })), [10, 12, 16, 10, 12, 14], "wpisane w jednym tygodniu");
+});
+
+test("„±” od 12 w T1: 12 · 14 · 16, nie 14 dwa tygodnie z rzędu (trener, 02.01.2027)", () => {
+  const p = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 12);
+  assert.ok(!("blad" in p), JSON.stringify(p));
+  assert.deepEqual(powt(p), [12, 14, 16, 12, 14, 16]);
+  for (const t of przeliczPlan(p).tygodnie) assert.equal(typeof t.sloty[0]!.ciezar, "number", `T${t.tydzien}`);
+});
+
+test("z ciężarem bez „±” też po jednym na stronę; masa ciała bez zmian", () => {
+  assert.deepEqual(powt(plan(ARNOLD_ALT)), [10, 12, 14, 10, 12, 14]);
+  assert.deepEqual(powt(plan(LUNGE_ALT)), [8, 10, 10, 12, 12, 14]);
+  const nieparzyste = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 13);
+  assert.ok(!("blad" in nieparzyste) && powt(nieparzyste).join() === "14,16,18,14,16,18");
+  const zaDuzo = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 18);
+  assert.ok("blad" in zaDuzo && /18 · 20 · 22/.test(zaDuzo.blad), JSON.stringify(zaDuzo));
 });
 
 test("ocena przy masie ciała zmienia o 2 (po jednym na stronę)", () => {
