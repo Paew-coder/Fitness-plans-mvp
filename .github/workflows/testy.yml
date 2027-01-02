@@ -1,0 +1,68 @@
+# Testy przy każdym wysłaniu zmian.
+#
+# Od wyniku zadania `testy-linux` zależy wdrożenie: serwer instaluje nową wersję
+# dopiero, gdy to zadanie jest zielone (`konsola/wdrozenie/aktualizuj-serwer.sh`
+# pyta o nie po nazwie — zmiana nazwy tutaj wymaga zmiany tam; pilnuje tego
+# `konsola/testy/aktualizacja-serwera.test.ts`).
+name: Testy
+
+on:
+  push:
+    branches:
+      - claude/craftmyplan-training-app-hokugh   # gałąź produkcyjna
+      - "claude/**"
+      - "codex/**"
+
+permissions:
+  contents: read
+
+jobs:
+  testy-linux:
+    name: testy-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # To samo, co w obrazie serwera (`konsola/Dockerfile`). Gdy serwery z
+      # paczkami nie odpowiadają, testy arkuszy i filmów same się pomijają
+      # z podaniem powodu — nie blokujemy przez to wdrożenia poprawki.
+      - name: Python z openpyxl i ffmpeg
+        continue-on-error: true
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-openpyxl ffmpeg
+      - name: Testy silnika
+        run: npm test
+        working-directory: silnik
+      - name: Testy konsoli
+        if: ${{ !cancelled() }}
+        run: npm test
+        working-directory: konsola
+
+  # Na razie tylko do wglądu: czerwony wynik nie blokuje wdrożenia. Serwer stoi
+  # na Linuksie, a na Windowsie trener uruchamia konsolę lokalnie.
+  testy-windows:
+    name: testy-windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: openpyxl
+        continue-on-error: true
+        run: python -m pip install openpyxl
+      - name: Testy silnika
+        run: npm test
+        working-directory: silnik
+      - name: Testy konsoli
+        if: ${{ !cancelled() }}
+        run: npm test
+        working-directory: konsola
