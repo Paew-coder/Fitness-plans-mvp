@@ -249,8 +249,9 @@ test("gdzie można: kg i dodatkowy ciężar; nie: czas, masa ciała, dwubój", (
 
 test("zły zakres dostaje polskie zdanie", () => {
   assert.equal(bladWidelek({ od: 8, do: 12 }), null);
+  assert.equal(bladWidelek({ od: 16, do: 20 }, true), null, "do 20 powtórzeń (02.01.2027)");
   assert.equal(bladWidelek({ od: 8, do: 12, startKg: 22.5 }, true), null);
-  for (const zly of [null, {}, { od: 8 }, { od: 8, do: 9 }, { od: 8.5, do: 12 }, { od: 0, do: 5 }, { od: 10, do: 16 },
+  for (const zly of [null, {}, { od: 8 }, { od: 8, do: 9 }, { od: 8.5, do: 12 }, { od: 0, do: 5 }, { od: 10, do: 21 },
     { od: 8, do: 12, startKg: 0 }, { od: 8, do: 12, startKg: 1001 }, { od: 8, do: 12, odTygodnia: 7 }]) {
     assert.match(bladWidelek(zly) ?? "", /\.$/, JSON.stringify(zly));
   }

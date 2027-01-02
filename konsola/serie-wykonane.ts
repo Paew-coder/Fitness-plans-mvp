@@ -103,3 +103,18 @@ export function serieWpisu(
     ? [{ ciezar: w.ciezarWykonany ?? null, powtorzenia: w.powtorzeniaWykonane ?? null }]
     : [];
 }
+
+/**
+ * Serie z kolumny `serie_json`. Uszkodzony wpis to `undefined`, nie wyjątek:
+ * jedna zepsuta komórka nie może zabrać trenerowi całego planu — zostaje
+ * wtedy najcięższa para, jak we wpisach sprzed wersji 6.
+ */
+export function odczytajSerie(json: string | null): SeriaWykonana[] | undefined {
+  if (!json) return undefined;
+  try {
+    const serie = JSON.parse(json);
+    return Array.isArray(serie) ? serie : undefined;
+  } catch {
+    return undefined;
+  }
+}

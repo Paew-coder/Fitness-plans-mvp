@@ -1,12 +1,12 @@
 import type { Coeff, CzescPlanu, Tydzien } from "./typy.ts";
 import { numerRoboczy } from "./tygodnie.ts";
 import { ogranicz } from "./pomocnicze.ts";
-import { POWT_MAX, POWT_MIN } from "./rpe.ts";
+import { POWT_MAX, POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
 import { CZAS_MAKS_S } from "./czas.ts";
 
 /**
  * Górna granica automatu bez tabeli %1RM (masa ciała, czas, guma…). Przy
- * ciężarze granicą jest tabela (`POWT_MAX`); tu tylko zabezpieczenie przed
+ * ciężarze granicą jest `POWT_MAX_PLANU`; tu tylko zabezpieczenie przed
  * liczbą od czapy (19.10.2026: „10–15 → wpiszę 12 → ma iść 12–17”).
  */
 export const POWT_MAX_BEZ_TABELI = 30;
@@ -57,7 +57,7 @@ export function offsetCyklu(tydzien: number): number {
  * baza z coeff, plus przesunięcie tygodnia w bloku (przy masie ciała — w całym
  * cyklu, `offsetCyklu`), plus korekta z odczuć (tylko dla progresji
  * bezciężarowych), plus przesunięcie trenera („±”, 19.10.2026) — obcięte do
- * zakresu tabeli 1–15, a bez tabeli %1RM do `POWT_MAX_BEZ_TABELI`.
+ * 1–20 (`POWT_MAX_PLANU`), a bez tabeli %1RM do `POWT_MAX_BEZ_TABELI`.
  */
 export function powtorzeniaAkcesorium(args: {
   coeff: Coeff;
@@ -68,7 +68,7 @@ export function powtorzeniaAkcesorium(args: {
   przezCalyCykl?: boolean;
   /** „±” w konsoli — o tyle idzie cała progresja tego ćwiczenia. */
   przesuniecieTrenera?: number;
-  /** Ciężar nie idzie z tabeli %1RM — powtórzeń może być więcej niż 15. */
+  /** Ciężar nie idzie z tabeli %1RM — powtórzeń może być więcej niż 20. */
   bezTabeli?: boolean;
   /** Ćwiczenie na czas (27.10.2026): liczba to sekundy, górna granica `CZAS_MAKS_S`. */
   czas?: boolean;
@@ -78,16 +78,18 @@ export function powtorzeniaAkcesorium(args: {
   const baza = powtorzeniaBazowe(coeff, czesc);
   const przesuniecie = przezCalyCykl ? offsetCyklu(tydzien) : offsetTygodnia(tydzien);
   return ogranicz(baza + przesuniecie + korekta + przesuniecieTrenera, POWT_MIN,
-    czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX);
+    czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX_PLANU);
 }
 
 /**
  * Powtórzenia ćwiczenia naprzemiennego (20.11.2026) — łącznie na obie strony,
  * więc parzyste. Nieparzyste w górę (13 → 14: progresja nie cofa się ani
- * o tydzień, decyzja trenera); gdy w górę wyszłoby ponad tabelę %1RM (`maks`),
- * w dół — 15 → 14 przy ciężarze z tabeli.
+ * o tydzień, decyzja trenera). Przy ciężarze z tabeli (`zTabeli`) 15 idzie w dół,
+ * na 14: tak liczyły plany, gdy 15 było granicą, i ich ciężary mają się nie
+ * zmienić. Powyżej 15 już w górę (17 → 18), do `POWT_MAX_PLANU`.
  */
-export function parzystePowtorzenia(powtorzenia: number, maks = Infinity): number {
+export function parzystePowtorzenia(powtorzenia: number, zTabeli = false): number {
   if (powtorzenia % 2 === 0) return powtorzenia;
+  const maks = !zTabeli ? Infinity : powtorzenia <= POWT_MAX ? POWT_MAX : POWT_MAX_PLANU;
   return powtorzenia + 1 <= maks ? powtorzenia + 1 : powtorzenia - 1;
 }

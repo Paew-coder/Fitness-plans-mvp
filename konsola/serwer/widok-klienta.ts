@@ -11,7 +11,7 @@ import { TABELA_RPE } from "../../silnik/src/dane/tabele.ts";
 import { kartaDlaKlienta, kartaRozgrzewki } from "../../silnik/src/wideo.ts";
 import { bojGlownySlotu, DWUBOJ } from "../../silnik/src/szablon-boju.ts";
 import { serieWpisu } from "../serie-wykonane.ts";
-import { oblicz1RM, procent1RM, rozwiaz1RM, POWT_MAX } from "../../silnik/src/rpe.ts";
+import { oblicz1RM, procent1RM, procentPlanu, rozwiaz1RM, POWT_MAX, POWT_MAX_PLANU } from "../../silnik/src/rpe.ts";
 import { oneRMzSerii } from "../../silnik/src/odczyt-1rm.ts";
 import { zaokraglij } from "../../silnik/src/pomocnicze.ts";
 import * as odKlienta from "../od-klienta.ts";
@@ -19,6 +19,11 @@ import * as magazyn from "../magazyn.ts";
 import { podmienTeksty } from "../plan-po-angielsku.ts";
 import { tygodnieRealizacji } from "./realizacja.ts";
 import { moduly } from "./obraz-planu.ts";
+
+/** Tabela RPE razem z przedłużeniem do 20 powtórzeń — dla planu powyżej 15. */
+const TABELA_RPE_PLANU = { ...TABELA_RPE, ...Object.fromEntries(
+  Array.from({ length: POWT_MAX_PLANU - POWT_MAX }, (_, i) => POWT_MAX + 1 + i).map((powt) =>
+    [powt, Object.fromEntries(Object.keys(TABELA_RPE[POWT_MAX]!).map((rpe) => [rpe, procentPlanu(powt, Number(rpe))]))])) };
 
 /**
  * Postęp klienta w cyklu — do pokazania jemu, nie trenerowi.
@@ -59,7 +64,7 @@ function postepKlienta(zapisany: magazyn.ZapisanyPlan, wynik: ReturnType<typeof 
       powtorzenia: w.powtorzeniaWykonane,
       rpePlanowane: slot.rpe,
       feedback: w.feedback ?? null,
-    });
+    }, slot.widelki?.do ?? slot.powtorzenia);
     if (!bez1RM && !e) continue;
     const wpis = wgCwiczenia.get(cwiczenie.id)
       ?? { nazwa: cwiczenie.nazwa, bez1RM, punkty: [] };
@@ -537,6 +542,9 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
     // liczbę powtórzeń niż w planie, telefon proponuje następną serię na
     // powtórzenia z planu z ciężarem o tym samym wysiłku (04.10.2026).
     tabelaRPE: TABELA_RPE,
+    // To samo przy planie powyżej 15 powtórzeń — razem z przedłużeniem do 20
+    // (02.01.2027). Osobno: przy planie do 15 telefon liczy jak dotąd.
+    tabelaRPEPlanu: TABELA_RPE_PLANU,
     moduly: moduly(zapisany),
     postep: postepKlienta(zapisany, wynik),
   };

@@ -30,7 +30,7 @@ export async function wypelnijTygodnie(tryb, positionId) {
     : `Parametry tego ćwiczenia z tygodnia ${numerTygodnia(obraz.zapisany.plan, tydzien)} nadpiszą pozostałe `
       + `${liczbaTygodni(obraz.zapisany.plan) === 6 ? "pięć" : liczbaTygodni(obraz.zapisany.plan) - 1} `
       + `${liczbaTygodni(obraz.zapisany.plan) <= 5 ? "tygodnie" : "tygodni"}.`;
-  if (!confirm(`${opis}\n\nOceny klienta i ręcznie ustawione ciężary zostają. Na pewno?`)) return;
+  if (!confirm(`${opis}\n\nOceny klienta, podmienione ćwiczenia i ręcznie ustawione ciężary zostają. Na pewno?`)) return;
 
   try {
     opiszZmianeSerwera(tryb === "kopiuj" ? "rozniesienie na tygodnie" : "wypełnienie tygodni");

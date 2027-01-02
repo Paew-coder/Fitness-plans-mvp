@@ -15,7 +15,7 @@
 >
 > | Temat | Numery punktów |
 > |---|---|
-> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140, 214 |
+> | Progresja, RPE, części planu | 2, 7, 11, 22, 23, 27, 31–33, 43, 58, 82, 97, 100, 118, 140, 214, 216, 217 |
 > | Ciężary, 1RM, oceny klienta | 8, 12, 15–18, 26, 28, 39, 41, 44, 45, 48, 59, 61, 74, 84–86, 98, 132, 133, 186–188, 190 |
 > | TOP SET i rozgrzewka | 5, 6, 25, 34, 40, 47, 133, 136 |
 > | Dwubój olimpijski | 65, 66, 71, 81, 187 |
@@ -2006,6 +2006,15 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Rozdział dla trenera: [`instrukcja-trenera.pdf`](instrukcja-trenera.pdf), z `npm run instrukcja -- trener`. Osobny plik, bo strona `/instrukcja` jest dla klientów.
 
 215. **„»” i „wpisz progresję” nie zmieniają już ciężarów klienta** (29.12.2026). Gdy klient wziął w T1 inny ciężar niż w planie, plan zapamiętuje to przy T1 (`sygnalCiezaru`, `wliczoneW1RM`, punkt z 18.12). Kopiowanie tygodnia rozniosło ten znak na cały cykl: jedna cięższa seria dawała w T6 87,5 kg zamiast 80, jedna lżejsza 65 zamiast 72,5. „Wpisz progresję” go kasowało: korekta znikała albo liczyła się drugi raz (87,5 zamiast 85). Przyczyna: silnik miał własną, niepełną listę wpisów klienta. Teraz lista jest jedna (`POLA_KLIENTA` w `silnik/src/plan.ts`), a serwer bierze ją stamtąd. Plany, w których błąd już zaszedł, nie zmieniają się same — patrz `05-do-zrobienia.md`.
+
+216. **Do 20 powtórzeń przy ćwiczeniu z ciężarem** (02.01.2027). Trener: „czy możemy umożliwić liczby powtórzeń powyżej 15? w B2 chciałbym dać 16, żeby wyszło po 8 na stronę”. Granica 15 brała się z tabeli %1RM, która tam się kończy.
+    - Działa w polu „powt.”, w „±” i w widełkach. Z „±” najwyżej 18 w T1, bo progresja dokłada 2. Od 16 do 20 tabela jest przedłużona krokiem 2 % 1RM na powtórzenie — to szacunek, prawdziwy ciężar pokaże pierwszy trening.
+    - Trening z planu powyżej 15 ustala 1RM i daje sygnał z ciężaru jak każdy inny. Seria maksymalna dalej do 15, szacunki 1RM w profilu klienta i propozycja 1RM na nowy cykl też.
+    - Plany do 15 powtórzeń liczą się tak samo: 14 663 losowe plany, 0 różnic między starym a nowym silnikiem. Wyjątek: ćwiczenie, w którym „±” razem z późniejszą zmianą ćwiczenia albo części planu wychodziło ponad 15 i było ucinane do 15 — teraz dostaje pełną liczbę, do 20.
+
+217. **Podmiana ćwiczenia zostaje po „»” i „wpisz progresję”** (02.01.2027, za zgodą trenera). Podmiana „od T5” i jej 1RM należą teraz do tygodnia, tak jak wpisy klienta. Dotąd „wpisz progresję” i „»” z wcześniejszego tygodnia ją zdejmowały, a „»” z T5 wstawiało nowe ćwiczenie także w zrobione T1–T4. „Wpisz progresję” daje każdemu tygodniowi liczby ćwiczenia, które w nim stoi. Pytanie przed kliknięciem mówi, że podmiany zostają.
+
+218. **Plany zepsute przez kopiowanie same się naprawiają** (02.01.2027, za zgodą trenera; ciąg dalszy punktu 215). Jednorazowa migracja bazy (wersja 25, z kopią zrobioną tuż przed nią) zdejmuje `sygnalCiezaru` i `wliczoneW1RM` z tygodni, w których klient nie wpisał żadnego ciężaru — w planie trenera i w wersji klienta. Ciężary w tych planach wracają do prawidłowych. Każdy zapis planu pilnuje tego samego, bo konsola otwarta na starej wersji mogłaby znak oddać (`konsola/sygnaly.ts`). Znaku skasowanego wcześniej przez „wpisz progresję” nie da się odtworzyć.
 
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 

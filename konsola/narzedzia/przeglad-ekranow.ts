@@ -652,16 +652,16 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
   sprawdz("przy Lp. znacznik „powt. +2”, a ± podświetlone",
     (await wiersz(1).locator(".znacznik-tryb", { hasText: "powt." }).innerText().catch(() => "")) === "powt. +2"
       && await wiersz(1).locator("td.lp button.wlaczony", { hasText: /^±$/ }).count() === 1);
-  // Przy ciężarze tabela %1RM kończy się na 15 — poza nią odmowa, bez zmian.
+  // Przy ciężarze najwyżej 20 powtórzeń (02.01.2027) — wyżej odmowa, bez zmian.
   // Odmowę daje serwer (400) — przeglądarka zapisuje ją jako błąd zasobu.
   // Zamierzona, więc nie liczy się do błędów przeglądu.
   const pytanPrzed = pytania.length;
   const bledyPrzedOdmowa = bledyPrzegladarki.length;
-  await plusMinusZ("15");
+  await plusMinusZ("19");
   const bledyOdmowy = bledyPrzegladarki.slice(bledyPrzedOdmowa);
   bledyPrzegladarki.splice(bledyPrzedOdmowa);
-  sprawdz("± powyżej 15 przy ciężarze — okienko z wyjaśnieniem, plan bez zmian",
-    pytania.slice(pytanPrzed).some((m) => /kończy się na 15/.test(m))
+  sprawdz("± powyżej 20 przy ciężarze — okienko z wyjaśnieniem, plan bez zmian",
+    pytania.slice(pytanPrzed).some((m) => /najwięcej to 20 powtórzeń/.test(m))
       && bledyOdmowy.every((b) => /400/.test(b))
       && JSON.stringify(await powtTygodniaLiczone("D1-S02")) === JSON.stringify(powtPo),
     pytania.slice(pytanPrzed).join(" | "));

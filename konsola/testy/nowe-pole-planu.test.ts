@@ -52,7 +52,7 @@ const TYDZIEN_KLIENTA: Record<string, unknown> = {
   wynikWidelek: { cwiczenieId: "EX-0010", serie: [{ ciezar: 60, powtorzenia: 8 }] },
 };
 /** Serwer przepisuje je z historii treningów przy każdym zapisie — bez treningu w historii znika. */
-const Z_HISTORII = ["wynikWidelek"];
+const Z_HISTORII = ["wynikWidelek", "sygnalCiezaru", "wliczoneW1RM"];
 /** Do nowego cyklu nie idzie: ciężar na sztywno był na tamten cykl. */
 const TYLKO_TEN_CYKL = ["ciezarOverride"];
 

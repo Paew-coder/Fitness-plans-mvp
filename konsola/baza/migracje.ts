@@ -11,6 +11,8 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 import { idKlienta } from "../nazwy.ts";
+import { odczytajSerie } from "../serie-wykonane.ts";
+import { bezCudzychSygnalow } from "../sygnaly.ts";
 import { katalog } from "../../silnik/src/katalog.ts";
 import {
   BOJE, czescBoju, DWUBOJ, PAUZOWANE, PROGRESJA_BOJU, pozycjaBoju, progresjaSlotu,
@@ -645,6 +647,43 @@ function doWersji24(d: DatabaseSync): void {
   }
 }
 
+/**
+ * Wersja 25 — sygnały z ciężaru skopiowane przez „»” na tygodnie, których
+ * klient nie zrobił, znikają z obu wersji planu (02.01.2027, za zgodą trenera).
+ * Schemat bez zmian. `zmieniony` zostaje: to nie jest zmiana trenera.
+ */
+function doWersji25(d: DatabaseSync): void {
+  const plany = d.prepare("SELECT trener_id, id, plan_json, plan_klienta_json, pozycje_klienta_json FROM plan").all() as {
+    trener_id: number; id: string; plan_json: string; plan_klienta_json: string | null; pozycje_klienta_json: string | null;
+  }[];
+  const wpisy = d.prepare(`SELECT position_id, tydzien, serie_json, ciezar_wykonany, powtorzenia_wykonane
+    FROM wykonanie WHERE trener_id = ? AND plan_id = ?`);
+  const zapis = d.prepare("UPDATE plan SET plan_json = ?, plan_klienta_json = ? WHERE trener_id = ? AND id = ?");
+  for (const p of plany) {
+    // Jeden uszkodzony plan nie może zatrzymać startu aplikacji.
+    try {
+      const wykonania = (wpisy.all(p.trener_id, p.id) as {
+        position_id: string; tydzien: number; serie_json: string | null;
+        ciezar_wykonany: number | null; powtorzenia_wykonane: number | null;
+      }[]).map((w) => ({
+        positionId: w.position_id, tydzien: w.tydzien,
+        ...(w.serie_json ? { serie: odczytajSerie(w.serie_json) } : {}),
+        ciezarWykonany: w.ciezar_wykonany ?? undefined, powtorzeniaWykonane: w.powtorzenia_wykonane ?? undefined,
+      }));
+      const mapa: Record<string, string> = p.pozycje_klienta_json ? JSON.parse(p.pozycje_klienta_json) : {};
+      const trenera = JSON.parse(p.plan_json);
+      const klienta = p.plan_klienta_json ? JSON.parse(p.plan_klienta_json) : null;
+      const poTrenera = bezCudzychSygnalow(trenera, wykonania, true);
+      const poKlienta = klienta && bezCudzychSygnalow(klienta,
+        wykonania.map((w) => ({ ...w, positionId: mapa[w.positionId] ?? w.positionId })), true);
+      if (poTrenera === trenera && poKlienta === klienta) continue;
+      zapis.run(JSON.stringify(poTrenera), poKlienta ? JSON.stringify(poKlienta) : null, p.trener_id, p.id);
+    } catch (blad) {
+      console.error(`  Plan ${p.id} pominięty przy sprzątaniu sygnałów: ${(blad as Error).message}`);
+    }
+  }
+}
+
 export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 2, opis: "klient jako osobna encja; stały link i waga przy kliencie", wykonaj: doWersji2 },
   { doWersji: 3, opis: "wykonanie pamięta, które ćwiczenie klient robił", wykonaj: doWersji3 },
@@ -669,4 +708,5 @@ export const MIGRACJE: readonly Migracja[] = [
   { doWersji: 22, opis: "odpowiedź trenera na notatkę klienta", wykonaj: doWersji22 },
   { doWersji: 23, opis: "numery przyjętych zapisów z telefonu", wykonaj: doWersji23 },
   { doWersji: 24, opis: "analiza przysiadu i innych ćwiczeń przy kliencie", wykonaj: doWersji24 },
+  { doWersji: 25, opis: "sygnały z ciężaru tylko w tygodniach zrobionych przez klienta", wykonaj: doWersji25 },
 ];

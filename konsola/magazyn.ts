@@ -17,7 +17,8 @@ import { POWT_MAX, type SeriaMaksymalna } from "../silnik/src/rpe.ts";
 import type { DaneBiegowe } from "../silnik/src/bieg.ts";
 import { baza } from "./baza/polaczenie.ts";
 import { idKlienta, idPlanu } from "./nazwy.ts";
-import type { SeriaWykonana } from "./serie-wykonane.ts";
+import { odczytajSerie, type SeriaWykonana } from "./serie-wykonane.ts";
+import { bezCudzychSygnalow } from "./sygnaly.ts";
 import { zWynikamiWidelek } from "./widelki-wyniki.ts";
 import { katalog } from "../silnik/src/katalog.ts";
 import { nastepnyCiezarWidelek, widelkiOdPoczatku } from "../silnik/src/widelki.ts";
@@ -354,21 +355,6 @@ const WYBOR_PLANU = `
     JOIN klient k ON k.trener_id = p.trener_id AND k.id = p.klient_id
 `;
 
-/**
- * Serie z kolumny `serie_json`. Uszkodzony wpis to `undefined`, nie wyjątek:
- * jedna zepsuta komórka nie może zabrać trenerowi całego planu — zostaje
- * wtedy najcięższa para, jak we wpisach sprzed wersji 6.
- */
-function odczytajSerie(json: string | null): SeriaWykonana[] | undefined {
-  if (!json) return undefined;
-  try {
-    const serie = JSON.parse(json);
-    return Array.isArray(serie) ? serie : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Wiersz z bazy → obiekt, którego oczekuje reszta aplikacji. */
 function zWiersza(w: WierszPlanu, widok: Widok = "trener"): ZapisanyPlan {
   const d = baza();
@@ -533,7 +519,7 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
   const pelny: ZapisanyPlan = {
     ...zapisany,
     // Wyniki przy widełkach zawsze z historii treningów (`widelki-wyniki.ts`).
-    plan: zWynikamiWidelek(zapisany.plan, zapisany.wykonania ?? []),
+    plan: bezCudzychSygnalow(zWynikamiWidelek(zapisany.plan, zapisany.wykonania ?? []), zapisany.wykonania ?? []),
     klientId: klient.id,
     klient: klient.nazwa,
     utworzony: zapisany.utworzony || teraz,
@@ -593,10 +579,10 @@ export function zapisz(zapisany: ZapisanyPlan, opcje: OpcjeZapisu = {}): Zapisan
       if (planKlienta && bezPrzestawien(mapa) && tenSamPlan(planKlienta, planTrenera)) { planKlienta = null; mapa = {}; zmianyOd = null; }
     }
     // Obie wersje widzą te same treningi; wykonania mają pozycje trenera.
-    planTrenera = zWynikamiWidelek(planTrenera, wykonania);
+    planTrenera = bezCudzychSygnalow(zWynikamiWidelek(planTrenera, wykonania), wykonania);
     if (planKlienta) {
-      planKlienta = zWynikamiWidelek(planKlienta,
-        wykonania.map((w) => ({ ...w, positionId: naKlienta(mapa, w.positionId) })));
+      const uKlienta = wykonania.map((w) => ({ ...w, positionId: naKlienta(mapa, w.positionId) }));
+      planKlienta = bezCudzychSygnalow(zWynikamiWidelek(planKlienta, uKlienta), uKlienta);
     }
 
     d.prepare(`

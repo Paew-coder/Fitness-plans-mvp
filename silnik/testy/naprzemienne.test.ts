@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { katalog } from "../src/katalog.ts";
 import { przeliczPlan, type Plan } from "../src/plan.ts";
 import { parzystePowtorzenia } from "../src/powtorzenia.ts";
+import { powtorzeniaOdT1 } from "../src/progresja.ts";
 
 const BENCH_ALT = "EX-0060";   // Dumbbell bench press alternating — kg
 const CURL_ALT = "EX-0496";    // 2DB Alt. Bicep Curl — biblioteka, dotąd jednostronne
@@ -20,11 +21,13 @@ const plan = (cwiczenieId: string, tygodnie = {}): Plan => ({
   serieMaksymalne: [{ cwiczenieId, ciezar: 30, powtorzenia: 10 }],
   sloty: [{ positionId: "D1-S04", dzien: 1, lp: "C1.", cwiczenieId, tygodnie }],
 } as unknown as Plan);
+const ARNOLD_ALT = "EX-2268";  // Seated Alt. Arnold Press — kg
 const powt = (p: Plan) => przeliczPlan(p).tygodnie.map((t) => t.sloty[0]!.powtorzenia);
 
 test("parzyste: nieparzyste w górę, ponad tabelę — w dół", () => {
   assert.deepEqual([12, 13, 14, 15].map((n) => parzystePowtorzenia(n)), [12, 14, 14, 16]);
-  assert.equal(parzystePowtorzenia(15, 15), 14);
+  // Przy ciężarze z tabeli 15 zostaje 14, jak w planach sprzed 02.01.2027; wyżej już w górę.
+  assert.deepEqual([13, 15, 16, 17, 19].map((n) => parzystePowtorzenia(n, true)), [14, 14, 16, 18, 20]);
 });
 
 test("z nazwy: naprzemienne, a nie jednostronne", () => {
@@ -38,6 +41,14 @@ test("z nazwy: naprzemienne, a nie jednostronne", () => {
 test("progresja i wpis trenera — same parzyste; nieparzyste w górę", () => {
   assert.ok(powt(plan(CURL_ALT)).every((n) => n % 2 === 0), powt(plan(CURL_ALT)).join(" "));
   assert.deepEqual(powt(plan(LUNGE_ALT, { 1: { powtorzenia: 12 }, 2: { powtorzenia: 13 } })).slice(0, 2), [12, 14]);
+});
+
+test("16 w T1 — po 8 na stronę, z ciężarem w każdym tygodniu (trener, 02.01.2027)", () => {
+  const p = powtorzeniaOdT1(plan(ARNOLD_ALT), "D1-S04", 16);
+  assert.ok(!("blad" in p), JSON.stringify(p));
+  assert.deepEqual(powt(p), [16, 18, 18, 16, 18, 18]);
+  for (const t of przeliczPlan(p).tygodnie) assert.equal(typeof t.sloty[0]!.ciezar, "number", `T${t.tydzien}: ${t.sloty[0]!.ciezar}`);
+  assert.deepEqual(powt(plan(ARNOLD_ALT, { 3: { powtorzenia: 16 } })), [10, 12, 16, 10, 12, 12], "wpisane w jednym tygodniu");
 });
 
 test("ocena przy masie ciała zmienia o 2 (po jednym na stronę)", () => {

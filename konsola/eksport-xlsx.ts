@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { katalog } from "../silnik/src/katalog.ts";
 import { przeliczPlan, numerTygodniaNaEkranie, TYGODNIE, type Plan, type TopSet } from "../silnik/src/plan.ts";
 import { bojGlownySlotu, pozycjaBoju } from "../silnik/src/szablon-boju.ts";
+import { POWT_MAX } from "../silnik/src/rpe.ts";
 import { jestHipertrofia } from "../silnik/src/typy.ts";
 import type { ZapisanyPlan } from "./magazyn.ts";
 import { SCIEZKA_BAZY } from "./baza/sciezka.ts";
@@ -169,6 +170,8 @@ export function daneDoArkusza(zapisany: ZapisanyPlan) {
             // Widełki, a po ich wyłączeniu w środku cyklu też reszta tygodni: arkusz
             // trzymałby ciężar z bloku i dołożył ±5 % z ocen, których konsola już nie liczy.
             || slot.widelki
+            // Powyżej 15 powtórzeń tabela arkusza nie ma wiersza (02.01.2027).
+            || (obliczony?.powtorzenia ?? 0) > POWT_MAX
             || bojGlowny !== pozycjaBoju(slot.lp) || zmiana1RM(obliczony?.cwiczenie?.id)
             || (!bojGlowny && slot.trybCiezaru !== undefined && slot.trybCiezaru !== plan.trybAkcesoriow))
             && typeof obliczony.ciezar === "number" ? obliczony.ciezar : null),

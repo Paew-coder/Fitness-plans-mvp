@@ -12,7 +12,7 @@ import type {
   WynikCiezaru,
 } from "./typy.ts";
 import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
-import { obliczCiezar, obliczCiezarTopSetu, SKOK_MINIMALNY, tydzienBazowyBloku } from "./ciezar.ts";
+import { obliczCiezar, obliczCiezarTopSetu, procentZTabeli, SKOK_MINIMALNY, tydzienBazowyBloku } from "./ciezar.ts";
 import { mround } from "./pomocnicze.ts";
 import { korektaPowtorzen, mnoznikNaTydzien } from "./adaptacja.ts";
 import { parzystePowtorzenia, powtorzeniaAkcesorium } from "./powtorzenia.ts";
@@ -40,7 +40,7 @@ import {
   ciezarDeloaduWidelek, historiaWidelek, odcinekWidelek, RPE_WIDELEK, SERIE_WIDELEK, stanWidelek, wWidelkach, zakresWidelek,
   type PrzedWidelkami, type StanWidelek, type Widelki, type WynikWidelek,
 } from "./widelki.ts";
-import { POWT_MAX, procent1RM, rozwiaz1RM, rpeDlaProcentu, type SeriaMaksymalna } from "./rpe.ts";
+import { procent1RM, rozwiaz1RM, rpeDlaProcentu, type SeriaMaksymalna } from "./rpe.ts";
 
 /**
  * Sześć tygodni planu domyślnego. Plan może mieć od 4 do 12 (22.11.2026) —
@@ -427,7 +427,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     return {
       positionId: slot.positionId, dzien: slot.dzien, lp: slot.lp, cwiczenie,
       serie, serieEfektywne: efektywne, powtorzenia, rpe,
-      procent1RM: procent1RM(powtorzenia, rpe), oneRM, mnoznik: 1,
+      procent1RM: procentZTabeli(cwiczenie.progresja, powtorzenia, rpe), oneRM, mnoznik: 1,
       ciezar: lzejszy !== null ? ciezarDeloaduWidelek(lzejszy, cwiczenie.skokKg) : ciezar ?? zStartu,
       ciezarNadpisany: p.ciezarOverride !== undefined,
       stres: stresSlotu({ coeff: cwiczenie.coeff, serie: efektywne, rpe, powtorzenia }),
@@ -544,7 +544,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     // Deload bierze czas z T6 — już po ocenach.
     const powtorzeniaPoOcenie = czas && !wzor ? czasPoOcenie(powtorzeniaPlanu, korekta) : powtorzeniaPlanu;
     const powtorzenia = naprzemienne
-      ? parzystePowtorzenia(powtorzeniaPoOcenie, PROGRESJE_Z_TABELI.includes(cwiczenie.progresja) ? POWT_MAX : Infinity)
+      ? parzystePowtorzenia(powtorzeniaPoOcenie, PROGRESJE_Z_TABELI.includes(cwiczenie.progresja))
       : powtorzeniaPoOcenie;
     // Dwubój: procent z planu albo wpisany przez trenera; RPE tylko jako
     // odpowiednik do stresu — wpisane RPE nic tu nie zmienia.
@@ -618,7 +618,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
     const dziedziczy = !kontekst.jestBojemGlownym && kontekst.trybAkcesoriow === "trzymaj z bloku"
       && bazowy !== null && !zmienione;
     const zamierzonyBazowy = bazowy ? zamierzone.get(`${bazowy}|${slot.positionId}`) : undefined;
-    const procentTygodnia = procentDwuboju ?? procent1RM(powtorzenia, rpe);
+    const procentTygodnia = procentDwuboju ?? procentZTabeli(cwiczenie.progresja, powtorzenia, rpe);
     const zamierzony = dziedziczy
       ? (zamierzonyBazowy !== undefined ? zamierzonyBazowy * mnoznik / Math.max(slotBazowy?.mnoznik ?? 1, 0.0001) : undefined)
       : (procentTygodnia !== null ? procentTygodnia * mnoznik : undefined);
@@ -649,7 +649,7 @@ export function przeliczPlan(plan: Plan, katalog: Katalog = katalogDomyslny): Pl
       serieEfektywne: efektywne,
       powtorzenia,
       rpe,
-      procent1RM: procentDwuboju ?? procent1RM(powtorzenia, rpe),
+      procent1RM: procentDwuboju ?? procentZTabeli(cwiczenie.progresja, powtorzenia, rpe),
       oneRM,
       mnoznik,
       // Guma (17.10.2026): opór dobiera klient — zamiast nazwy progresji „guma”.

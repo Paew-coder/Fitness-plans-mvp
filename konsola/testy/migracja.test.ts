@@ -175,7 +175,41 @@ describe("migracja v1 → v2", () => {
     // 22: odpowiedź trenera na notatkę klienta (11.12.2026).
     // 23: numery przyjętych zapisów z telefonu (25.12.2026).
     // 24: analiza przysiadu i innych ćwiczeń przy kliencie (25.12.2026).
-    assert.equal(w, 24);
+    // 25: sygnały z ciężaru tylko w zrobionych tygodniach (02.01.2027).
+    assert.equal(w, 25);
+  });
+
+  test("v25: sygnały z ciężaru zostają tylko w tygodniach, które klient zrobił — w obu wersjach planu", () => {
+    const d = new DatabaseSync(":memory:");
+    d.exec(`CREATE TABLE plan (trener_id INTEGER, id TEXT, zmieniony TEXT, plan_json TEXT, plan_klienta_json TEXT, pozycje_klienta_json TEXT);
+      CREATE TABLE wykonanie (trener_id INTEGER, plan_id TEXT, position_id TEXT, tydzien INTEGER, serie_json TEXT, ciezar_wykonany REAL, powtorzenia_wykonane INTEGER, feedback TEXT)`);
+    const syg = { sygnalCiezaru: "za łatwe", wliczoneW1RM: "za łatwe" };
+    const plan = (positionId: string) => JSON.stringify({ sloty: [
+      { positionId, cwiczenieId: "EX-0016", tygodnie: { 1: { serie: 4, ...syg }, 2: { feedback: "za łatwe", ...syg }, 3: { serie: 3, ...syg }, 4: { ciezarOverride: 60, ...syg }, 5: syg } },
+      { positionId: "D1-S09", cwiczenieId: null }] });
+    const dodaj = d.prepare("INSERT INTO plan VALUES (1, ?, 'kiedyś', ?, ?, ?)");
+    // W planie trenera ćwiczenie stoi już na S02, u klienta jeszcze na S01.
+    dodaj.run("zepsuty", plan("D1-S02"), plan("D1-S01"), JSON.stringify({ "D1-S02": "D1-S01", "D1-S01": "D1-S02" }));
+    dodaj.run("dobry", JSON.stringify({ sloty: [{ positionId: "D1-S01", tygodnie: { 1: syg } }] }), null, null);
+    dodaj.run("uszkodzony", "{", null, null);
+    const wpis = d.prepare("INSERT INTO wykonanie VALUES (1, ?, ?, ?, ?, ?, ?, ?)");
+    wpis.run("zepsuty", "D1-S02", 1, JSON.stringify([{ ciezar: 60, powtorzenia: 8 }]), 60, 8, null);
+    wpis.run("zepsuty", "D1-S02", 2, null, null, null, "za łatwe");   // sama ocena
+    wpis.run("dobry", "D1-S01", 1, null, 60, 8, null);                // wpis sprzed serii
+    const przedDobrym = (d.prepare("SELECT plan_json AS p FROM plan WHERE id = 'dobry'").get() as { p: string }).p;
+    const m = migracje.MIGRACJE.find((x) => x.doWersji === 25)!;
+    for (let raz = 0; raz < 2; raz++) {
+      m.wykonaj(d);
+      const w = d.prepare("SELECT * FROM plan WHERE id = 'zepsuty'").get() as Record<string, string>;
+      for (const wersja of [w.plan_json!, w.plan_klienta_json!]) {
+        assert.deepEqual(JSON.parse(wersja).sloty[0].tygodnie,
+          { 1: { serie: 4, ...syg }, 2: { feedback: "za łatwe" }, 3: { serie: 3 }, 4: { ciezarOverride: 60 }, 5: {} });
+      }
+      assert.equal(w.zmieniony, "kiedyś");
+      assert.equal((d.prepare("SELECT plan_json AS p FROM plan WHERE id = 'dobry'").get() as { p: string }).p, przedDobrym);
+      assert.equal((d.prepare("SELECT plan_json AS p FROM plan WHERE id = 'uszkodzony'").get() as { p: string }).p, "{");
+    }
+    d.close();
   });
 
   test("v24: analizy zapisane wcześniej są biegiem", () => {

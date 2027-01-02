@@ -388,7 +388,8 @@ Liczy serwer (`powtorzeniaOdT1` w silniku): przesunięcie względem progresji
 z planu (`przesunieciePowtorzen`, doliczane do automatu — przy masie ciała
 ocena klienta dalej dokłada powtórzenia), a powtórzenia wpisane w T1–T6
 ustępują; przy „↗” wszystkie tygodnie dostają liczbę z T1. Przy ciężarze
-granicą jest tabela %1RM (15 powtórzeń) — dalej odmowa z wyjaśnieniem; bez
+granicą jest 20 powtórzeń (od 02.01.2027; powyżej 15 procent z przedłużenia
+tabeli, `procentPlanu`) — dalej odmowa z wyjaśnieniem; bez
 ciężaru do 30. Puste pole wraca do progresji z planu. Przy numerze znacznik
 „powt. +2”; eksport wpisuje takie powtórzenia do arkusza wprost.
 

@@ -141,10 +141,10 @@ describe("automat powtórzeń akcesoriów (kolumna E)", () => {
   test("masa ciała: T1–T6 bez restartu w T4 — glute crusher 10–15 (trener, 10.10.2026)", () => {
     const tygodnie = [1, 2, 3, 4, 5, 6] as const;
     const masaCiala = (czesc: "objętość" | "intensywność" | "hipertrofia") =>
-      tygodnie.map((t) => powtorzeniaAkcesorium({ coeff: 0.5, czesc, tydzien: t, przezCalyCykl: true }));
+      tygodnie.map((t) => powtorzeniaAkcesorium({ coeff: 0.5, czesc, tydzien: t, przezCalyCykl: true, bezTabeli: true }));
     assert.deepEqual(masaCiala("objętość"), [10, 11, 12, 13, 14, 15]);
     assert.deepEqual(masaCiala("intensywność"), [8, 9, 10, 11, 12, 13]);
-    assert.deepEqual(masaCiala("hipertrofia"), [12, 13, 14, 15, 15, 15], "nie ponad 15 — tabela RPE kończy się na 15");
+    assert.deepEqual(masaCiala("hipertrofia"), [12, 13, 14, 15, 16, 17], "bez ciężaru nie ma tabeli, która by to ucinała");
     assert.deepEqual(tygodnie.map((t) => offsetCyklu(t)), [0, 1, 2, 3, 4, 5]);
   });
 
@@ -187,10 +187,10 @@ describe("automat powtórzeń akcesoriów (kolumna E)", () => {
     assert.equal(podmieniony!.powtorzenia, 10, "po podmianie: T1 tego ćwiczenia z automatu");
   });
 
-  test("obcięcie do zakresu tabeli 1–15", () => {
+  test("obcięcie do zakresu 1–20", () => {
     assert.equal(
-      powtorzeniaAkcesorium({ coeff: 0.5, czesc: "objętość", tydzien: 6, korekta: 3 }),
-      15,
+      powtorzeniaAkcesorium({ coeff: 0.5, czesc: "objętość", tydzien: 6, korekta: 9 }),
+      20,
     );
     assert.equal(
       powtorzeniaAkcesorium({ coeff: 1, czesc: "objętość", tydzien: 1, korekta: -3 }),

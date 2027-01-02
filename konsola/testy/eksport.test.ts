@@ -51,6 +51,16 @@ describe("eksport — arkusz dostaje to, co pokazała konsola", () => {
     }
   });
 
+  test("powyżej 15 powtórzeń ciężar idzie do arkusza wprost — jego tabela kończy się na 15 (02.01.2027)", () => {
+    const zapisany = planDomyslny();
+    zapisany.plan.sloty[1]!.tygodnie = { 1: { powtorzenia: 16 }, 2: { powtorzenia: 15 } };
+    const t1 = przeliczPlan(zapisany.plan).tygodnie[0]!.sloty[1]!;
+    assert.equal(typeof t1.ciezar, "number");
+    const dane = daneDoArkusza(zapisany);
+    assert.deepEqual([pole(dane, "D1-S02", 1).powtorzenia_reczne, pole(dane, "D1-S02", 1).ciezar_reczny], [16, t1.ciezar]);
+    assert.equal(pole(dane, "D1-S02", 2).ciezar_reczny, null, "do 15 dalej formuła");
+  });
+
   test("widoczny postęp (skok w górę po zaokrągleniu) idzie do arkusza wprost (18.10.2026)", () => {
     const zapisany = planDomyslny();
     zapisany.plan.sloty[1]!.cwiczenieId = "EX-2497";   // Single Arm Lat Pullover, skok 1 kg

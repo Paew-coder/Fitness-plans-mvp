@@ -11,7 +11,7 @@
  */
 
 import type { Feedback } from "./typy.ts";
-import { procent1RM } from "./rpe.ts";
+import { tabelaDlaPlanu } from "./rpe.ts";
 import { ogranicz, zaokraglij } from "./pomocnicze.ts";
 
 /** Najniższe i najwyższe RPE w tabeli. Poza tym zakresem nie ma z czego liczyć. */
@@ -54,10 +54,10 @@ export type Estymata = {
  * 1RM z jednej serii roboczej: `ciężar / (%1RM przy powtórzeniach i RPE / 100)`.
  * Ten sam wzór, którym arkusz liczy ciężar — tylko odwrócony.
  *
- * `null`, gdy tabela nie ma takiej pary (powtórzenia poza 1–15) albo brakuje
- * ciężaru czy powtórzeń. Serie bezciężarowe nie mają tu czego szukać.
+ * `null`, gdy tabela nie ma takiej pary (powtórzenia poza 1–15; gdy sam plan
+ * miał ich więcej — `powtorzeniaPlanu` — poza 1–20) albo brakuje ciężaru czy powtórzeń. Serie bezciężarowe nie mają tu czego szukać.
  */
-export function oneRMzSerii(seria: SeriaRobocza): Estymata | null {
+export function oneRMzSerii(seria: SeriaRobocza, powtorzeniaPlanu = 0): Estymata | null {
   if (!(seria.ciezar > 0) || !(seria.powtorzenia > 0)) return null;
 
   const rpeEfektywne = ogranicz(
@@ -65,7 +65,7 @@ export function oneRMzSerii(seria: SeriaRobocza): Estymata | null {
     RPE_MIN,
     RPE_MAX,
   );
-  const procent = procent1RM(seria.powtorzenia, rpeEfektywne);
+  const procent = tabelaDlaPlanu(powtorzeniaPlanu)(seria.powtorzenia, rpeEfektywne);
   if (procent === null || procent <= 0) return null;
 
   return { seria, rpeEfektywne, oneRM: zaokraglij(seria.ciezar / (procent / 100), 1) };
@@ -99,7 +99,7 @@ export function propozycja1RM(
   obecne1RM = 0,
 ): Propozycja1RM | null {
   const estymaty = serie
-    .map(oneRMzSerii)
+    .map((s) => oneRMzSerii(s))
     .filter((e): e is Estymata => e !== null)
     .slice(-OKNO_SERII);
   if (estymaty.length === 0) return null;
@@ -168,10 +168,10 @@ export function ocenPropozycje(p: Propozycja1RM): OcenaPropozycji {
  * policzy z tego 1RM w tygodniu kalibracji, to ciężar, który klient podniósł
  * (po zaokrągleniu do skoku) — plan zaczyna się dokładnie tam, gdzie klient.
  *
- * `null`, gdy tabela nie ma takiej pary (powtórzenia poza 1–15, RPE poza 6–10).
+ * `null`, gdy tabela nie ma takiej pary (powtórzenia poza 1–15 — przy planie powyżej 15 poza 1–20 — albo RPE poza 6–10).
  */
 export function oneRMzKalibracji(
-  ciezar: number, powtorzenia: number, rpePlanowane: number,
+  ciezar: number, powtorzenia: number, rpePlanowane: number, powtorzeniaPlanu = 0,
 ): number | null {
-  return oneRMzSerii({ ciezar, powtorzenia, rpePlanowane, feedback: null })?.oneRM ?? null;
+  return oneRMzSerii({ ciezar, powtorzenia, rpePlanowane, feedback: null }, powtorzeniaPlanu)?.oneRM ?? null;
 }

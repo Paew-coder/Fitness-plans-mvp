@@ -23,7 +23,7 @@ import { bojGlownySlotu, dwubojSlotu, parametrySzablonuTygodnia, pauzaSlotu } fr
 import { POWT_MAX_BEZ_TABELI, powtorzeniaAkcesorium } from "./powtorzenia.ts";
 import { CZAS_MAKS_S, naCzas } from "./czas.ts";
 import { wWidelkach } from "./widelki.ts";
-import { POWT_MAX, POWT_MIN } from "./rpe.ts";
+import { POWT_MAX_PLANU, POWT_MIN } from "./rpe.ts";
 
 export {
   PROGRESJA_BOJU, SERIE_AKCESORIUM, RPE_AKCESORIUM,
@@ -44,8 +44,12 @@ export {
  * tego nie ruszają — do 26.09 gubiły wybór klienta, a do 29.12.2026 sygnał
  * z ciężaru: jedna cięższa seria w T1 po „»” podnosiła ciężar w każdym
  * tygodniu, a po „wpisz progresję” nie podnosiła wcale. Stąd jedna lista.
+ *
+ * Podmiana ćwiczenia z jej 1RM (02.01.2027) też należy do tygodnia: „»”
+ * i „wpisz progresję” zdejmowały ją, a „»” z tygodnia po podmianie wstawiało
+ * nowe ćwiczenie także w tygodnie, które klient zrobił ze starym.
  */
-const WLASNE_TYGODNIA: ReadonlySet<string> = new Set(["ciezarOverride", ...POLA_KLIENTA]);
+const WLASNE_TYGODNIA: ReadonlySet<string> = new Set(["ciezarOverride", "cwiczenieIdOverride", "oneRMReczny", ...POLA_KLIENTA]);
 const czescTygodnia = (p: ParametryTygodnia | undefined, wlasne: boolean): ParametryTygodnia =>
   Object.fromEntries(Object.entries(p ?? {}).filter(([k, v]) => v !== undefined && WLASNE_TYGODNIA.has(k) === wlasne));
 
@@ -67,16 +71,21 @@ export function zastosujProgresje(
 
       // Szablon boju należy się ćwiczeniu złożonemu, nie miejscu w tabeli —
       // dlatego progresja musi wiedzieć, co w tym slocie stoi.
-      const cwiczenie = katalog.poId(slot.cwiczenieId);
-      const coeff = cwiczenie?.coeff;
+      // Po podmianie od wybranego tygodnia stoi w nim inne — tak samo liczy `plan.ts`.
+      const cwiczenieW = (t: Tydzien) => katalog.poId(slot.tygodnie?.[t]?.cwiczenieIdOverride ?? slot.cwiczenieId!);
       // Pauzowane mają progresję zależną od części planu, tak jak bój —
       // po zmianie części ich liczby też trzeba przepisać.
       // Dwubój tak samo (16.10.2026) — jego tabela też zależy od części.
-      if (opcje.tylkoBoje && !bojGlownySlotu(slot, cwiczenie)
-        && !pauzaSlotu(slot, slot.cwiczenieId, plan.czescPlanu)
-        && !dwubojSlotu(slot, slot.cwiczenieId)) return { ...slot };
+      const wlasnaPeriodyzacja = (t: Tydzien) => {
+        const cwiczenie = cwiczenieW(t);
+        const id = cwiczenie?.id ?? slot.cwiczenieId!;
+        return bojGlownySlotu(slot, cwiczenie) || !!pauzaSlotu(slot, id, plan.czescPlanu) || dwubojSlotu(slot, id);
+      };
+      const doWpisania = tygodnieRobocze(plan).filter((t) => !opcje.tylkoBoje || wlasnaPeriodyzacja(t));
+      if (!doWpisania.length) return { ...slot };
       const tygodnie: SlotPlanu["tygodnie"] = { ...(slot.tygodnie ?? {}) };
-      for (const t of tygodnieRobocze(plan)) {
+      for (const t of doWpisania) {
+        const cwiczenie = cwiczenieW(t);
         // Widełki mają własne serie i RPE — szablon by je przepisał (26.12.2026).
         if (wWidelkach(slot, t, cwiczenie, plan)) continue;
         tygodnie[t] = {
@@ -166,12 +175,12 @@ export function powtorzeniaOdT1(
     if (!Number.isInteger(t1)) return { blad: "Wpisz liczbę całkowitą." };
     przesuniecie = t1 - automat[0]!;
     const po = automat.map((x) => x + przesuniecie);
-    const maks = czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX;
+    const maks = czas ? CZAS_MAKS_S : bezTabeli ? POWT_MAX_BEZ_TABELI : POWT_MAX_PLANU;
     if (Math.min(...po) < POWT_MIN || Math.max(...po) > maks) {
       return { blad: czas ? `Od ${POWT_MIN} do ${maks} s w każdym tygodniu — wyszłoby ${po.join(" · ")}.`
         : bezTabeli
         ? `Od ${POWT_MIN} do ${maks} powtórzeń w każdym tygodniu — wyszłoby ${po.join(" · ")}.`
-        : `Przy ćwiczeniu z ciężarem tabela %1RM kończy się na ${POWT_MAX} powtórzeniach — `
+        : `Przy ćwiczeniu z ciężarem najwięcej to ${POWT_MAX_PLANU} powtórzeń w tygodniu — `
           + `wyszłoby ${po.join(" · ")}.` };
     }
   }

@@ -20,7 +20,7 @@
  */
 import { przeliczPlan, type Plan, type SlotWyliczony } from "../silnik/src/plan.ts";
 import { oneRMzKalibracji } from "../silnik/src/odczyt-1rm.ts";
-import { procent1RM, rozwiaz1RM, type SeriaMaksymalna } from "../silnik/src/rpe.ts";
+import { rozwiaz1RM, tabelaDlaPlanu, type SeriaMaksymalna } from "../silnik/src/rpe.ts";
 import { zaokraglij } from "../silnik/src/pomocnicze.ts";
 import { kolejnosc, numerRoboczy, tygodnieRobocze } from "../silnik/src/tygodnie.ts";
 
@@ -101,7 +101,7 @@ export function skalibruj(
 
   if (slot.widelki || slot.ciezar === "— brak 1RM" || poprawka) {
     if (slot.dwuboj) return null;
-    const oneRM = oneRMzKalibracji(ciezar, powtorzenia, slot.rpe);
+    const oneRM = oneRMzKalibracji(ciezar, powtorzenia, slot.rpe, slot.widelki?.do ?? slot.powtorzenia);
     if (oneRM === null) return null;
     return [
       ...pozostale,
@@ -163,8 +163,9 @@ function zmiana(
   wczesniej: readonly { doTygodnia: number; oneRM: number }[] | undefined,
   pierwotne: readonly SeriaMaksymalna[] | undefined,
 ): SeriaMaksymalna | null {
-  const naPlan = procent1RM(slot.powtorzenia, slot.rpe);
-  const zrobione = procent1RM(powtorzenia, slot.rpe);
+  const tabela = tabelaDlaPlanu(slot.powtorzenia);
+  const naPlan = tabela(slot.powtorzenia, slot.rpe);
+  const zrobione = tabela(powtorzenia, slot.rpe);
   if (!naPlan || !zrobione || !(ciezarPlanu > 0)) return null;
   // Dwubój (18.12.2026): procent jest dany wprost — 1RM dokładnie z ciężaru
   // klienta, nie z proporcji do zaokrąglonego ciężaru planu (34 zamiast 34,4
@@ -234,8 +235,9 @@ export function sygnalZSerii(
   // Ciężar tej serii przeliczony na powtórzenia z planu (przy RPE planu).
   const naPlan = (ciezar: number, powtorzenia: number) => {
     if (!rpePlanu || !(powtorzenia > 0)) return null;
-    const p = procent1RM(powtorzenia, rpePlanu);
-    const pPlan = procent1RM(powtorzeniaPlanu, rpePlanu);
+    const tabela = tabelaDlaPlanu(powtorzeniaPlanu);
+    const p = tabela(powtorzenia, rpePlanu);
+    const pPlan = tabela(powtorzeniaPlanu, rpePlanu);
     return p && pPlan ? (ciezar * pPlan) / p : null;
   };
   let sygnal: Sygnal | undefined;

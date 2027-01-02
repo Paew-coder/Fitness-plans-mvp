@@ -307,7 +307,7 @@ describe("widełki — trasy serwera", () => {
       return r.tresc.blad as string;
     };
     assert.match(await proba({ od: 8, do: 9 }), /co najmniej o 2/);
-    assert.match(await proba({ od: 8, do: 40 }), /od 1 do 15/);
+    assert.match(await proba({ od: 8, do: 40 }), /od 1 do 20/);
     assert.match(await proba({ od: 8, do: 12, startKg: "abc" }), /Ciężar startowy/);
     assert.match(await proba({ od: 8, do: 12 }, "D5-S12"), /Nie ma takiego ćwiczenia/);
     const plan = (await obraz(planId)).zapisany.plan;

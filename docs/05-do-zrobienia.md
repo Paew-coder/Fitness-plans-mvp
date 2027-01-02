@@ -14,8 +14,6 @@ Lista zebrana z roadmapy i pozostałych dokumentów. Każda pozycja została spr
 | Co | Stan | Dlaczego |
 |---|---|---|
 | **Widełki („W”) — zgoda na wgranie** | gotowe na osobnej gałęzi, **do decyzji trenera** | Nowy sposób progresji (214). Klienci zobaczą go dopiero po „ok” trenera. |
-| **Plany, w których „»” albo „wpisz progresję” już zmieniły ciężary klienta** | otwarte, **do decyzji trenera** | Sam błąd naprawiony 29.12.2026 (punkt 215), ale w planach, w których zaszedł wcześniej, rozniesiony znak został przy niezrobionych tygodniach. Można go zdjąć automatycznie (tydzień bez treningu klienta nie może mieć jego sygnału) — to zmieni ciężary w trwających planach, więc czeka na zgodę. Znaku skasowanego przez „wpisz progresję” nie da się odtworzyć. |
-| **„»” i „wpisz progresję” kasują podmianę ćwiczenia** | otwarte, **do decyzji trenera** | Podmiana od T5 znika po „wpisz progresję” i po „»” z T1–T4, a „»” z T5 wpisuje nowe ćwiczenie także w T1–T4. Pytanie przed kliknięciem mówi tylko o seriach, powtórzeniach i RPE. Kod: `silnik/src/progresja.ts`, pola `cwiczenieIdOverride` i `oneRMReczny`. |
 | **Widełki: cofnięta podmiana na ćwiczenie bez kilogramów** | otwarte, drobne | Podmiana na ćwiczenie bez kg w T5–T6, potem „W”, potem cofnięcie podmiany i „Wyłącz”: liczba serii wpisana przez trenera w tych tygodniach nie wraca (jest 3 zamiast np. 5). Trzeba ją wpisać jeszcze raz. |
 | **Nagrania w kopii zapasowej** | otwarte | Kopie automatyczne obejmują samą bazę. Nagrania są w kopii tylko wtedy, gdy trener kliknie „Pobierz nagrania”. |
 | **Dostęp klienta przez sam link** | otwarte, **do decyzji trenera** | Link bez hasła przyjęto, gdy otwierał tylko plan. Teraz otwiera też notatki i nagrania klienta (157–160). |

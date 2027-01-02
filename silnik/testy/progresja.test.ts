@@ -266,6 +266,38 @@ describe("wpisy klienta należą do swojego tygodnia", () => {
   }
 });
 
+describe("podmiana ćwiczenia od wybranego tygodnia (02.01.2027)", () => {
+  // Wiosłowanie do T4, od T5 przysiad z własnym 1RM.
+  const PRZYSIAD_ID = "EX-0010";
+  const podmieniony = (): Plan => {
+    const plan = planTestowy();
+    plan.serieMaksymalne = [{ cwiczenieId: WIOSLOWANIE.id, ciezar: 100, powtorzenia: 1 }];
+    plan.sloty[1]!.tygodnie = Object.fromEntries([5, 6].map((t) =>
+      [t, { cwiczenieIdOverride: PRZYSIAD_ID, oneRMReczny: 150 }])) as never;
+    return plan;
+  };
+  const wiersz = (p: Plan) => przeliczPlan(p).tygodnie.map((t) => {
+    const s = t.sloty.find((x) => x.positionId === "D1-S02")!;
+    return `${s.cwiczenie!.id} ${s.serie}×${s.powtorzenia} @${s.rpe} ${s.ciezar}`;
+  });
+
+  test("„wpisz progresję” niczego nie zmienia — każdy tydzień dostaje liczby swojego ćwiczenia", () => {
+    const wzor = wiersz(podmieniony());
+    assert.deepEqual(wzor.map((x) => x.split(" ")[0]), [...Array(4).fill(WIOSLOWANIE.id), PRZYSIAD_ID, PRZYSIAD_ID]);
+    assert.deepEqual(wiersz(zastosujProgresje(podmieniony())), wzor);
+    assert.deepEqual(wiersz(zastosujProgresje(podmieniony(), undefined, { tylkoBoje: true })), wzor);
+  });
+
+  test("„»” nie zdejmuje podmiany i nie przenosi jej na zrobione tygodnie", () => {
+    for (const zrodlo of [1, 5] as const) {
+      const po = skopiujTydzien(podmieniony(), zrodlo, "D1-S02");
+      assert.deepEqual(wiersz(po).map((x) => x.split(" ")[0]),
+        [...Array(4).fill(WIOSLOWANIE.id), PRZYSIAD_ID, PRZYSIAD_ID], `„»” z T${zrodlo}`);
+      assert.ok(wiersz(po).every((x) => /\d$/.test(x)), `ciężar w każdym tygodniu: ${wiersz(po)}`);
+    }
+  });
+});
+
 describe("plan, którego trener nie wypełnił", () => {
   /**
    * Zgłoszone z prawdziwego użycia, nie wymyślone.

@@ -23,7 +23,7 @@ import { seriaRobocza, type SeriaZapisana } from "./seria-robocza.ts";
 import { kolejnosc, numerRoboczy, tygodnieRobocze, TYDZIEN_DELOADU } from "./tygodnie.ts";
 import { katalog } from "./katalog.ts";
 import { dwubojSlotu } from "./szablon-boju.ts";
-import { POWT_MAX, POWT_MIN, procent1RM } from "./rpe.ts";
+import { POWT_MAX_PLANU, POWT_MIN, procentPlanu } from "./rpe.ts";
 
 /** Ustawienie trenera przy ćwiczeniu. */
 export type Widelki = {
@@ -76,8 +76,8 @@ export function widelkiMozliwe(slot: Pick<SlotPlanu, "bojGlowny">, cwiczenie: Cw
 export function bladWidelek(w: unknown, naprzemienne = false): string | null {
   const x = w as Partial<Widelki> | null;
   if (!x || typeof x !== "object" || Array.isArray(x)) return "Widełki muszą mieć zakres powtórzeń „od–do”.";
-  const calkowita = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= POWT_MIN && (n as number) <= POWT_MAX;
-  if (!calkowita(x.od) || !calkowita(x.do)) return `Zakres powtórzeń musi być liczbami całkowitymi od ${POWT_MIN} do ${POWT_MAX}.`;
+  const calkowita = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= POWT_MIN && (n as number) <= POWT_MAX_PLANU;
+  if (!calkowita(x.od) || !calkowita(x.do)) return `Zakres powtórzeń musi być liczbami całkowitymi od ${POWT_MIN} do ${POWT_MAX_PLANU}.`;
   if (x.do - x.od < ROZPIETOSC_MIN) return `Górna liczba musi być większa od dolnej co najmniej o ${ROZPIETOSC_MIN}.`;
   if (naprzemienne && (x.od % 2 || x.do % 2)) return "To ćwiczenie jest naprzemienne — obie liczby muszą być parzyste.";
   if (x.startKg !== undefined && !(typeof x.startKg === "number" && x.startKg > 0 && x.startKg <= 1000)) {
@@ -328,12 +328,12 @@ export function ciezarDeloaduWidelek(ostatni: number, skok: number): number {
  * przy RPE widełek. Do ostrzeżenia o za wąskim zakresie. `null` — nie ma z czego.
  */
 export function powtorzeniaPoSkoku(gora: number, kg: number, skok: number, rpe = RPE_WIDELEK): { kg: number; powtorzenia: number } | null {
-  const teraz = procent1RM(gora, rpe);
+  const teraz = procentPlanu(gora, rpe);
   if (!teraz || !(kg > 0)) return null;
   const nowy = wGoreWidelek(kg, skok);
   const potrzeba = (teraz * nowy) / kg;
   let powtorzenia = 0;
-  for (let i = POWT_MIN; i <= gora; i++) if ((procent1RM(i, rpe) ?? 0) >= potrzeba - 1e-9) powtorzenia = i;
+  for (let i = POWT_MIN; i <= gora; i++) if ((procentPlanu(i, rpe) ?? 0) >= potrzeba - 1e-9) powtorzenia = i;
   return { kg: nowy, powtorzenia };
 }
 

@@ -7,6 +7,17 @@ export const POWT_MIN = 1;
 export const POWT_MAX = 15;
 
 /**
+ * Najwięcej powtórzeń, które trener może zaplanować przy ćwiczeniu z ciężarem
+ * (02.01.2027). Trener: „czy możemy umożliwić liczby powtórzeń powyżej 15?
+ * Chciałbym dać 16, żeby wyszło po 8 na stronę”. Tabela z arkusza kończy się
+ * na 15, więc 16–20 to jej przedłużenie — patrz `procentPlanu`. Seria
+ * maksymalna dalej liczy się tylko do `POWT_MAX`.
+ */
+export const POWT_MAX_PLANU = 20;
+/** O tyle % 1RM spada tabela z każdym powtórzeniem przy końcu (13 → 14 → 15). */
+const KROK_ZA_TABELA = 2;
+
+/**
  * %1RM dla danej liczby powtórzeń i RPE.
  * Tabela nie interpoluje — trafienie dokładne albo `null` (odpowiednik IFERROR w arkuszu).
  */
@@ -15,6 +26,26 @@ export function procent1RM(powtorzenia: number, rpe: number): number | null {
   if (!wiersz) return null;
   return wiersz[klucz(rpe)] ?? null;
 }
+
+/**
+ * %1RM dla powtórzeń z planu: do 15 dokładnie tabela, 16–20 — jej przedłużenie
+ * tym samym krokiem, którym się kończy (RPE 8: 15 → 55,5 %, 16 → 53,5 %,
+ * 20 → 45,5 %). To szacunek, nie dane z arkusza.
+ */
+export function procentPlanu(powtorzenia: number, rpe: number): number | null {
+  if (!(powtorzenia > POWT_MAX)) return procent1RM(powtorzenia, rpe);
+  if (!Number.isInteger(powtorzenia) || powtorzenia > POWT_MAX_PLANU) return null;
+  const ostatni = procent1RM(POWT_MAX, rpe);
+  return ostatni === null ? null : ostatni - KROK_ZA_TABELA * (powtorzenia - POWT_MAX);
+}
+
+/**
+ * Którą tabelą czytać serię klienta: przy planie do 15 powtórzeń — jak dotąd
+ * (seria na 18 przy planie na 12 niczego nie liczy), a gdy sam plan każe zrobić
+ * więcej — także z przedłużenia, bo inaczej taki trening nie mówiłby nic.
+ */
+export const tabelaDlaPlanu = (powtorzeniaPlanu: number) =>
+  powtorzeniaPlanu > POWT_MAX ? procentPlanu : procent1RM;
 
 /**
  * RPE z tabeli najbliższe danemu %1RM przy tej liczbie powtórzeń — w drugą

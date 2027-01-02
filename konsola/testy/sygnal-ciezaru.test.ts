@@ -110,6 +110,47 @@ describe("sygnał z ciężaru — trasy serwera", () => {
     }
   });
 
+  test("sygnał w tygodniu bez treningu nie wraca z konsoli ze starą kopią planu (02.01.2027)", async () => {
+    const { planId, token } = await nowyPlan("EX-0016");
+    const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
+    await zapisz(token, [[P, R], [P, R], [P + 5, R]]);
+    const ciezary = async () => (await zapytaj(`/api/plany/${planId}`)).tresc.wynik.tygodnie.map((t: any) => t.sloty[0].ciezar);
+    const wzor = await ciezary();
+    // Konsola sprzed poprawki: sygnał z T1 stoi skopiowany w T2–T6.
+    const { zapisany } = (await zapytaj(`/api/plany/${planId}`)).tresc;
+    for (const t of [2, 3, 4, 5, 6]) zapisany.plan.sloty[0].tygodnie[t] = { ...zapisany.plan.sloty[0].tygodnie[t], sygnalCiezaru: "za łatwe" };
+    assert.equal((await zapytaj(`/api/plany/${planId}`, "PUT", { ...zapisany })).kod, 200);
+    assert.deepEqual(await ciezary(), wzor);
+    const po = (await zapytaj(`/api/plany/${planId}`)).tresc;
+    assert.equal(po.zapisany.plan.sloty[0].tygodnie[1].sygnalCiezaru, "za łatwe", "prawdziwy zostaje");
+    assert.equal(po.zapisany.wersjaKlienta, undefined, "bez paska „zmiany czekają”");
+  });
+
+  test("▼ przenosi sygnał razem z treningiem, z którego jest", async () => {
+    const { planId, token } = await nowyPlan("EX-0016");
+    const { ciezar: P, powtorzenia: R } = await slot(planId, 1);
+    await zapisz(token, [[P, R], [P, R], [P + 5, R]]);
+    const po = (await zapytaj(`/api/plany/${planId}/przenies`, "POST", { positionId: "D1-S01", kierunek: "dol" })).tresc;
+    assert.equal(po.zapisany.plan.sloty[1].tygodnie[1].sygnalCiezaru, "za łatwe");
+    assert.equal(po.wynik.tygodnie[1].sloty[1].mnoznik, 1.05);
+  });
+
+  test("16 powtórzeń w planie: pierwszy trening ustala 1RM, a cięższa seria podnosi ciężar (02.01.2027)", async () => {
+    const { planId, token } = await nowyPlan("EX-2268");   // Seated Alt. Arnold Press
+    const plan = (await zapytaj(`/api/plany/${planId}`)).tresc.zapisany.plan;
+    plan.serieMaksymalne = [];
+    await zapytaj(`/api/plany/${planId}`, "PUT", { plan, dataStartu: null, status: "szkic" });
+    assert.equal((await zapytaj(`/api/plany/${planId}/tygodnie`, "POST", { tryb: "powtorzenia-od-t1", positionId: "D1-S01", t1: 16 })).kod, 200);
+    const gotowy = (await zapytaj(`/api/plany/${planId}`)).tresc.zapisany.plan;
+    await zapytaj(`/api/plany/${planId}`, "PUT", { plan: gotowy, dataStartu: null, status: "wysłany" });
+    assert.equal((await slot(planId, 1)).ciezar, "— brak 1RM");
+    await zapisz(token, [[10, 16], [10, 16], [10, 16]]);
+    assert.equal((await slot(planId, 1)).ciezar, 10, "ciężar z planu = ten, który klient zrobił");
+    for (const t of [2, 3, 4, 5, 6]) assert.equal(typeof (await slot(planId, t)).ciezar, "number", `T${t}`);
+    await zapisz(token, [[10, 16], [10, 16], [12, 14]]);
+    assert.equal((await slot(planId, 2)).mnoznik, 1.05, "12 × 14 to więcej niż 10 × 16");
+  });
+
   test("cięższa seria i „za łatwe” — jeden wzrost, nie dwa", async () => {
     const { planId, token } = await nowyPlan();
     const { ciezar: P, powtorzenia: R } = await slot(planId, 1);

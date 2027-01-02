@@ -216,8 +216,9 @@ export const oIle = (przed, po) => (przed && Math.abs(po - przed) / przed > 0.07
  * założenia planu”. 12 kg × 10 przy RPE 8 to tyle co ~12,9 kg × 8 → 12,5 kg.
  */
 export function naPowtorzeniaPlanu(kg, powt, c) {
-  const t = widok?.tabelaRPE;
   const plan = Number(c.powtorzenia);
+  // Powyżej 15 powtórzeń w planie — tabela z przedłużeniem do 20 (02.01.2027).
+  const t = (plan > 15 && widok?.tabelaRPEPlanu) || widok?.tabelaRPE;
   const rpe = Number(c.rpe);
   // Dwubój (16.10.2026): RPE to tylko odpowiednik procentu — nie przeliczamy.
   // Widełki (26.12.2026): inna liczba powtórzeń w zakresie jest zgodna z planem.

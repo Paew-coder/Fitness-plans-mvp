@@ -3,7 +3,7 @@ import { Katalog, katalog as katalogDomyslny } from "./katalog.ts";
 import { numerLp, pozycjaBoju } from "./szablon-boju.ts";
 import { konfliktSeriiMaksymalnych } from "./rpe.ts";
 import { filmyCwiczenia } from "./wideo.ts";
-import { POWT_MAX } from "./rpe.ts";
+import { POWT_MAX_PLANU } from "./rpe.ts";
 import { numerRoboczy } from "./tygodnie.ts";
 import type { Plan, PlanWyliczony } from "./plan.ts";
 
@@ -167,17 +167,17 @@ export function sprawdzPlan(
       ),
   );
 
-  // Tabela %1RM kończy się na 15 powtórzeniach — granica dotyczy ćwiczeń,
+  // Ciężar z %1RM liczymy do 20 powtórzeń (`procentPlanu`) — granica dotyczy ćwiczeń,
   // których ciężar z niej idzie (19.10.2026). Masa ciała, czas czy guma
   // mogą mieć więcej („10–15 → 12–17”).
   dodaj(
     "POWT_POZA_TABELA",
     "blad",
-    `Powtórzenia poza tabelą (>${POWT_MAX})`,
+    `Za dużo powtórzeń przy ćwiczeniu z ciężarem (>${POWT_MAX_PLANU})`,
     wynik.tygodnie.flatMap((t) =>
       t.sloty
         .filter((s) => s.cwiczenie && PROGRESJE_Z_TABELI.includes(s.cwiczenie.progresja)
-          && s.powtorzenia > POWT_MAX)
+          && s.powtorzenia > POWT_MAX_PLANU)
         .map((s) => `T${numerRoboczy(t.tydzien) ?? t.tydzien} ${s.positionId}`),
     ),
   );

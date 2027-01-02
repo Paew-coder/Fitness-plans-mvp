@@ -1,9 +1,16 @@
 import type { Progresja, TrybAkcesoriow, Tydzien, WynikCiezaru } from "./typy.ts";
 import { bazaBloku } from "./tygodnie.ts";
-import { PROGRESJE_BEZ_CIEZARU } from "./typy.ts";
+import { PROGRESJE_BEZ_CIEZARU, PROGRESJE_Z_TABELI } from "./typy.ts";
 import { mround } from "./pomocnicze.ts";
-import { procent1RM } from "./rpe.ts";
+import { procent1RM, procentPlanu } from "./rpe.ts";
 import { KROK_ADAPTACJI } from "./adaptacja.ts";
+
+/**
+ * %1RM do ciężaru. Powyżej 15 powtórzeń (`procentPlanu`) tylko przy progresjach
+ * z tabeli — asysta i reszta liczą się jak dotąd.
+ */
+export const procentZTabeli = (progresja: Progresja, powtorzenia: number, rpe: number): number | null =>
+  (PROGRESJE_Z_TABELI.includes(progresja) ? procentPlanu : procent1RM)(powtorzenia, rpe);
 
 /** Arkusz nigdy nie zaokrągla poniżej 0,5 kg, nawet gdy BAZA podaje mniejszy skok. */
 export const SKOK_MINIMALNY = 0.5;
@@ -117,7 +124,7 @@ export function obliczCiezar(k: KontekstCiezaru): WynikCiezaru {
   const baza = zmienione ? (k.oneRMReczny ?? 0) : k.oneRM;
   if (!baza) return zmienione ? "— ustaw ręcznie" : "— brak 1RM";
 
-  const procent = k.procent ?? procent1RM(k.powtorzenia, k.rpe);
+  const procent = k.procent ?? procentZTabeli(k.progresja, k.powtorzenia, k.rpe);
   if (procent === null) return "— ustaw ręcznie";
 
   const z = mround((baza * procent * k.mnoznik) / 100, skok);

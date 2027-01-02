@@ -94,6 +94,8 @@ function procent1RM(powtorzenia: number, rpe: number): number | null {
 }
 ```
 
+**Poza arkuszem — plan powyżej 15 powtórzeń (02.01.2027).** Przy progresjach „kg” i „dodatkowy ciężar” plan może mieć do 20 powtórzeń (`POWT_MAX_PLANU`). `procentPlanu` do 15 oddaje dokładnie tabelę, a dalej odejmuje po 2 % 1RM na powtórzenie — tyle, ile tabela traci między 13, 14 i 15 (RPE 8: 15 → 55,5 %, 16 → 53,5 %, 20 → 45,5 %). To **szacunek**, nie dane z arkusza. Seria maksymalna dalej liczy się tylko do 15, a seria klienta powyżej 15 liczy się tylko tam, gdzie tyle każe plan (`tabelaDlaPlanu`). Stres bierze wiersz 15. Do pliku Excel ciężar idzie wtedy liczbą wprost.
+
 Tabela **nie interpoluje** — dokładne trafienie albo `null`. Wartości brzegowe: `[1][10] = 100`, `[15][6] = 45,5`.
 
 ---
@@ -383,7 +385,7 @@ Każdy zwraca `{ kod, poziom: 'blad' | 'ostrzezenie', liczba, pozycje[] }`.
 | `DO_WERYFIKACJI` | `uwagi` zaczyna się od `DO WERYFIKACJI` | ostrzeżenie |
 | `USTAW_RECZNIE` | ciężar = `— ustaw ręcznie` w T2–T6 | błąd |
 | `BRAK_1RM` | ciężar = `— brak 1RM` w T1 | błąd |
-| `POWT_POZA_TABELA` | powtórzenia > 15 | błąd |
+| `POWT_POZA_TABELA` | powtórzenia > 20 przy ćwiczeniu z ciężarem | błąd |
 | `KONFLIKT_SERII_MAX` | dwa różne 1RM dla jednego ćwiczenia | ostrzeżenie |
 | `DNI_TRENINGOWE` | licznik informacyjny (baza norm) | info |
 
