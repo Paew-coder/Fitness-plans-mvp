@@ -2919,6 +2919,58 @@ async function przejdz(przegladarka: any, { api }: Srodowisko): Promise<void> {
       wPolu === UWAGA && usunJest === 1
         && (await zPlanu()).sloty.find((x: any) => x.uwaga)?.uwaga === UWAGA);
   }
+
+  // ── 19f. nowa wersja planu, inne ćwiczenie w wierszu (02.01.2027) ──
+  // Trener: „jak robię nową wersję planu i zmieniam ćwiczenie na inne,
+  // komentarze i opcje po lewej, takie jak top set, mają się resetować”.
+  {
+    const wyslij = async (sciezka: string, method: string, body?: unknown) => (await fetch(`${ADRES}${sciezka}`, {
+      method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}),
+    })).json();
+    const zrodlo = (await wyslij("/api/plany", "GET")).find((p: any) => p.klient === KLIENT_PO_ZMIANIE);
+    const nowa = (await wyslij(`/api/plany/${zrodlo.id}/kopia`, "POST", { wersja: 77 })).zapisany;
+    const sloty = nowa.plan.sloty.filter((x: any) => x.cwiczenieId);
+    const [zOpcjami, obok] = sloty;
+    for (const x of [zOpcjami, obok]) {
+      Object.assign(x, { uwaga: "Uwaga do starego ćwiczenia", bojGlowny: true, trybCiezaru: "licz z RPE" });
+    }
+    nowa.plan.topSety = [zOpcjami, obok].map((x: any) => ({ dzien: x.dzien, wlaczony: true, slotPositionId: x.positionId }));
+    await wyslij(`/api/plany/${nowa.id}`, "PUT", { plan: nowa.plan, dataStartu: nowa.dataStartu, status: nowa.status });
+    await s.goto(ADRES, { waitUntil: "networkidle" });
+    await s.locator("#lista-klientow .pozycja", { hasText: KLIENT_PO_ZMIANIE }).getByRole("button", { name: "Otwórz" }).first().click();
+    await s.waitForSelector("#ekran-klient:not(.ukryty)");
+    await s.locator("#lista-cykli > *", { hasText: "77.0" }).getByRole("button", { name: "Otwórz" }).first().click();
+    await s.waitForSelector("#ekran-plan:not(.ukryty)");
+    await s.waitForTimeout(400);
+    const stan = async () => {
+      const { plan } = (await wyslij(`/api/plany/${nowa.id}`, "GET")).zapisany;
+      const opis = (x: any) => {
+        const y = plan.sloty.find((z: any) => z.positionId === x.positionId);
+        return { cw: y.cwiczenieId, czysty: ["uwaga", "bojGlowny", "trybCiezaru"].every((k) => y[k] === undefined),
+          top: plan.topSety.some((t: any) => t.slotPositionId === x.positionId && t.wlaczony) };
+      };
+      return { pierwszy: opis(zOpcjami), drugi: opis(obok) };
+    };
+    const pole = s.locator("#dni td.cwiczenie select").first();
+    const inne = await pole.evaluate((e: HTMLSelectElement) => [...e.options]
+      .find((o) => o.value.startsWith("EX-") && o.value !== e.value)?.value ?? "");
+    const uwagPrzed = await s.locator("#dni button.uwaga-cwiczenia.jest").count();
+    await pole.selectOption(inne);
+    const uwagOdRazu = await s.locator("#dni button.uwaga-cwiczenia.jest").count();
+    await s.waitForTimeout(1200);
+    const po = await stan();
+    sprawdz("nowa wersja planu: inne ćwiczenie w wierszu — od razu bez uwagi, „T”, „G” i „R” poprzedniego; wiersz obok bez zmian",
+      po.pierwszy.cw === inne && po.pierwszy.czysty && !po.pierwszy.top && uwagOdRazu === uwagPrzed - 1
+        && po.drugi.cw === obok.cwiczenieId && !po.drugi.czysty && po.drugi.top,
+      JSON.stringify(po));
+    await s.locator("#cofnij").click();
+    await s.waitForTimeout(1200);
+    const poCofnieciu = await stan();
+    sprawdz("„Cofnij” jednym krokiem oddaje stare ćwiczenie razem z uwagą i opcjami",
+      poCofnieciu.pierwszy.cw === zOpcjami.cwiczenieId && !poCofnieciu.pierwszy.czysty && poCofnieciu.pierwszy.top,
+      JSON.stringify(poCofnieciu.pierwszy));
+    await fetch(`${ADRES}/api/plany/${nowa.id}`, { method: "DELETE" });
+  }
   await s.goto(ADRES, { waitUntil: "networkidle" });
   await s.waitForSelector("#lista-klientow .pozycja", { timeout: 10000 });
 

@@ -2030,6 +2030,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - `npm run instrukcja` znów działa (zatrzymywała się na wyłączonym liczniku przerw). Zasada o aktualizowaniu instrukcji dopisana do `AGENTS.md`.
     - Przy okazji: w planie po angielsku na ekranie przerwy było „Dalej: … set 2 of 6” — teraz „Next:”. SW `trening-v121`.
 
+222. **Inne ćwiczenie w wierszu zaczyna bez uwagi i opcji poprzedniego** (02.01.2027, prośba trenera). Nowa wersja planu kopiuje wiersze razem z komentarzem 💬 i przyciskami po lewej; po zmianie ćwiczenia zostawały przy nowym.
+    - Znikają: uwaga, TOP SET, „G”, „S”, „R”, „↗”, „±”, „W”, a z tygodni podmiana „od T…”, jej 1RM i ciężar na sztywno. Każda opcja oddaje liczby tak, jak po wyłączeniu przyciskiem. Serie, powtórzenia i RPE wpisane ręcznie zostają (🗑 czyści także je). „Cofnij” oddaje wszystko jednym krokiem.
+    - To samo przy wyborze przez 🔎, opróżnieniu wiersza, 🗑 i „Od początku cyklu”. Przy „Od T…” w trakcie cyklu uwaga i opcje zostają, bo należą też do zrobionych tygodni. Ćwiczenie wybrane w pustym wierszu niczego nie kasuje (TOP SET z szablonu).
+    - „Wszystko od nowa”: wylosowane inne ćwiczenie też bez uwagi i opcji, ale TOP SET zostaje — należy do pozycji w szablonie.
+    - Widełki: dotąd po zmianie ćwiczenia zakres zostawał; teraz „W” też się wyłącza. Jedna reguła dla konsoli i serwera: `konsola/public/reset-cwiczenia.js`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

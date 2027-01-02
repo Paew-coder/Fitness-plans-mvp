@@ -9,7 +9,7 @@ import { cwiczenie } from "./katalog-cwiczen.js";
 import { pokazModal, zamknijModal } from "./modal.js";
 import { liczbaTygodni, numerRoboczy, tygodnieRobocze } from "./tygodnie-planu.js";
 import { zapiszPozniej } from "./zapis-planu.js";
-import { widelkiPoZmianieCwiczenia } from "./widelki.js";
+import { wyczyscUstawieniaCwiczenia } from "./reset-cwiczenia.js";
 
 /**
  * Podmiana ćwiczenia w slocie, który klient już ocenił.
@@ -30,11 +30,10 @@ import { widelkiPoZmianieCwiczenia } from "./widelki.js";
  * Usunięcie ćwiczenia z pozycji (17.10.2026) — po potwierdzeniu. Pozycja
  * zostaje (numer, kategoria szkieletu), znika ćwiczenie i to, co trener
  * ustawił pod nie: serie, powtórzenia, RPE, ciężar na sztywno, podmiany,
- * „G”, „S”, „R”. Wpisy klienta (oceny, jego ciężary) zostają w historii.
+ * uwaga i opcje po lewej („T”, „G”, „S”, „R”, „↗”, „±”, „W”). Wpisy klienta (oceny, jego ciężary) zostają w historii.
  * ⌘Z cofa jak każdy krok.
  */
-const POLA_TRENERA_TYGODNIA = ["serie", "powtorzenia", "rpe", "procent", "cwiczenieIdOverride",
-  "oneRMReczny", "ciezarOverride"];
+const LICZBY_TYGODNIA = ["serie", "powtorzenia", "rpe", "procent"];
 export function usunZPozycji(slot) {
   const nazwa = cwiczenie(slot.cwiczenieId)?.nazwa ?? slot.cwiczenieId;
   const lp = slot.lp?.replace(/\.$/, "") || "tej pozycji";
@@ -45,26 +44,27 @@ export function usunZPozycji(slot) {
       + "zniknie we wszystkich tygodniach." : "")
     + "\n\nCofniesz to ⌘Z / Ctrl+Z.")) return;
   slot.cwiczenieId = null;
+  wyczyscUstawieniaCwiczenia(obraz.zapisany.plan, slot);
   for (const p of Object.values(slot.tygodnie ?? {})) {
-    for (const pole of POLA_TRENERA_TYGODNIA) delete p?.[pole];
+    for (const pole of LICZBY_TYGODNIA) delete p?.[pole];
   }
-  delete slot.bojGlowny;
-  delete slot.bojSilowy;
-  delete slot.trybCiezaru;
-  delete slot.przesunieciePowtorzen;
-  delete slot.przedRpeRosnacym;
-  delete slot.widelki;
-  delete slot.przedWidelkami;
-  delete slot.uwaga;
   zapiszPozniej(`${lp} · usunięte ćwiczenie`);
   rysujDni();
 }
 
+/**
+ * Po wybraniu ćwiczenia w wierszu. Inne ćwiczenie na cały cykl zaczyna bez
+ * uwagi i opcji starego (`reset-cwiczenia.js`). Przy „Od T…” uwaga i opcje
+ * zostają — należą też do tygodni, które klient już zrobił.
+ * Zwraca, czy coś wyczyszczono od razu.
+ */
 export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
-  if (!poprzednieCwiczenie || poprzednieCwiczenie === slot.cwiczenieId) return;
+  if (!poprzednieCwiczenie || poprzednieCwiczenie === slot.cwiczenieId) return false;
 
   const nazwa = (id) => cwiczenie(id)?.nazwa ?? id;
   const nowe = slot.cwiczenieId;
+  // Wiersz opróżniony — nic ze starego ćwiczenia nie czeka na następne.
+  if (!nowe) return wyczyscUstawieniaCwiczenia(obraz.zapisany.plan, slot);
 
   // Tygodnie, w których ten slot ma już ślad treningu: ocenę albo zapisane
   // wykonanie. To jest historia, a nie plan — i nie wolno jej przepisać.
@@ -81,10 +81,7 @@ export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
   const ostatniZrobiony = zrobioneNumery.length ? Math.max(...zrobioneNumery) : 0;
 
   // Nic się jeszcze nie odbyło — podmiana dotyczy całego cyklu i nie ma o co pytać.
-  if (ostatniZrobiony === 0) {
-    widelkiPoZmianieCwiczenia(slot);
-    return;
-  }
+  if (ostatniZrobiony === 0) return wyczyscUstawieniaCwiczenia(obraz.zapisany.plan, slot);
 
   const odTygodnia = Math.min(ostatniZrobiony + 1, liczbaTygodni(obraz.zapisany.plan));
   const przerobione = zrobioneNumery.sort((a, b) => a - b).map((t) => `T${t}`).join(", ");
@@ -135,9 +132,10 @@ export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
   const odPoczatku = () => {
     const slot = pozycja();
     for (const t of Object.keys(slot.tygodnie ?? {})) delete slot.tygodnie[t].feedback;
-    widelkiPoZmianieCwiczenia(slot);
+    wyczyscUstawieniaCwiczenia(obraz.zapisany.plan, slot);
     zamknijModal();
     zapiszPozniej();
+    rysujDni();
   };
 
   const przycisk = (klasa, tekst, akcja) => {
@@ -171,4 +169,5 @@ export function zapytajOPodmiane(slot, poprzednieCwiczenie) {
         + "podmienione tygodnie pokażą „— ustaw ręcznie”."),
     akcje);
   $("#modal-zamknij").classList.add("ukryty");
+  return false;
 }

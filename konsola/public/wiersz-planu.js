@@ -24,7 +24,7 @@ import { wypelnijTygodnie } from "./uzupelnianie-planu.js";
 import { otworzFormularzCwiczenia } from "./wlasne-cwiczenie.js";
 import { opisFilmow, otworzWyszukiwarke, podgladFilmow } from "./wybor-cwiczenia.js";
 import { zapiszPozniej } from "./zapis-planu.js";
-import { komorkaZakresu, maWidelki, otworzWidelki, widelkiMozliwe, widelkiPoZmianieCwiczenia } from "./widelki.js";
+import { komorkaZakresu, maWidelki, otworzWidelki, widelkiMozliwe } from "./widelki.js";
 
 export function slotWyliczony(positionId) {
   return wyliczonyTydzienNr(tydzien)?.sloty.find((s) => s.positionId === positionId);
@@ -333,10 +333,9 @@ export function rysujSlot(slot, pusty) {
   const ustaw = (id) => {
     const poprzednie = slot.cwiczenieId;
     slot.cwiczenieId = id || null;
-    // Uwaga należy do ćwiczenia — pusty wiersz jej nie trzyma (nie wróci przy następnym).
-    if (!id) { delete slot.uwaga; widelkiPoZmianieCwiczenia(slot); }
-    zapytajOPodmiane(slot, poprzednie);
-    zapiszPozniej(`${slot.lp?.replace(/\.$/, "") || "ćwiczenie"} · ${id ? cwiczenie(id)?.nazwa ?? id : "usunięte ćwiczenie"}`);
+    const wyczyszczone = zapytajOPodmiane(slot, poprzednie);
+    zapiszPozniej(`${slot.lp?.replace(/\.$/, "") || "ćwiczenie"} · ${id ? cwiczenie(id)?.nazwa ?? id : "usunięte ćwiczenie"}`
+      + (id && wyczyszczone ? " (bez opcji i uwagi poprzedniego)" : ""));
     /*
      * Przerysowanie od razu, nie po powrocie z serwera.
      *

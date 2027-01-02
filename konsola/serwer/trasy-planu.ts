@@ -18,7 +18,7 @@ import { sprawdzTlumaczenia } from "../plan-po-angielsku.ts";
 import { tekst } from "./wartosci.ts";
 import { podgladWidelek, ustawWidelki } from "../widelki-wyniki.ts";
 import { katalog } from "../../silnik/src/katalog.ts";
-import { widelkiPoPodmianie } from "../../silnik/src/widelki.ts";
+import { wyczyscUstawieniaCwiczenia } from "../public/reset-cwiczenia.js";
 import { DALEJ, type Wynik, type Zadanie } from "./zadanie.ts";
 import { obrazPlanu, jezykPlanu } from "./obraz-planu.ts";
 
@@ -157,10 +157,12 @@ export async function trasyPlanu(
       }
     }
     const wynik = dobierzCwiczenia(zapisany.plan, { odNowa: odNowa === true, zablokowane: zHistoria });
-    // Widełki po wylosowaniu innego ćwiczenia: zakres zostaje, ciężar startowy nie.
+    // Inne ćwiczenie zaczyna bez uwagi i opcji starego; TOP SET należy do pozycji z szablonu.
     const stareId = new Map(zapisany.plan.sloty.map((s) => [s.positionId, s.cwiczenieId]));
-    wynik.plan.sloty = wynik.plan.sloty.map((s) => s.widelki && s.cwiczenieId !== stareId.get(s.positionId)
-      ? widelkiPoPodmianie(s, s.cwiczenieId ? katalog.poId(s.cwiczenieId) : null) : s);
+    for (const s of wynik.plan.sloty) {
+      const stare = stareId.get(s.positionId);
+      if (stare && s.cwiczenieId !== stare) wyczyscUstawieniaCwiczenia(wynik.plan, s, { topSet: false });
+    }
     const zablokowane = odNowa === true
       ? zapisany.plan.sloty.filter((s) => s.kategoriaSzkieletu && s.cwiczenieId && zHistoria.has(s.positionId)).length
       : 0;

@@ -175,26 +175,6 @@ export function powodWidelek(wyliczony) {
   return { tekst: `cel ${w.cel.join(" · ")}`, tytul: `${zrobil}Ten sam ciężar, więcej powtórzeń.` };
 }
 
-/** Po zmianie ćwiczenia w całym wierszu: zakres zostaje, kilogramy starego nie. */
-export function widelkiPoZmianieCwiczenia(slot) {
-  if (!slot.widelki) return;
-  if (widelkiMozliwe(slot)) {
-    delete slot.widelki.startKg;
-    if (cwiczenie(slot.cwiczenieId)?.naprzemienne) {
-      slot.widelki.od = Math.max(2, slot.widelki.od - (slot.widelki.od % 2));
-      slot.widelki.do = Math.max(slot.widelki.od + 2, slot.widelki.do - (slot.widelki.do % 2));
-    }
-    return;
-  }
-  // Ćwiczenie bez kilogramów — wraca plan sprzed „W”.
-  for (const [t, p] of Object.entries(slot.przedWidelkami ?? {})) {
-    slot.tygodnie ??= {};
-    slot.tygodnie[t] = { ...p, ...(slot.tygodnie[t] ?? {}) };
-  }
-  delete slot.widelki;
-  delete slot.przedWidelkami;
-}
-
 /** Komórka powtórzeń w widełkach: zakres zamiast pola — jednej liczby się tu nie wpisuje. */
 export function komorkaZakresu(slot, wyliczony) {
   const w = wyliczony.widelki;

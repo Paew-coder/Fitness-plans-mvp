@@ -11,7 +11,7 @@ import { powtorzeniaOdT1, skopiujTydzien, zastosujProgresje } from "../src/progr
 import { rozwiaz1RM } from "../src/rpe.ts";
 import { kluczTygodnia } from "../src/tygodnie.ts";
 import {
-  bladWidelek, powtorzeniaPoSkoku, wDolWidelek, wGoreWidelek, widelkiMozliwe, widelkiOdPoczatku, widelkiPoPodmianie,
+  bladWidelek, powtorzeniaPoSkoku, wDolWidelek, wGoreWidelek, widelkiMozliwe, widelkiOdPoczatku,
   wlaczWidelki, wylaczWidelki,
 } from "../src/widelki.ts";
 import type { Cwiczenie, Feedback } from "../src/typy.ts";
@@ -178,9 +178,6 @@ test("podmiana od T4: nowe ćwiczenie zaczyna od początku, stare tygodnie bez z
   assert.deepEqual(ciezary(plan(s)), [...przed, "— ustaw ręcznie", "— ustaw ręcznie", "— ustaw ręcznie"]);
   s.tygodnie![4]!.wynikWidelek = { cwiczenieId: "X-2B", serie: [12, 12, 12].map((p) => ({ ciezar: 30, powtorzenia: p })) };
   assert.deepEqual(ciezary(plan(s)).slice(3), ["— ustaw ręcznie", 32, 32]);
-  assert.deepEqual(widelkiPoPodmianie(s, KATALOG.poId("X-2B")).widelki, { od: 8, do: 12 });
-  assert.equal(widelkiPoPodmianie(s, KATALOG.poId("X-CZAS")).widelki, undefined);
-  assert.deepEqual(widelkiPoPodmianie(slot("X-2", { od: 7, do: 11 }), KATALOG.poId("X-NAP")).widelki, { od: 6, do: 10 });
 });
 
 describe("włączanie i wyłączanie", () => {

@@ -459,18 +459,6 @@ export function widelkiOdPoczatku(slot: SlotPlanu, plan: { tygodni?: unknown }, 
     : { ...odlozParametry(slot, (t) => kolejnosc(t) < kolejnosc(odTygodnia) && !wOdcinku(t)), widelki };
 }
 
-/** Po zmianie ćwiczenia w całym slocie: zakres zostaje, kilogramy starego nie. */
-export function widelkiPoPodmianie(slot: SlotPlanu, cwiczenie: Cwiczenie | null | undefined): SlotPlanu {
-  if (!slot.widelki) return slot;
-  if (!widelkiMozliwe(slot, cwiczenie)) return wylaczWidelki(slot);
-  const { startKg: _s, startCwiczenie: _c, ...w } = slot.widelki;
-  return { ...slot, widelki: { ...w, ...zakresOdDo(w, cwiczenie!.naprzemienne) } };
-}
-const zakresOdDo = (w: Widelki, naprzemienne?: boolean) => {
-  const z = zakresWidelek(w, naprzemienne);
-  return { od: z.od, do: z.do };
-};
-
 /**
  * Ciężar, który wyszedłby w następnym tygodniu po wszystkich zrobionych —
  * start kolejnego cyklu. `null`, gdy klient tego ćwiczenia jeszcze nie zrobił

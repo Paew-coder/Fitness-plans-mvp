@@ -171,6 +171,10 @@ Przez arkusz przechodzi tak samo: w wyeksportowanym pliku w tej komórce staje
 liczba zamiast formuły, a przy wczytaniu z powrotem wraca jako nadpisanie.
 Sprawdza to `npm run sprawdz-kolko`.
 
+**Inne ćwiczenie w wierszu** (np. w nowej wersji planu) zaczyna bez komentarza 💬
+i bez opcji po lewej: TOP SET, „G”, „S”, „R”, „↗”, „±”, „W”. Serie, powtórzenia
+i RPE wpisane ręcznie zostają. ⌘Z / „Cofnij” oddaje wszystko (`reset-cwiczenia.js`).
+
 **Podmiana ćwiczenia w środku cyklu.** Kontuzja w czwartym tygodniu, zajęty
 stojak, cokolwiek — zmieniasz ćwiczenie w slocie, w którym klient przerobił już
 trzy tygodnie. Konsola pyta wtedy **od którego tygodnia** ma obowiązywać zmiana:
