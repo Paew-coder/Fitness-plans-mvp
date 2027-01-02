@@ -524,8 +524,9 @@ function widokKlientaPoPolsku(zapisany: magazyn.ZapisanyPlan) {
     // Nagrania od klienta — włącznik w profilu klienta (29.11.2026) i limity.
     nagrania: magazyn.wczytajKlienta(zapisany.trenerId, zapisany.klientId)?.nagrania
       ? { maksS: odKlienta.NAGRANIE_MAKS_S, maksMB: odKlienta.LIMITY_NAGRAN.plikMB } : null,
-    // „Zakończ cykl” w konsoli (23.11.2026): telefon pokazuje cykl jako
-    // zakończony, a niezrobione treningi jako pominięte — bez „Następnego treningu”.
+    // Cykl zakończony w konsoli albo przez klienta: telefon pokazuje zamiast
+    // planu „Ten cykl jest już zakończony…” (02.01.2027). Plan i tak jedzie —
+    // dla zaległych zapisów i odpowiedzi trenera na nagrania.
     zakonczony: zapisany.status === "zakończony",
     zakonczonyPrzez: zapisany.status !== "zakończony" ? null : zapisany.zakonczonyPrzezKlienta ? "klient" : "trener",
     klient: zapisany.klient,

@@ -544,12 +544,13 @@ Gdy treningu nie da się już zrobić, a cykl ma się skończyć:
 - **Trener:** „⏹ Zakończ cykl” w nagłówku wysłanego planu (to samo co status
   „zakończony”) — z pytaniem, ile treningów zostanie pominiętych.
 - **Klient:** „Zakończ cykl” pod listą tygodni w aplikacji — zawsze
-  z okienkiem potwierdzenia. Trener widzi to na liście „Wymaga uwagi”
+  z okienkiem potwierdzenia, także po zrobieniu wszystkich treningów. Trener widzi to na liście „Wymaga uwagi”
   („sam zakończył cykl … — czas na nowy plan”) i w Realizacji.
 
-Telefon pokazuje wtedy „Cykl zakończony” zamiast następnego treningu,
-a niezrobione treningi jako pominięte. Wpisy klienta zostają. Cofnięcie:
-status planu z powrotem na „wysłany”.
+Od 02.01.2027 telefon nie pokazuje wtedy planu, tylko „Ten cykl jest już
+zakończony, a trener przygotowuje Twój kolejny plan…” (i „Nowe od trenera”, gdy
+odpowiesz na nagranie albo notatkę). W konsoli niezrobione treningi są
+„pominięte”. Wpisy klienta zostają. Cofnięcie: status planu z powrotem na „wysłany”.
 
 ## Liczba tygodni planu (od 22.11.2026)
 

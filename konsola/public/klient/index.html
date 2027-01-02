@@ -47,6 +47,14 @@
 
 <!-- ── wybór treningu ─────────────────────────────────────────────── -->
 <div id="ekran-tygodnie" class="ekran">
+  <!-- Cykl zakończony (02.01.2027): zamiast planu sam komunikat, jak przy planie
+       w przygotowaniu. Reszta ekranu znika (`.cykl-zakonczony` w style.css),
+       poza „Nowe od trenera” — odpowiedź na ostatnie nagranie ma się otworzyć. -->
+  <section id="cykl-zakonczony" class="komunikat-pelny ukryty">
+    <h1 id="cykl-zakonczony-tytul"></h1>
+    <p>Ten cykl jest już zakończony, a trener przygotowuje Twój kolejny plan. Ten link zostaje ten sam — otwórz go ponownie, gdy dostaniesz wiadomość.</p>
+    <p id="cykl-zakonczony-wynik"></p>
+  </section>
   <!-- Nagłówek planu (18.10.2026: „strona główna … bardziej przejrzysta
        i profesjonalna, bez zmiany działania”): imię, cykl, pasek postępu. -->
   <header class="gora naglowek-planu">
@@ -151,7 +159,7 @@
   </button>
   <!-- Klient sam kończy cykl (23.11.2026) — zawsze z pytaniem o potwierdzenie. -->
   <div id="koniec-cyklu-klienta" class="koniec-cyklu-klienta ukryty">
-    <p class="drobne">Nie zrobisz już pozostałych treningów?</p>
+    <p id="koniec-pytanie" class="drobne"></p>
     <button id="zakoncz-cykl" type="button" class="poboczny szeroki">Zakończ cykl</button>
   </div>
 

@@ -342,14 +342,8 @@ a.akcja { text-decoration: none; }
 }
 .dzien-kafel.zrobiony { opacity: .75; }
 .dzien-kafel.zrobiony .sklad { color: var(--tekst-blady); }
-/* Cykl zakończony przez trenera (23.11.2026) — niezrobiony trening jest pominięty. */
-.dzien-kafel.pominiety { opacity: .6; border-style: dashed; }
 .koniec-cyklu-klienta { margin: .4rem 0 1.4rem; text-align: center; }
 .koniec-cyklu-klienta .drobne { margin: 0 0 .5rem; color: var(--tekst-slaby); }
-.dzien-kafel .znacznik-pominiety {
-  font-size: .75rem; color: var(--tekst-blady); border: 1px solid var(--linia);
-  border-radius: 999px; padding: .1rem .5rem; white-space: nowrap;
-}
 /* Ten, do którego prowadzi „Następny trening" — żeby było go widać też na liście. */
 .dzien-kafel.nastepny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent); }
 
@@ -570,6 +564,10 @@ details.rampa:not([open]) { padding-top: .45rem; padding-bottom: .45rem; }
 }
 .offline:not(.ukryty) + .komunikat-pelny { min-height: calc(100vh - var(--pasek-stanu, 0px)); }
 .komunikat-pelny h1 { font-size: 1.2rem; margin: 0; }
+/* Po zakończeniu cyklu na stronie głównej zostaje komunikat i „Nowe od trenera”. */
+#ekran-tygodnie.cykl-zakonczony > :not(#cykl-zakonczony):not(#nowe-od-trenera) { display: none; }
+#cykl-zakonczony { min-height: 75vh; }
+#cykl-zakonczony.ukryty { display: none; }
 .komunikat-pelny p { margin: 0; color: var(--tekst-slaby, #666); max-width: 22rem; }
 
 /* ── prowadzenie: seria po serii ────────────────────────────────── */

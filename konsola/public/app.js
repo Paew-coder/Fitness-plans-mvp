@@ -799,8 +799,8 @@ $("#status-wybor").onchange = async (e) => {
     const brakuje = Math.max(0, (r?.zaplanowanych ?? 0) - (r?.ukonczonych ?? 0));
     if (!confirm(`Zakończyć cykl?\n\nKlient ma za sobą ${r?.ukonczonych ?? 0} z ${r?.zaplanowanych ?? 0} treningów`
       + (brakuje ? ` — ${brakuje} ${odmianaPominietych(brakuje)}.` : ".")
-      + "\n\nNa telefonie zniknie „Następny trening”, pojawi się „Cykl zakończony”, a niezrobione "
-      + "treningi będą oznaczone jako pominięte. Wpisy klienta zostają. Cofniesz to, zmieniając status na „wysłany”.")) {
+      + "\n\nKlient nie zobaczy już tego planu, tylko informację, że cykl jest zakończony, a Ty przygotowujesz "
+      + "kolejny. Jego wpisy zostają. Cofniesz to, zmieniając status na „wysłany”.")) {
       e.target.value = poprzedni;
       return;
     }
@@ -847,6 +847,8 @@ $("#otworz-plan-klienta").onclick = async () => {
   const z = obraz.zapisany;
   if (z.status === "szkic" && !confirm("Ten plan to szkic — klient go nie widzi, więc podgląd pokaże "
     + "„Trener przygotowuje Twój plan” albo jego poprzedni plan. Otworzyć mimo to?")) return;
+  if (z.status === "zakończony" && !confirm("Ten cykl jest zakończony — klient nie widzi już planu, tylko informację, "
+    + "że przygotowujesz kolejny. Otworzyć mimo to?")) return;
   const token = obraz.klient?.token;
   if (token) {
     window.open(`/k/${token}`, "_blank", "noopener");

@@ -975,6 +975,47 @@ await zKonsola(PORT, async (przegladarka, srodowisko) => {
     wUwadze.some((w: any) => w.powody.some((p: any) => p.rodzaj === "zrobiony")),
     JSON.stringify(wUwadze.flatMap((w: any) => w.powody.map((p: any) => p.rodzaj))));
 
+  // ── 20b. zakończony cykl: komunikat zamiast planu (02.01.2027) ────
+  // Trener: „jak zakończy cykl, to nie widzi dalej podglądu planu, tylko coś
+  // w tym stylu” (jak „Trener przygotowuje Twój plan” przy szkicu).
+  {
+    const widac = async () => (await s.locator("body").innerText()).replace(/\s+/g, " ").trim();
+    const samKomunikat = async () => /^Cześć \S+! Ten cykl jest już zakończony, a trener przygotowuje Twój kolejny plan\./.test(
+      (await s.locator("#cykl-zakonczony").innerText()).replace(/\s+/g, " ").trim())
+      && !(await s.locator("#tygodnie").isVisible()) && await s.locator("#tygodnie .tydzien").count() === 0
+      && !(await s.locator("#zakoncz-cykl").isVisible()) && !(await s.locator("#pokaz-postep").isVisible());
+    const zPlanem = async () => await s.locator("#tygodnie .tydzien").count() === 6 && !(await s.locator("#cykl-zakonczony").isVisible());
+    sprawdz("po ostatnim treningu plan dalej widać, a pod tygodniami „Masz już wszystko wpisane? — Zakończ cykl”",
+      await zPlanem() && /Masz już wszystko wpisane\?/.test(await s.locator("#koniec-cyklu-klienta").innerText()));
+    await s.locator("#zakoncz-cykl").click();
+    const pytanie = await s.locator(".okienko").innerText();
+    await s.locator(".okienko").getByRole("button", { name: "Nie, wracam do planu" }).click();
+    const zostal = await zPlanem();
+    await s.locator("#zakoncz-cykl").click();
+    await s.locator(".okienko").getByRole("button", { name: "Tak, zakończ cykl" }).click();
+    await s.waitForTimeout(700);
+    sprawdz("klient kończy cykl (z pytaniem) — od razu znika plan, zostaje „Ten cykl jest już zakończony…”",
+      /nie będzie tu widać treningów/.test(pytanie) && zostal && await samKomunikat()
+        && (await api(`/api/plany/${planDomykany}`)).zapisany.status === "zakończony", (await widac()).slice(0, 200));
+    await s.reload({ waitUntil: "networkidle" });
+    const poOdswiezeniu = await samKomunikat();
+    // Bez internetu i z zaległymi wpisami — `przeglad-zapisu.ts`.
+    sprawdz("komunikat zostaje po ponownym otwarciu", poOdswiezeniu);
+    const status = async (jaki: string) => {
+      const { zapisany: z } = await api(`/api/plany/${planDomykany}`);
+      await api(`/api/plany/${planDomykany}`, "PUT", { plan: z.plan, dataStartu: z.dataStartu, status: jaki });
+      await s.reload({ waitUntil: "networkidle" });
+      await s.waitForTimeout(500);
+    };
+    await status("wysłany");
+    const wrocil = await zPlanem();
+    await status("zakończony");
+    const przezTrenera = await samKomunikat();
+    await status("wysłany");
+    sprawdz("status „wysłany” przywraca plan; cykl zakończony przez trenera pokazuje to samo", wrocil && przezTrenera && await zPlanem(),
+      `${wrocil} · ${przezTrenera}`);
+  }
+
   // ── 21. plan, którego trener nie wypełnił ─────────────────────────
   //
   // Wszystkie sekcje powyżej sieją plan **z progresją**, więc żadna nie

@@ -2041,6 +2041,12 @@ Trener: „w analizie biegu chciałem takie narzędzia jak przy odpowiedzi na na
     - Bez tabeli %1RM najwyżej 40 łącznie (20 na stronę), dotąd 30. Zmienia też trwające plany.
     - Porównanie ze starym silnikiem na całej bazie: różnią się tylko naprzemienne. Nowy test przechodzi po wszystkich naprzemiennych z bazy.
 
+224. **Po zakończeniu cyklu klient nie widzi już planu** (02.01.2027). Trener: „jeżeli klient nawet sam zakończy sobie cykl, to chcę, żeby wyświetliło mu się coś w tym stylu, jak ja zmieniam w konsoli plan na szkic … nie widzi dalej podglądu planu”.
+    - Zamiast listy treningów: „Cześć Jan! Ten cykl jest już zakończony, a trener przygotowuje Twój kolejny plan. Ten link zostaje ten sam…” i „Za Tobą 9 z 10 treningów”. Tak samo, gdy cykl kończy trener w konsoli. Dotąd zostawała lista z treningami „pominięty” i banerem (punkty 143–144).
+    - Zostaje tylko karta „Nowe od trenera”, gdy trener odpowie na ostatnie nagranie albo notatkę. Zaległe zapisy z telefonu dalej dochodzą. Status „wysłany” przywraca plan.
+    - „Zakończ cykl” jest teraz także po zrobieniu wszystkich treningów („Masz już wszystko wpisane?”). Sam ostatni trening planu nie chowa — klient może jeszcze coś poprawić. Okienko z pytaniem mówi, że treningów nie będzie widać.
+    - Konsola: pytanie przy kończeniu cyklu i przy „👁 Otwórz plan” mówi, co klient zobaczy. Instrukcja klienta (PL i EN): odpowiedź na „Kiedy zobaczę kolejny plan?”. SW `trening-v122`.
+
 **Kopia bazy poza serwerem — odłożona 26.09.2026, zrobiona 24.12.2026 (punkt 193).**
 
 Propozycja: przycisk „Pobierz kopię" w konsoli z przypomnieniem po tygodniu. Automatyczne kopie (raz na dobę, 30 ostatnich) leżą na tym samym serwerze co baza, więc nie chronią przed utratą serwera. Trener: „nie zajmujmy się tym teraz, ryzyko faktycznie jest małe". Do tego czasu kopię poza serwer da się ściągnąć ręcznie (`WDROZENIE.md`, „Kopie zapasowe"). Wrócić, gdy klientów będzie więcej.

@@ -635,6 +635,32 @@ await zKonsola(4197, async (przegladarka, { adres, api }: Srodowisko) => {
     await t.kontekst.close();
   });
 
+  // ── zakończony cykl zamiast planu (02.01.2027) — nic z zaległych nie ginie ──
+  scenariusze.push(async () => {
+    const t = await nowy();
+    const komunikat = async (strona: any) => /Ten cykl jest już zakończony, a trener przygotowuje Twój kolejny plan/.test(await tekst(strona))
+      && await strona.locator("#tygodnie .tydzien").count() === 0;
+    await t.kontekst.setOffline(true);
+    await wpisz(t, 57.5, 8);
+    await t.s.goBack();
+    await t.s.locator("#zakoncz-cykl").click();
+    await t.s.locator(".okienko").getByRole("button", { name: "Tak, zakończ cykl" }).click();
+    const odRazu = await czekaj(async () => await komunikat(t.s));
+    await t.zrzut("zakonczony-cykl");
+    await t.s.close();
+    const s2 = await t.kontekst.newPage();
+    await s2.goto(adres + t.sciezka);
+    const poOtwarciu = await czekaj(async () => await komunikat(s2));
+    sprawdz("cykl zakończony bez internetu: komunikat zamiast planu, także po zamknięciu i otwarciu; pasek mówi, że wpisy czekają",
+      odRazu && poOtwarciu && /czeka\S* na internet/.test(await t.pasek(s2)), `${odRazu} · ${poOtwarciu} · ${await t.pasek(s2)}`);
+    await t.kontekst.setOffline(false);
+    const doszlo = await czekaj(async () => (await t.baza()).status === "zakończony");
+    const b = await t.baza();
+    sprawdz("…po powrocie internetu seria i zakończenie cyklu są u trenera", doszlo && serie(b)[0]?.ciezar === 57.5,
+      `${b.status} · serii ${serie(b).length}`);
+    await t.kontekst.close();
+  });
+
   let nastepny = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (nastepny < scenariusze.length) {
